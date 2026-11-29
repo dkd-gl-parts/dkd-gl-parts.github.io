@@ -40,7 +40,6 @@
     inventoryStopped: ["途中で取得が止まりました。", "Retrieval stopped before completing.", "获取在完成前停止。"],
     partLookupCount: ["Recycle+カルテ {count}件", "Recycle+ Karte · {count} results", "Recycle+ 卡片 · {count} 条"],
     partLookupList: ["カルテ一覧", "Karte results", "卡片列表"],
-    preview: ["販売管理（カルテ検索プレビュー）", "Sales Management (Karte preview)", "销售管理（卡片查询预览）"],
     search: ["カルテ番号検索", "Search Karte number", "查询卡片编号"],
     searchOpen: ["カルテ検索", "Karte search", "卡片查询"],
     numberExample: ["カルテ番号（例 22）", "Karte number (e.g. 22)", "卡片编号（例如 22）"],
@@ -59,7 +58,6 @@
     dcatsProductSearch: ["D-CATS商品検索", "Search D-CATS", "搜索D-CATS商品"],
     list: ["Recycle+カルテ", "Recycle+ Karte", "Recycle+ 卡片"],
     detail: ["詳細", "Details", "详情"], pending: ["部品詳細の取得待ち", "Waiting for part details", "等待获取零件详情"],
-    exit: ["通常の販売管理に戻る", "Return to Sales Management", "返回销售管理"],
     loading: ["読み込み中…", "Loading…", "正在加载…"], error: ["処理できませんでした。もう一度お試しください。", "The request failed. Try again.", "处理失败，请重试。"],
     denied: ["システム管理者の権限が必要です。", "System administrator access is required.", "需要系统管理员权限。"],
     missing: ["未取得", "Not retrieved", "未获取"], blank: ["空欄", "Blank", "空白"],
@@ -141,7 +139,7 @@
   const market = $("sales-conditions-market");
   if (!searchHeader || !panel || !panelTitle || !productIdentity || !conditions || !shippingEstimate || !market || !menu) return;
 
-  let active = false;
+  let signedOut = false;
   let epoch = 0;
   let lookups = 0;
   let displayedDetail = null;
@@ -177,7 +175,7 @@
   }
 
   function canShow() {
-    return active && mayEnter() && screen.classList.contains("active") &&
+    return !signedOut && mayEnter() && screen.classList.contains("active") &&
       !isCustomerPortalSearchMode();
   }
 
@@ -215,7 +213,7 @@
     if (!canShow()) throw Object.assign(new Error("Access denied"), {code:"42501"});
     const run = epoch;
     const result = await sb.rpc("dcats_recycle_karte_" + name, args);
-    if (run !== epoch || !canShow()) throw Object.assign(new Error("Preview closed"), {code:"closed"});
+    if (run !== epoch || !canShow()) throw Object.assign(new Error("Karte workspace closed"), {code:"closed"});
     if (result.error) throw result.error;
     return result.data;
   }
@@ -237,11 +235,7 @@
   searchHeader.append(searchForm);
   const inventoryButton = button("inventoryOpen", () => openInventory(inventoryButton));
   const tools = element("div", {className:"recycle-karte-controls"},
-    button("manage", event => void openManage(event.currentTarget)), inventoryButton,
-    button("exit", () => {
-      reset();
-      partSearchInput?.focus({preventScroll:true});
-    }));
+    button("manage", event => void openManage(event.currentTarget)), inventoryButton);
   const relatedLauncher = button("related", event => openProductList(event.currentTarget), {
     className:"search-clear-btn recycle-karte-detail-launcher", "aria-haspopup":"dialog"
   });
@@ -313,6 +307,7 @@
 
   function syncWorkspace(refresh = false) {
     const enabled = canShow();
+    if (!enabled && !searchForm.hidden) reset();
     searchForm.hidden = !enabled;
     if (enabled) {
       input.placeholder = tr("numberExample");
@@ -347,38 +342,14 @@
   }
 
   function reset() {
-    active = false;
     epoch++;
     lookups++;
     clearPartLookup();
     input.value = "";
     lastViewedKarte = "";
     searchForm.removeAttribute("aria-busy");
-    syncWorkspace();
     details?.close();
     displayedDetail = null;
-  }
-
-  function syncMenu() {
-    const regular = menu.querySelector("[data-action='search']");
-    const shortcut = menu.querySelector(".recycle-karte-menu");
-    if (shortcut && (!mayEnter() || !regular)) shortcut.remove();
-    if (!regular || shortcut || !mayEnter()) return;
-    const preview = button("preview", async () => {
-      if (!mayEnter()) return;
-      reset();
-      const run = epoch;
-      active = true;
-      try {
-        await enterSearch();
-        if (run !== epoch || !canShow()) return;
-        syncWorkspace();
-      } catch {
-        if (run === epoch) reset();
-      }
-    }, {className:"menu-card recycle-karte-menu"});
-    preview.replaceChildren(element("span", {className:"menu-card-title", text:tr("preview")}));
-    regular.after(preview);
   }
 
   function pager(page, more, select) {
@@ -1323,15 +1294,13 @@
     {childList:true, characterData:true, subtree:true}));
   selectionChanges.observe(panel, {attributes:true, attributeFilter:["class"]});
   rightColumn.addEventListener("change", syncWorkspace);
-  new MutationObserver(syncMenu).observe(menu, {childList:true, subtree:true});
-  new MutationObserver(() => {
-    if (active && !canShow()) reset();
-  }).observe(screen, {attributes:true, attributeFilter:["class"]});
+  selectionChanges.observe(menu, {childList:true, subtree:true});
+  selectionChanges.observe(screen, {attributes:true, attributeFilter:["class"]});
   sb.auth.onAuthStateChange(event => {
-    if (event === "SIGNED_OUT") {
-      reset();
-      menu.querySelector(".recycle-karte-menu")?.remove();
-    }
+    if (event === "SIGNED_OUT") signedOut = true;
+    else if (event === "SIGNED_IN") signedOut = false;
+    else return;
+    syncWorkspace();
   });
-  syncMenu();
+  syncWorkspace();
 })();
