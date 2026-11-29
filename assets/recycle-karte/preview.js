@@ -129,6 +129,8 @@
   ];
   const $ = (id) => document.getElementById(id);
   const screen = $("screen-search");
+  const basic = $("sales-detail-basic");
+  const detailPanel = basic?.closest(".panel-left");
   const menu = $("menu-grid");
   const panel = $("panel");
   const panelTitle = $("panel-topbar-title");
@@ -137,7 +139,7 @@
   const conditions = $("panel-right");
   const shippingEstimate = $("sales-shipping-estimate-section");
   const market = $("sales-conditions-market");
-  if (!searchHeader || !panel || !panelTitle || !productIdentity || !conditions || !shippingEstimate || !market || !menu) return;
+  if (!searchHeader || !panel || !panelTitle || !productIdentity || !conditions || !shippingEstimate || !market || !menu || !detailPanel) return;
 
   let signedOut = false;
   let epoch = 0;
@@ -289,11 +291,26 @@
   function positionRelated() {
     const id = canShow() ? currentId() : "";
     const wide = Boolean(id && rightColumn.matches && !conditions.classList.contains("sales-conditions-without-price"));
+    const checkBasic = Boolean(id && rightColumn.matches && !basic.hidden);
+    detailPanel.classList.remove("recycle-karte-compact-basic");
+    conditions.classList.remove("recycle-karte-compact-conditions");
     shippingColumn.classList.toggle("recycle-karte-shipping-column-active", wide);
     sidebar.hidden = !wide;
+    const basicOverflows = () => checkBasic && detailPanel.scrollHeight > detailPanel.clientHeight;
+    if (basicOverflows()) detailPanel.classList.add("recycle-karte-compact-basic");
     if (wide) {
       const b = sidebar.getBoundingClientRect();
-      sidebar.hidden = !b.width || b.bottom > panel.getBoundingClientRect().bottom || sidebarScroll.clientHeight < 34;
+      if (!b.width || b.bottom > panel.getBoundingClientRect().bottom || basicOverflows()) {
+        shippingColumn.classList.remove("recycle-karte-shipping-column-active");
+        sidebar.hidden = true;
+        detailPanel.classList.remove("recycle-karte-compact-basic");
+        if (basicOverflows()) {
+          detailPanel.classList.add("recycle-karte-compact-basic");
+          if (!conditions.classList.contains("sales-conditions-without-shipping")) {
+            conditions.classList.add("recycle-karte-compact-conditions");
+          }
+        }
+      }
     }
     relatedSlot.hidden = !id || !sidebar.hidden;
     if (!relatedSlot.hidden) {
@@ -1288,11 +1305,13 @@
   }
 
   const relatedResize = new ResizeObserver(positionRelated);
-  [panelTitle, conditions, panel, shippingEstimate, market].forEach(node => relatedResize.observe(node));
+  [panelTitle, conditions, panel, shippingEstimate, market, basic, $("panel-body"), $("sales-basic-compatible-section")]
+    .filter(Boolean).forEach(node => relatedResize.observe(node));
   const selectionChanges = new MutationObserver(syncWorkspace);
   [panelTitle, productIdentity].forEach(node => selectionChanges.observe(node,
     {childList:true, characterData:true, subtree:true}));
   selectionChanges.observe(panel, {attributes:true, attributeFilter:["class"]});
+  selectionChanges.observe(basic, {attributes:true, attributeFilter:["hidden"]});
   rightColumn.addEventListener("change", syncWorkspace);
   selectionChanges.observe(menu, {childList:true, subtree:true});
   selectionChanges.observe(screen, {attributes:true, attributeFilter:["class"]});
