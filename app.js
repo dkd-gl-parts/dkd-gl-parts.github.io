@@ -2177,7 +2177,7 @@ var TRANSLATIONS = {
     sales_shipping_profile: "品番の配送設定",
     sales_shipping_manual_size_note: "出荷サイズが未設定です。確認するサイズを選択してください。",
     sales_shipping_size_only_note: "1個口・140サイズ以下は重量を判定せず、商品マスタのサイズで送料を試算します。",
-    sales_shipping_size_only_summary: "1個口・140サイズ以下：重量判定なし",
+    sales_shipping_size_only_summary: "試算条件",
     sales_shipping_select_prefecture: "都道府県を選択",
     sales_shipping_select_size: "サイズを選択",
     sales_shipping_rate: "送料",
@@ -5203,7 +5203,7 @@ var TRANSLATIONS = {
     sales_shipping_profile: "Product Shipping Profile",
     sales_shipping_manual_size_note: "No package size is saved. Select a size to check the rate.",
     sales_shipping_size_only_note: "For one parcel up to size 140, shipping is estimated from the product master size without evaluating weight.",
-    sales_shipping_size_only_summary: "One parcel, size ≤140: weight not evaluated",
+    sales_shipping_size_only_summary: "Estimate Rules",
     sales_shipping_select_prefecture: "Select Prefecture",
     sales_shipping_select_size: "Select Size",
     sales_shipping_rate: "Shipping Rate",
@@ -8229,7 +8229,7 @@ var TRANSLATIONS = {
     sales_shipping_profile: "商品配送设置",
     sales_shipping_manual_size_note: "尚未设置出货尺寸。请选择要确认的尺寸。",
     sales_shipping_size_only_note: "单件包裹且尺寸不超过140时，按商品主数据中的尺寸估算运费，不评估重量。",
-    sales_shipping_size_only_summary: "单件包裹、尺寸≤140：不评估重量",
+    sales_shipping_size_only_summary: "试算条件",
     sales_shipping_select_prefecture: "选择都道府县",
     sales_shipping_select_size: "选择尺寸",
     sales_shipping_rate: "运费",
@@ -9208,7 +9208,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1414";
+var APP_VERSION       = "v1.1.1415";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
