@@ -5145,7 +5145,7 @@ body.app-install-dialog-open { overflow: hidden; }
   scrollbar-gutter: stable;
 }
 .sales-basic-compatible-wrap:focus-visible { outline: 2px solid var(--dcats-focus); outline-offset: 2px; }
-.sales-basic-compatible-wrap .kikan-table { min-width: 520px; margin-bottom: 0; line-height: 18px; }
+.sales-basic-compatible-wrap .kikan-table { margin-bottom: 0; line-height: 18px; }
 .sales-basic-compatible-wrap .kikan-table thead { position: sticky; top: 0; z-index: 1; }
 .sales-basic-compatible-wrap .kikan-table th { box-sizing: border-box; height: 32px; padding: 6px; }
 .sales-basic-compatible-wrap .kikan-table tbody tr { height: 56px; }
@@ -5153,9 +5153,20 @@ body.app-install-dialog-open { overflow: hidden; }
 .sales-basic-compatible-wrap .kikan-table th:nth-child(1),
 .sales-basic-compatible-wrap .kikan-table td:nth-child(1) { width: 28%; }
 .sales-basic-compatible-wrap .kikan-table th:nth-child(3),
-.sales-basic-compatible-wrap .kikan-table td:nth-child(3) { width: 172px; }
+.sales-basic-compatible-wrap .kikan-table td:nth-child(3) { width: clamp(106px, 33%, 172px); min-width: 0; }
+.sales-basic-compatible-wrap .kikan-table th:nth-child(4),
+.sales-basic-compatible-wrap .kikan-table td:nth-child(4) { width: clamp(42px, 10%, 52px); min-width: 0; }
+.sales-basic-compatible-wrap .kikan-pn,
+.sales-basic-compatible-wrap .kikan-mfr,
+.sales-basic-compatible-wrap .kikan-search-btn { white-space: normal; overflow-wrap: anywhere; }
 .sales-basic-compatible-wrap .kikan-stock-list { gap: 2px; }
-.sales-basic-compatible-wrap .kikan-stock-pill { padding: 1px 4px; font-size: 12px; line-height: 18px; }
+.sales-basic-compatible-wrap .kikan-stock-pill {
+  grid-template-columns: minmax(0, 1fr) max-content;
+  padding: 1px 4px;
+  font-size: 12px;
+  line-height: 18px;
+}
+.sales-basic-compatible-wrap .kikan-stock-pill span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .sales-basic-compatible-wrap .kikan-stock-pill b { font-size: 12px; }
 .sales-detail-empty { padding: 16px 4px; color: #98a2b3; font-size: 12px; line-height: 1.5; }
 .sales-detail-component-entry {
