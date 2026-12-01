@@ -102,6 +102,7 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), role + " " + width);
       await page.screenshot({path:path.join(output, "karte-" + role + "-" + width + ".png")});
       await modal.getByRole("button", {name:"閉じる"}).click();
+      await page.locator(".recycle-karte-dialog").waitFor({state:"detached"});
       await part.fill("A007TA3491");
       assert.equal(await number.inputValue(), "２２");
       await page.locator("#search-btn").click();
