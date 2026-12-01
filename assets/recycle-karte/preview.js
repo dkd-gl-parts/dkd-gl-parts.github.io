@@ -356,13 +356,17 @@
     }
   }
 
+  function clearNumberLookup() {
+    lookups++;
+    input.value = "";
+    searchForm.removeAttribute("aria-busy");
+  }
+
   function reset() {
     epoch++;
-    lookups++;
+    clearNumberLookup();
     clearPartLookup();
-    input.value = "";
     lastViewedKarte = "";
-    searchForm.removeAttribute("aria-busy");
     details?.close();
     displayedDetail = null;
   }
@@ -530,6 +534,7 @@
   }
 
   function searchPartLookup() {
+    clearNumberLookup();
     clearPartLookup();
     if (!canShow()) return;
     const part = partNumberQuery(partSearchInput?.value);
@@ -599,6 +604,10 @@
       searchForm.removeAttribute("aria-busy");
       dialog(tr("search"), input).body.textContent = tr("valid");
       return;
+    }
+    if (partSearchInput) {
+      partSearchInput.value = "";
+      partSearchInput.dispatchEvent(new Event("input", {bubbles:true}));
     }
     const searchDialog = details;
     const isCurrent = () => lookup === lookups && details === searchDialog && canLookup();
@@ -681,6 +690,7 @@
     return button("dcatsProductSearch", () => {
       if (!canLookup()) return;
       details?.close();
+      clearNumberLookup();
       partSearchInput.value = part;
       clearPartLookup();
       partSearchInput.focus({preventScroll:true});
