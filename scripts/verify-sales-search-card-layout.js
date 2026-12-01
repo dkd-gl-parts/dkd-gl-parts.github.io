@@ -6,7 +6,7 @@ const acorn = require("acorn");
 const {parseHTML} = require("linkedom");
 const app = fs.readFileSync("app.js", "utf8");
 const css = fs.readFileSync("styles.css", "utf8");
-const names = ["render", "renderSearchCardKindSummary", "esc", "renderProductKindPill", "renderProductKindPills", "renderBadgeSlotHtml", "renderResultBadgeSlots"];
+const names = ["salesResultQuery", "render", "renderSearchCardKindSummary", "esc", "renderProductKindPill", "renderProductKindPills", "renderBadgeSlotHtml", "renderResultBadgeSlots"];
 const functions = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && names.includes(n.id.name));
 assert.equal(functions.length, names.length);
 const source = functions.map(n => app.slice(n.start, n.end)).join("\n");
@@ -22,7 +22,7 @@ for(const language of ["ja","en","zh"]){
  const labels = {ja:{rebuilt:"リビルト",aftermarket_new:"社外新品",product_kind_new_short:"新品",catalog_spec:"カタログ",image_none_short:"画像なし",image_has:"画像あり",kikan_section:"互換",category:"オルタネータ"},
   en:{rebuilt:"Rebuilt",aftermarket_new:"Aftermarket New",product_kind_new_short:"New",catalog_spec:"Catalog",image_none_short:"No image",image_has:"Images",kikan_section:"Compatibility",category:"Alternator"},
   zh:{rebuilt:"再制造",aftermarket_new:"副厂新品",product_kind_new_short:"新品",catalog_spec:"目录",image_none_short:"无图片",image_has:"有图片",kikan_section:"互换",category:"发电机"}}[language];
- const scope = {document,currentFilter:"all",searchSlOnly:false,currentProduct:items[0],
+ const scope = {document,karteResultPart:"",currentFilter:"all",searchSlOnly:false,currentProduct:items[0],
   productSearchTotalCount:items.length,productSearchHasMore:false,productSearchFetchedCount:items.length,productSearchLimit:100,SEARCH_FETCH_LIMIT:500,
   syncSearchClearButtonState:()=>{},getFiltered:()=>items,setCspStyle:()=>{},tf:()=>String(items.length),t:key=>labels[key]||key,
   isCustomerViewer:()=>false,isCustomerPortalSearchMode:()=>false,getProductImageCount:p=>p.image_count,slPartLabelsForProduct:p=>p.sl,productHasSlPart:p=>p.sl.length>0,
@@ -30,6 +30,10 @@ for(const language of ["ja","en","zh"]){
   productCategoryLabel:()=>labels.category,productKindClass:k=>k,productKindLabel:k=>labels[k],productKindSortValue:k=>k==="rebuilt"?0:1,
   productKindSummaryHasKind:(s,k)=>!!s.kinds[k],productKindSummaryForProduct:p=>({kinds:p.both?{rebuilt:{},aftermarket_new:{}}:{rebuilt:{}}})};
  vm.runInNewContext(source,scope);scope.render();
+ document.getElementById("q").value="";
+ scope.karteResultPart="27060";
+ scope.render();
+ eq(document.querySelectorAll("#list .card").length,64,"karte results survive an empty part input");
  const cards=[...document.querySelectorAll("#list .card")];eq(cards.length,64,"all state combinations render");
  cards.forEach((card,i)=>{
   const p=items[i],body=card.querySelector(".card-left");
