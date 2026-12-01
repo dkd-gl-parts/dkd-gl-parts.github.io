@@ -48,9 +48,12 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
   await help.waitForURL("**/assets/help/fax-order.html?v=15#export");
-  await work.locator("[data-feature-help]").press("Enter");
-  await help.waitForURL("**/assets/help/features.html?v=1#search");
+  const featureLink = work.locator("[data-feature-help]");
+  const featureHelpUrl = await featureLink.evaluate(link => link.href);
+  await featureLink.press("Enter");
+  await help.waitForURL(featureHelpUrl);
   assert(await help.locator("#search").isVisible());
+  assert(await help.getByText("検索すると、もう一方の入力欄が空になります。", {exact:false}).isVisible());
   assert.equal(context.pages().length,2,"Context changes must reuse the help window");
   assert.equal(await work.locator("#draft").inputValue(),"unsubmitted order text");
   assert.equal(new URL(work.url()).pathname,"/fax-help-test");

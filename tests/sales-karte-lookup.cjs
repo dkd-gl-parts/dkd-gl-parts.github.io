@@ -85,8 +85,13 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
       assert.equal(await page.locator(".recycle-karte-options").isVisible(), role === "system_admin", role);
       if (!permitted) continue;
       const number = page.locator("#recycle-karte-number");
+      const part = page.locator("#q");
+      await part.fill("31100-PYM-004");
       await number.fill("２２");
+      assert.equal(await part.inputValue(), "31100-PYM-004");
       await number.press("Enter");
+      assert.equal(await part.inputValue(), "");
+      assert.equal(await number.inputValue(), "２２");
       const modal = page.locator("dialog[open]");
       await modal.getByText("検証用部品", {exact:true}).waitFor();
       assert.ok((await modal.textContent()).includes("00000-000000000022"));
@@ -97,8 +102,21 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), role + " " + width);
       await page.screenshot({path:path.join(output, "karte-" + role + "-" + width + ".png")});
       await modal.getByRole("button", {name:"閉じる"}).click();
+      await page.locator(".recycle-karte-dialog").waitFor({state:"detached"});
+      await part.fill("A007TA3491");
+      assert.equal(await number.inputValue(), "２２");
+      await page.locator("#search-btn").click();
+      assert.equal(await number.inputValue(), "");
+      assert.equal(await part.inputValue(), "A007TA3491");
+
       await number.fill("23");
-      await number.press("Enter");
+      await part.press("Enter");
+      assert.equal(await number.inputValue(), "");
+      assert.equal(await part.inputValue(), "A007TA3491");
+
+      await number.fill("23");
+      await form.locator('button[type="submit"]').click();
+      assert.equal(await part.inputValue(), "");
       await modal.waitFor();
       assert.ok(!(await modal.textContent()).includes("検証用部品"));
       await page.evaluate(() => signedHandler("SIGNED_OUT"));
