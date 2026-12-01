@@ -295,12 +295,13 @@ html[lang="en"] #screen-search .recycle-karte-sidebar { --recycle-karte-row-heig
   height: 100%;
   gap: 12px;
   padding-block: 0;
+  --recycle-basic-row-height: 20px;
 }
 #screen-search .recycle-karte-compact-basic .detail-main-grid {
   grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
-#screen-search .recycle-karte-compact-basic .ac-part-row { min-height: 20px; }
+#screen-search .recycle-karte-compact-basic .ac-part-row { min-height: var(--recycle-basic-row-height); }
 #screen-search .recycle-karte-compact-basic .ac-part-row,
 #screen-search .recycle-karte-compact-basic .detail-spec-grid,
 #screen-search .recycle-karte-compact-basic .detail-vehicle-maker-grid {
@@ -310,7 +311,7 @@ html[lang="en"] #screen-search .recycle-karte-sidebar { --recycle-karte-row-heig
 #screen-search .recycle-karte-compact-basic .detail-main-grid .detail-vehicle-value,
 #screen-search .recycle-karte-compact-basic .detail-main-grid .ac-part-label,
 #screen-search .recycle-karte-compact-basic .detail-main-grid .ac-part-value {
-  min-height: 20px;
+  min-height: var(--recycle-basic-row-height);
   padding-block: 1px;
   line-height: 1.2;
 }
@@ -324,6 +325,9 @@ html[lang="en"] #screen-search .recycle-karte-sidebar { --recycle-karte-row-heig
   padding-top: 0;
 }
 #screen-search .recycle-karte-compact-basic .sales-basic-compatible-wrap { min-height: 0; }
+@media (max-height: 680px) {
+  #screen-search .recycle-karte-compact-basic #sales-detail-basic { --recycle-basic-row-height: 18px; }
+}
 @media (max-width: 1023px) and (max-height: 680px) {
   #screen-search .recycle-karte-compact-basic .sales-detail-tabs { min-height: 32px; }
   #screen-search .recycle-karte-compact-basic .sales-detail-tab { height: 32px; min-height: 32px; padding-block: 5px; }
