@@ -141,7 +141,7 @@ async function verifySalesSearchReset() {
     renderCustomerPortal() {}
   };
   const names = ["resetProductSearchForMenu", "closePanel", "activateSalesDetailTab", "syncSearchFilterControls",
-    "syncSearchClearButtonState", "render", "enterSearch", "runProductSearch", "openProductByDkdId",
+    "salesResultQuery", "syncSearchClearButtonState", "render", "enterSearch", "runProductSearch", "openProductByDkdId",
     "loadProductVariantsForCurrent", "loadProductSearchAuxiliaryData", "returnFromProductSearch"];
   vm.createContext(state);
   vm.runInContext(names.map(functionSource).join("\n") + "\n" + screenManagement, state);
@@ -150,7 +150,7 @@ async function verifySalesSearchReset() {
     document.getElementById("screen-search").classList.add("active");
     document.getElementById("q").value = "31400-58J10";
     Object.assign(state, { currentFilter: "cat:alternator", searchSlOnly: true, productSearchLimit: 500,
-      productSearchFetchedCount: 200, productSearchTotalCount: 400, productSearchHasMore: true, productSearchPageKey: "category:alternator",
+      karteResultPart: "TEST-321", productSearchFetchedCount: 200, productSearchTotalCount: 400, productSearchHasMore: true, productSearchPageKey: "category:alternator",
       allProducts: [{ id: 1 }], currentProduct: { id: 1 }, currentCoreDkdShohinId: 1,
       currentProductVariants: [{ id: 1 }], currentProductSpecs: [{ id: 1 }], currentProductNominalSpec: { id: 1 },
       currentVehicleApplicationRows: [{ id: 1 }], currentImages: [{ id: 1 }], currentSlPartIds: [1],
@@ -173,6 +173,7 @@ async function verifySalesSearchReset() {
     assert.equal(state.productSearchTotalCount, null);
     assert.equal(state.productSearchHasMore, false);
     assert.equal(state.productSearchPageKey, "");
+    assert.equal(state.karteResultPart, "");
     for (const name of ["allProducts", "currentProductVariants", "currentProductSpecs", "currentImages", "currentSlPartIds", "currentVehicleApplicationRows"]) assert.equal(state[name].length, 0, name);
     assert.equal(state.currentProduct, null);
     assert.equal(state.currentCoreDkdShohinId, null);
