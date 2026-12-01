@@ -9208,7 +9208,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1419";
+var APP_VERSION       = "v1.1.1420";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -9460,6 +9460,7 @@ var productSearchFetchedCount = 0;
 var productSearchTotalCount = null;
 var productSearchHasMore = false;
 var productSearchPageKey = "";
+var karteResultPart = "";
 var productionSearchFetchedCount = 0;
 var productionSearchTotalCount = null;
 var productionSearchHasMore = false;
@@ -45874,7 +45875,8 @@ async function fetchCoreProductMasterMatches(q, categoryFilter, maxRows, options
 async function runProductSearch(options) {
   options = options || {};
   if (options.resetLimit) productSearchLimit = SEARCH_INITIAL_LIMIT;
-  var q = document.getElementById("q").value.trim();
+  if (!options.preserveSelection) karteResultPart = options.kartePart || "";
+  var q = document.getElementById("q").value.trim() || karteResultPart;
   if (currentFilter === "production") currentFilter = "all";
   if (q && options.resetFilter && currentFilter !== "all") {
     currentFilter = "all";

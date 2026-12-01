@@ -190,6 +190,10 @@
       USER_ACCESS_ROLE_OPTIONS.some(([role]) => role === accessRoleCode(userProfile));
   }
 
+  function canReadRelated() {
+    return canShow() || (canLookup() && accessRoleCode(userProfile) === "master_editor" && canViewProductInfo());
+  }
+
   function currentId() {
     return currentProduct ? String(productDkdId(currentProduct) || "") : "";
   }
@@ -221,7 +225,8 @@
   const fieldLabel = key => document.documentElement.lang === "ja" ? allFields[key] || key.replace(/^追加[．・]/, "") : key.replace(/^追加[．・]/, "").replace(/_/g, " ");
 
   async function rpc(name, args) {
-    const allowed = name === "read" && args.p_karte && args.p_detail === true && !args.p_product ? canLookup : canShow;
+    const allowed = name === "read" && args.p_karte && args.p_detail === true && !args.p_product ? canLookup :
+      name === "read_related" ? canReadRelated : canShow;
     if (!allowed()) throw Object.assign(new Error("Access denied"), {code:"42501"});
     const run = epoch;
     const result = await sb.rpc("dcats_recycle_karte_" + name, args);
@@ -299,7 +304,7 @@
     partLookupStatus, element("div", {className:"recycle-karte-controls"}, partLookupFirst, partLookupResults));
 
   function positionRelated() {
-    const id = canShow() ? currentId() : "";
+    const id = canReadRelated() ? currentId() : "";
     const wide = Boolean(id && rightColumn.matches && !conditions.classList.contains("sales-conditions-without-price"));
     const checkBasic = Boolean(id && rightColumn.matches && !basic.hidden);
     detailPanel.classList.remove("recycle-karte-compact-basic");
@@ -334,7 +339,7 @@
       sidebarOpen.textContent = tr("productListTitle");
       ["karteNo", "oeNumber", "makerNumber", "detail"].forEach((key, i) => { sidebarHeaders[i].textContent = tr(key); });
     }
-    const id = enabled && rightColumn.matches ? currentId() : "";
+    const id = canReadRelated() && rightColumn.matches ? currentId() : "";
     const part = id ? selectedPartNumber() : "";
     const key = id && id + "|" + part;
     if (refresh === true || key !== sidebarKey) {
@@ -398,15 +403,20 @@
   }
 
   function openProductList(origin, id = currentId()) {
-    if (!canShow() || !id) return;
+    if (!canReadRelated() || !id || id !== currentId()) return;
     const {body, modal} = dialog(tr("productListTitle"), origin);
     const list = element("div", {className:"recycle-karte-list", "aria-live":"polite"});
     body.append(list);
     const part = String(id) === currentId() ? selectedPartNumber() : "";
-    populateRelatedList(list, id, part, resultPageSize(), () => details === modal && canShow());
+    populateRelatedList(list, id, part, resultPageSize(), () => details === modal && canReadRelated() && currentId() === id);
   }
 
   async function relatedPage(id, part, offset, limit, usePart, current) {
+    if (!canShow()) {
+      const result = await rpc("read_related", {p_product:id, p_offset:offset});
+      return current() ? {rows:result.items.slice(0, limit), count:result.total,
+        more:result.total > offset + limit, usePart:result.part_match} : null;
+    }
     const rows = usePart ? [] : await rpc("read", {p_product:id, p_offset:offset});
     if (!current()) return null;
     if (usePart || (!offset && !rows.length && part)) {
@@ -622,7 +632,15 @@
       }
       const productId = await lookupKarteProductId(row);
       if (!isCurrent()) return;
-      if (productId && targetPress === searchRequestSeq) {
+      if (targetPress !== searchRequestSeq) return;
+      const part = karteSearchPart(row);
+      if (part) {
+        const search = runProductSearch({kartePart:part, resetLimit:true, resetFilter:true});
+        const seq = searchRequestSeq;
+        try { await search; } catch { /* Keep the card available when product search fails. */ }
+        if (!isCurrent() || seq !== searchRequestSeq) return;
+      }
+      if (productId && (!part || allProducts.some(product => String(productDkdId(product)) === productId))) {
         try {
           await openProductByDkdId(productId);
           if (isCurrent() && currentId() === productId && row.product_kind &&
@@ -646,6 +664,11 @@
       if (lookup === lookups) searchForm.removeAttribute("aria-busy");
     }
   });
+
+  function karteSearchPart(row) {
+    return [row.fields?.oe_part_number?.value, row.fields?.part_number?.value,
+      row.part_number, row.fields?.maker_part_number?.value].map(partNumberQuery).find(Boolean) || "";
+  }
 
   function linkedKarteProductId(row) {
     return String(row.master_product_id || (row.link_active ? row.dkd_shohin_id : "") || "");
@@ -684,8 +707,7 @@
         }
       });
     }
-    const part = [row.fields?.oe_part_number?.value, row.fields?.part_number?.value,
-      row.part_number, row.fields?.maker_part_number?.value].map(partNumberQuery).find(Boolean);
+    const part = karteSearchPart(row);
     if (!part || !partSearchInput) return null;
     return button("dcatsProductSearch", () => {
       if (!canLookup()) return;
@@ -730,7 +752,7 @@
   }
 
   async function openDetail(number, origin) {
-    if (!canShow()) return;
+    if (!canReadRelated()) return;
     const {body, modal} = dialog(tr("partDetail"), origin, true);
     body.textContent = tr("loading");
     try {

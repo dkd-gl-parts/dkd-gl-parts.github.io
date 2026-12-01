@@ -30,9 +30,14 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
       permission_overrides:{"product_search.view":scenario !== "blocked"}
     };
     const currentProduct = null;
-    const searchRequestSeq = 0;
+    let searchRequestSeq = 0;
+    const canViewProductInfo = () => true;
+    async function runProductSearch(options) {
+      searchRequestSeq++;
+      document.getElementById("list").textContent = options.kartePart;
+    }
     const customerPortalSearchActive = scenario === "portal";
-    const USER_ACCESS_ROLE_OPTIONS = [["system_admin"], ["sales_staff"], ["sales_viewer"]];
+    const USER_ACCESS_ROLE_OPTIONS = [["system_admin"], ["master_editor"], ["sales_staff"], ["sales_viewer"]];
     const userCompanyCode = profile => profile.company_code;
     const accessRoleCode = profile => profile.role_code;
     const isSystemAdmin = () => userProfile.role_code === "system_admin";
@@ -47,7 +52,7 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
       async rpc(name, args) {
         rpcCalls.push([name, args]);
         const card = {karte_number:args.p_karte, fields:{
-          part_name:{value:"検証用部品"}, vehicle_model:{value:"長い型式-TEST-123456789012345678901234567890"}
+          oe_part_number:{value:"TEST-321"}, part_name:{value:"検証用部品"}, vehicle_model:{value:"長い型式-TEST-123456789012345678901234567890"}
         }};
         return {data:args.p_karte === "00000-000000000022" ? [card] : [], error:null};
       }
@@ -57,7 +62,7 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
     document.documentElement.lang = "ja";
   `;
   const cases = [
-    ["sales_staff", 1366, 768, true], ["sales_staff", 1280, 600, true],
+    ["master_editor", 1366, 768, true], ["sales_staff", 1366, 768, true], ["sales_staff", 1280, 600, true],
     ["sales_viewer", 390, 640, true], ["sales_viewer", 320, 568, true],
     ["system_admin", 1280, 768, true], ["customer_viewer", 390, 640, false],
     ["portal", 1280, 768, false], ["blocked", 1280, 600, false],
@@ -103,6 +108,7 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
       await page.screenshot({path:path.join(output, "karte-" + role + "-" + width + ".png")});
       await modal.getByRole("button", {name:"閉じる"}).click();
       await page.locator(".recycle-karte-dialog").waitFor({state:"detached"});
+      assert.equal(await page.locator("#list").textContent(), "TEST-321");
       await part.fill("A007TA3491");
       assert.equal(await number.inputValue(), "２２");
       await page.locator("#search-btn").click();
