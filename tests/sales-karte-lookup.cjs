@@ -10,7 +10,52 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
     .replace(/<link\b[^>]*>/gi, "")
     .replace("</head>", '<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/preview.css"></head>')
     .replace("</body>", '<script src="/fixture.js"></script><script src="/preview.js"></script></body>');
-  const setup = "\nvar scenario=new URLSearchParams(location.search).get('role')||'sales_staff';\nvar currentUser={id:'fixture'},currentProduct=null,searchRequestSeq=0;\nvar userProfile={id:'fixture',role_code:['blocked','portal','suspended','signedout'].includes(scenario)?'sales_staff':scenario,company_code:'daiko',status:scenario==='suspended'?'suspended':'active',permission_overrides:{'product_search.view':scenario!=='blocked'}};\nif(scenario==='signedout')currentUser=null;\nif(scenario==='external_viewer'||scenario==='customer_viewer')userProfile.company_code='external';\nvar customerPortalSearchActive=scenario==='portal', rpcCalls=[],signedHandler;\nvar USER_ACCESS_ROLE_OPTIONS=[['system_admin'],['dept_admin'],['sales_staff'],['sales_viewer']];\nvar userCompanyCode=p=>p.company_code,accessRoleCode=p=>p.role_code,isSystemAdmin=()=>userProfile.role_code==='system_admin';\nvar isExternalViewer=()=>userProfile.company_code==='external',isCustomerViewer=()=>userProfile.role_code==='customer_viewer';\nvar userPermissionAllowed=(p,k,d)=>p.permission_overrides[k]??d;\nfunction hasInternalScreenTabProfile() {\n  return !!(currentUser && userProfile && userProfile.id === currentUser.id &&\n    userProfile.status !== \"pending\" && userProfile.status !== \"suspended\" && !isCustomerViewer() && !isExternalViewer());\n}\nfunction canViewProductSearch() {\n  return userPermissionAllowed(userProfile, \"product_search.view\", !!userProfile);\n}\nfunction isCustomerPortalSearchMode() {\n  return !!customerPortalSearchActive;\n}\nvar sb={auth:{onAuthStateChange(cb){signedHandler=cb}},rpc:async (n,a)=>{rpcCalls.push([n,a]);return {data:a.p_karte==='00000-000000000022'?[{karte_number:a.p_karte,fields:{part_name:{value:'検証用部品'},vehicle_model:{value:'長い型式-TEST-123456789012345678901234567890'}}}]:[],error:null}}};\ndocument.querySelectorAll('.screen.active').forEach(s=>s.classList.remove('active'));\ndocument.getElementById('screen-search').classList.add('active');document.documentElement.lang='ja';";
+  const app = file("app.js");
+  const ast = require("acorn").parse(app, {ecmaVersion:"latest"});
+  const functions = ["hasInternalScreenTabProfile", "canViewProductSearch", "isCustomerPortalSearchMode"];
+  const checks = functions.map(name => {
+    const declaration = ast.body.find(node => node.type === "FunctionDeclaration" && node.id.name === name);
+    assert.ok(declaration, name);
+    return app.slice(declaration.start, declaration.end);
+  });
+  const setup = `
+    const scenario = new URLSearchParams(location.search).get("role");
+    const staffScenario = ["blocked", "portal", "suspended", "signedout"].includes(scenario);
+    const currentUser = scenario === "signedout" ? null : {id:"fixture"};
+    const userProfile = {
+      id:"fixture",
+      role_code:staffScenario ? "sales_staff" : scenario,
+      company_code:["external_viewer", "customer_viewer"].includes(scenario) ? "external" : "daiko",
+      status:scenario === "suspended" ? "suspended" : "active",
+      permission_overrides:{"product_search.view":scenario !== "blocked"}
+    };
+    const currentProduct = null;
+    const searchRequestSeq = 0;
+    const customerPortalSearchActive = scenario === "portal";
+    const USER_ACCESS_ROLE_OPTIONS = [["system_admin"], ["sales_staff"], ["sales_viewer"]];
+    const userCompanyCode = profile => profile.company_code;
+    const accessRoleCode = profile => profile.role_code;
+    const isSystemAdmin = () => userProfile.role_code === "system_admin";
+    const isExternalViewer = () => userProfile.company_code === "external";
+    const isCustomerViewer = () => userProfile.role_code === "customer_viewer";
+    const userPermissionAllowed = (profile, key, fallback) => profile.permission_overrides[key] ?? fallback;
+    ${checks.join("\n")}
+    let signedHandler;
+    const rpcCalls = [];
+    const sb = {
+      auth:{onAuthStateChange(handler) { signedHandler = handler; }},
+      async rpc(name, args) {
+        rpcCalls.push([name, args]);
+        const card = {karte_number:args.p_karte, fields:{
+          part_name:{value:"検証用部品"}, vehicle_model:{value:"長い型式-TEST-123456789012345678901234567890"}
+        }};
+        return {data:args.p_karte === "00000-000000000022" ? [card] : [], error:null};
+      }
+    };
+    document.querySelectorAll(".screen.active").forEach(screen => screen.classList.remove("active"));
+    document.getElementById("screen-search").classList.add("active");
+    document.documentElement.lang = "ja";
+  `;
   const cases = [
     ["sales_staff", 1366, 768, true], ["sales_staff", 1280, 600, true],
     ["sales_viewer", 390, 640, true], ["sales_viewer", 320, 568, true],
@@ -19,15 +64,15 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
     ["suspended", 1280, 600, false], ["signedout", 1280, 600, false],
     ["service_account", 1280, 600, false], ["external_viewer", 1280, 600, false]
   ];
+  const assets = {
+    "/styles.css": ["text/css", file("styles.css")],
+    "/preview.css": ["text/css", file("assets/recycle-karte/preview.css")],
+    "/fixture.js": ["text/javascript", setup],
+    "/preview.js": ["text/javascript", file("assets/recycle-karte/preview.js")]
+  };
   for (const [role, width, height, permitted] of cases) {
     const page = await browser.newPage({viewport:{width, height}});
     try {
-      const assets = {
-        "/styles.css": ["text/css", file("styles.css")],
-        "/preview.css": ["text/css", file("assets/recycle-karte/preview.css")],
-        "/fixture.js": ["text/javascript", setup],
-        "/preview.js": ["text/javascript", file("assets/recycle-karte/preview.js")]
-      };
       await page.route("**/*", route => {
         if (route.request().isNavigationRequest()) return route.fulfill({contentType:"text/html; charset=utf-8", body:html});
         const asset = assets[new URL(route.request().url()).pathname];
