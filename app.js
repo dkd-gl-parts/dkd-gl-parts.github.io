@@ -9208,7 +9208,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1417";
+var APP_VERSION       = "v1.1.1418";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -47151,8 +47151,7 @@ function renderPanelStatic() {
   }
   document.getElementById("panel-body").innerHTML =
     "<div class='detail-main-grid'>" +
-      "<div class='detail-column'>" + renderCatalogVehicleSummaryHtml("", { showButton: false }) + genuineHtml + "</div>" +
-      "<div class='detail-column'>" + makerHtml +
+      "<div class='detail-column'>" + renderCatalogVehicleSummaryHtml("", { showButton: false }) + genuineHtml + makerHtml +
       "<div class='detail-spec-block detail-spec-after-maker'><div class='detail-block-title'>" + t("spec_section") + "</div><div id='product-spec-wrap' class='detail-vehicle-grid detail-spec-grid'>" + renderSpecPlaceholderRows() + "</div></div>" +
       "</div>" +
     "</div>" +
