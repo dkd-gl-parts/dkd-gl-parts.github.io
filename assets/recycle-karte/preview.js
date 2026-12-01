@@ -619,6 +619,7 @@
       partSearchInput.value = "";
       partSearchInput.dispatchEvent(new Event("input", {bubbles:true}));
     }
+    resetProductSearchForMenu();
     const searchDialog = details;
     const isCurrent = () => lookup === lookups && details === searchDialog && canLookup();
     const targetPress = searchRequestSeq;

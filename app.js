@@ -24401,6 +24401,7 @@ function resetProductSearchForMenu() {
   productSearchTotalCount = null;
   productSearchHasMore = false;
   productSearchPageKey = "";
+  karteResultPart = "";
   allProducts = [];
   imageCountMap = {};
   imageThumbnailMap = {};
@@ -45324,8 +45325,12 @@ function sortProductSearchRows(rows) {
   });
 }
 
+function salesResultQuery() {
+  return document.getElementById("q").value.trim() || karteResultPart;
+}
+
 function getFiltered() {
-  var q = norm(document.getElementById("q").value.trim());
+  var q = norm(salesResultQuery());
   return sortProductSearchRows(allProducts.filter(function(p) {
     if (isSalesHiddenDaikoProduct(p)) return false;
     var slNums = slPartLabelsForProduct(p);
@@ -45876,7 +45881,7 @@ async function runProductSearch(options) {
   options = options || {};
   if (options.resetLimit) productSearchLimit = SEARCH_INITIAL_LIMIT;
   if (!options.preserveSelection) karteResultPart = options.kartePart || "";
-  var q = document.getElementById("q").value.trim() || karteResultPart;
+  var q = salesResultQuery();
   if (currentFilter === "production") currentFilter = "all";
   if (q && options.resetFilter && currentFilter !== "all") {
     currentFilter = "all";
@@ -46536,7 +46541,7 @@ async function hasDisplayableKikanCompatibleParts(product) {
 }
 
 function render() {
-  var q    = document.getElementById("q").value.trim();
+  var q = salesResultQuery();
   var list = document.getElementById("list");
   var moreWrap = document.getElementById("load-more-wrap");
   syncSearchClearButtonState();
@@ -46784,7 +46789,7 @@ function syncSearchClearButtonState() {
   var button = document.getElementById("clear-btn");
   if (!button) return;
   var hasQuery = !!(query && query.value.trim());
-  button.disabled = !hasQuery && currentFilter === "all" && !searchSlOnly;
+  button.disabled = !hasQuery && !karteResultPart && currentFilter === "all" && !searchSlOnly;
 }
 
 function activateSearchFilterValue(filterValue, options) {
@@ -63775,7 +63780,7 @@ document.getElementById("search-category-filter").addEventListener("change", fun
 });
 document.getElementById("btn-load-more").addEventListener("click", async function(){
   var firstAddedIndex = getFiltered().length;
-  var q = document.getElementById("q").value.trim();
+  var q = salesResultQuery();
   var categoryPaging = !q && currentFilter.indexOf("cat:") === 0;
   productSearchLimit = categoryPaging
     ? productSearchLimit + CATEGORY_SEARCH_PAGE_STEP

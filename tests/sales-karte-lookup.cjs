@@ -35,6 +35,10 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
     const salesDetailPrimaryPartNumber = p => p.genuine_part_number;
     let searchRequestSeq = 0;
     const canViewProductInfo = () => true;
+    function resetProductSearchForMenu() {
+      searchRequestSeq++;
+      document.getElementById("list").textContent = "";
+    }
     async function runProductSearch(options) {
       searchRequestSeq++;
       document.getElementById("list").textContent = options.kartePart;
