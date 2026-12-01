@@ -29,7 +29,10 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
       status:scenario === "suspended" ? "suspended" : "active",
       permission_overrides:{"product_search.view":scenario !== "blocked"}
     };
-    const currentProduct = null;
+    let currentProduct = null;
+    const productDkdId = p => p.id;
+    const productKindLabel = kind => kind || "";
+    const salesDetailPrimaryPartNumber = p => p.genuine_part_number;
     let searchRequestSeq = 0;
     const canViewProductInfo = () => true;
     async function runProductSearch(options) {
@@ -51,6 +54,7 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
       auth:{onAuthStateChange(handler) { signedHandler = handler; }},
       async rpc(name, args) {
         rpcCalls.push([name, args]);
+        if (name.endsWith("_read_related")) return {data:{items:[{karte_number:"00000-000000000022",oe_part_number:"TEST-321",maker_part_number:"M-123"}],total:1,part_match:false},error:null};
         const card = {karte_number:args.p_karte, fields:{
           oe_part_number:{value:"TEST-321"}, part_name:{value:"検証用部品"}, vehicle_model:{value:"長い型式-TEST-123456789012345678901234567890"}
         }};
@@ -109,6 +113,24 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
       await modal.getByRole("button", {name:"閉じる"}).click();
       await page.locator(".recycle-karte-dialog").waitFor({state:"detached"});
       assert.equal(await page.locator("#list").textContent(), "TEST-321");
+      if (role === "master_editor") {
+        await page.evaluate(() => {
+          currentProduct = {id:42, genuine_part_number:"TEST-321"};
+          document.getElementById("panel-topbar-title").textContent = "Fixture";
+        });
+        await page.waitForFunction(() => !document.querySelector(".recycle-karte-sidebar").hidden ||
+          !document.querySelector(".recycle-karte-launcher-slot").hidden);
+        await page.evaluate(() => {
+          const sidebar = document.querySelector(".recycle-karte-sidebar");
+          (sidebar.hidden ? document.querySelector(".recycle-karte-detail-launcher") :
+            document.querySelector(".recycle-karte-sidebar-open")).click();
+        });
+        await page.locator("dialog[open]").getByText("00000-000000000022", {exact:true}).waitFor();
+        assert.ok(await page.evaluate(() => rpcCalls.some(([name,args]) =>
+          name === "dcats_recycle_karte_read_related" && String(args.p_product) === "42")));
+        await modal.getByRole("button", {name:"閉じる"}).click();
+        await page.locator(".recycle-karte-dialog").waitFor({state:"detached"});
+      }
       await part.fill("A007TA3491");
       assert.equal(await number.inputValue(), "２２");
       await page.locator("#search-btn").click();
