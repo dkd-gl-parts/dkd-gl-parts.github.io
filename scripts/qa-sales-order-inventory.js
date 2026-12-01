@@ -53,7 +53,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await featureLink.press("Enter");
   await help.waitForURL(featureHelpUrl);
   assert(await help.locator("#search").isVisible());
-  assert(await help.getByText("カルテ番号で検索すると品番欄が空になり、品番で検索するとカルテ番号欄が空になります。", {exact:false}).isVisible());
+  assert(await help.getByText("検索すると、もう一方の入力欄が空になります。", {exact:false}).isVisible());
   assert.equal(context.pages().length,2,"Context changes must reuse the help window");
   assert.equal(await work.locator("#draft").inputValue(),"unsubmitted order text");
   assert.equal(new URL(work.url()).pathname,"/fax-help-test");
