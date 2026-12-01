@@ -4877,14 +4877,14 @@ body.app-install-dialog-open { overflow: hidden; }
   .sales-mobile-stock .core-qty-label { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sales-mobile-stock .core-qty-value { font-size: 20px; }
   .sales-mobile-stock .core-qty-sub { display: none; }
-  #screen-search .detail-main-grid { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 8px; align-items: start; }
+  #screen-search .detail-main-grid { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: start; }
   #screen-search .detail-main-grid .detail-column { min-width: 0; }
-  #screen-search .detail-main-grid .detail-vehicle-grid { grid-template-columns: 72px minmax(0, 1fr); }
-  #screen-search .detail-main-grid .ac-part-row { grid-template-columns: 72px minmax(0, 1fr); }
+  #screen-search .detail-main-grid .detail-vehicle-grid,
+  #screen-search .detail-main-grid .ac-part-row { grid-template-columns: min(128px, 44%) minmax(0, 1fr); }
   #screen-search .detail-main-grid .detail-vehicle-label,
   #screen-search .detail-main-grid .detail-vehicle-value,
   #screen-search .detail-main-grid .ac-part-label,
-  #screen-search .detail-main-grid .ac-part-value { font-size: 11px; padding: 6px 3px; min-height: 31px; }
+  #screen-search .detail-main-grid .ac-part-value { font-size: 11px; padding: 3px; min-height: 24px; }
   #screen-search .detail-main-grid .detail-vehicle-value,
   #screen-search .detail-main-grid .ac-part-value { min-width: 0; overflow: hidden; word-break: keep-all; overflow-wrap: normal; }
   #screen-search .detail-main-grid .catalog-vehicle-maker-value,
@@ -5145,29 +5145,46 @@ body.app-install-dialog-open { overflow: hidden; }
   scrollbar-gutter: stable;
 }
 .sales-basic-compatible-wrap:focus-visible { outline: 2px solid var(--dcats-focus); outline-offset: 2px; }
-.sales-basic-compatible-wrap .kikan-table { margin-bottom: 0; line-height: 18px; }
+.sales-basic-compatible-wrap .kikan-table { margin-bottom: 0; line-height: 18px; table-layout: auto; }
 .sales-basic-compatible-wrap .kikan-table thead { position: sticky; top: 0; z-index: 1; }
-.sales-basic-compatible-wrap .kikan-table th { box-sizing: border-box; height: 32px; padding: 6px; }
+.sales-basic-compatible-wrap .kikan-table th { height: 32px; }
 .sales-basic-compatible-wrap .kikan-table tbody tr { height: 56px; }
-.sales-basic-compatible-wrap .kikan-table td { box-sizing: border-box; padding: 4px 6px; }
-.sales-basic-compatible-wrap .kikan-table th:nth-child(1),
-.sales-basic-compatible-wrap .kikan-table td:nth-child(1) { width: 28%; }
-.sales-basic-compatible-wrap .kikan-table th:nth-child(3),
-.sales-basic-compatible-wrap .kikan-table td:nth-child(3) { width: clamp(106px, 33%, 172px); min-width: 0; }
-.sales-basic-compatible-wrap .kikan-table th:nth-child(4),
-.sales-basic-compatible-wrap .kikan-table td:nth-child(4) { width: clamp(42px, 10%, 52px); min-width: 0; }
+.sales-basic-compatible-wrap .kikan-table :is(th, td) { box-sizing: border-box; padding: 4px 6px; white-space: nowrap; }
+.sales-basic-compatible-wrap .kikan-table :is(th, td):nth-child(1) { width: auto; }
+.sales-basic-compatible-wrap .kikan-table :is(th, td):nth-child(3),
+.sales-basic-compatible-wrap .kikan-table :is(th, td):nth-child(4) { width: 1%; min-width: 0; }
+.sales-basic-compatible-wrap .kikan-table td,
 .sales-basic-compatible-wrap .kikan-pn,
-.sales-basic-compatible-wrap .kikan-mfr,
-.sales-basic-compatible-wrap .kikan-search-btn { white-space: normal; overflow-wrap: anywhere; }
+.sales-basic-compatible-wrap .kikan-mfr { overflow: visible; }
 .sales-basic-compatible-wrap .kikan-stock-list { gap: 2px; }
 .sales-basic-compatible-wrap .kikan-stock-pill {
-  grid-template-columns: minmax(0, 1fr) max-content;
+  grid-template-columns: minmax(max-content, 1fr) minmax(3ch, max-content);
   padding: 1px 4px;
   font-size: 12px;
   line-height: 18px;
 }
-.sales-basic-compatible-wrap .kikan-stock-pill span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
-.sales-basic-compatible-wrap .kikan-stock-pill b { font-size: 12px; }
+.sales-basic-compatible-wrap .kikan-stock-pill b { font-size: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sales-basic-compatible-wrap .kikan-search-btn { min-width: 44px; padding-inline: 6px; white-space: nowrap; }
+.sales-basic-compatible-wrap .kikan-mobile-label { display: none; }
+@container (max-width: 560px) {
+  .sales-basic-compatible-wrap .kikan-table,
+  .sales-basic-compatible-wrap .kikan-table tbody { display: block; }
+  .sales-basic-compatible-wrap .kikan-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+  .sales-basic-compatible-wrap .kikan-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 8px;
+    min-height: 56px;
+    height: auto;
+    padding: 4px;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .sales-basic-compatible-wrap .kikan-table td:nth-child(n) { width: auto; padding: 0; border: 0; }
+  .sales-basic-compatible-wrap .kikan-table td:nth-child(-n+2) { flex: 1 0 max-content; }
+  .sales-basic-compatible-wrap .kikan-action { margin-inline-start: auto; }
+  .sales-basic-compatible-wrap .kikan-mobile-label { display: block; color: #555; font-size: 11px; line-height: 1.2; }
+}
 .sales-detail-empty { padding: 16px 4px; color: #98a2b3; font-size: 12px; line-height: 1.5; }
 .sales-detail-component-entry {
   display: flex;
@@ -5605,8 +5622,8 @@ details.sales-shipping-island > span { display: block; margin-top: 6px; }
   #sales-shipping-estimate-wrap > .sales-shipping-method { margin: 0; }
   #sales-shipping-estimate-wrap > .sales-shipping-result { margin: 0; padding-top: 4px; }
   #sales-shipping-estimate-wrap > .sales-shipping-island { margin: 0; padding: 4px; }
-  #screen-search .detail-main-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-bottom: 4px; margin-bottom: 0; }
-  #screen-search .detail-spec-grid { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); }
+  #screen-search .detail-main-grid { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-bottom: 4px; margin-bottom: 0; }
+  #screen-search .detail-spec-grid { grid-template-columns: 132px minmax(0, 1fr); }
   #screen-search .detail-main-grid .detail-spec-after-maker { margin-top: 4px; }
   #screen-search .detail-main-grid .detail-vehicle-label,
   #screen-search .detail-main-grid .detail-vehicle-value,
@@ -5618,7 +5635,7 @@ details.sales-shipping-island > span { display: block; margin-top: 6px; }
 }
 
 @media (min-width: 1024px) {
-  #sales-detail-basic { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 16px; align-items: start; }
+  #sales-detail-basic { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 12px; align-items: start; }
   #sales-detail-basic .detail-main-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   #sales-detail-basic .sales-basic-compatible { margin-top: 0; border-top: 0; padding-top: 0; }
 }
@@ -12058,7 +12075,8 @@ html[data-product-3d-paused] :is(
   #sales-detail-basic .detail-main-grid .detail-spec-after-maker { margin-top: 2px; }
   #sales-detail-basic .detail-main-grid .detail-block-title { margin-bottom: 0; }
   #sales-detail-basic .detail-main-grid .ac-part-row,
-  #sales-detail-basic .detail-main-grid .detail-vehicle-maker-grid { grid-template-columns: 140px minmax(0, 1fr); }
+  #sales-detail-basic .detail-main-grid .detail-spec-grid,
+  #sales-detail-basic .detail-main-grid .detail-vehicle-maker-grid { grid-template-columns: min(140px, 46%) minmax(0, 1fr); }
   #sales-detail-basic .detail-main-grid .ac-part-label { padding-right: 2px; }
   #sales-detail-basic .detail-main-grid .detail-vehicle-label,
   #sales-detail-basic .detail-main-grid .detail-vehicle-value,
@@ -12067,7 +12085,6 @@ html[data-product-3d-paused] :is(
   #sales-detail-basic .detail-main-grid .detail-vehicle-value,
   #sales-detail-basic .detail-main-grid .ac-part-label,
   #sales-detail-basic .detail-main-grid .ac-part-value { padding-top: 1px; padding-bottom: 1px; line-height: 1.2; }
-  #sales-detail-basic .detail-main-grid .detail-spec-grid { grid-template-columns: auto max-content auto minmax(0, 1fr); }
   #screen-search .sales-conditions-terms .core-return-policy-panel.vertical .core-return-policy-item { min-height: 26px; }
   #screen-search .sales-conditions-terms .core-return-policy-panel.vertical .core-return-policy-item span,
   #screen-search .sales-conditions-terms .core-return-policy-panel.vertical .core-return-policy-item strong { padding-top: 3px; padding-bottom: 3px; }
