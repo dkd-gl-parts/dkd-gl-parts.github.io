@@ -9208,7 +9208,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1416";
+var APP_VERSION       = "v1.1.1417";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -58544,17 +58544,17 @@ function renderKikanPartsList(parts_list, dkdShohinIdNum, product, wrap) {
     setSalesKikanWrapContent(wrap, "<div data-dcats-inline-style='s-928d79dfb0e2'>" + t("kikan_none") + "</div>");
     return;
   }
-  var html = "<table class='kikan-table'>";
-  html += "<thead><tr><th scope='col'>" + t("f_genuine_pn") + "</th><th scope='col'>" + t("f_mfr_pn") + "</th><th scope='col'>" + t("product_kind_stock") + "</th><th scope='col'></th></tr></thead><tbody>";
+  var html = "<table class='kikan-table' role='table'>";
+  html += "<thead role='rowgroup'><tr role='row'><th role='columnheader' scope='col'>" + t("f_genuine_pn") + "</th><th role='columnheader' scope='col'>" + t("f_mfr_pn") + "</th><th role='columnheader' scope='col'>" + t("product_kind_stock") + "</th><th role='columnheader' scope='col'></th></tr></thead><tbody role='rowgroup'>";
   parts_list.forEach(function(p) {
     var dkdId = String(p.dkd_shohin_id || p.id || "");
-    html += "<tr class='kikan-other' data-dkd-id='" + esc(dkdId) + "'>";
-    html += "<td><div class='kikan-pn'>" + esc(p.genuine_part_number || "-") + "</div>";
+    html += "<tr role='row' class='kikan-other' data-dkd-id='" + esc(dkdId) + "'>";
+    html += "<td role='cell'><span class='kikan-mobile-label' aria-hidden='true'>" + esc(t("f_genuine_pn")) + "</span><div class='kikan-pn'>" + esc(p.genuine_part_number || "-") + "</div>";
     html += "</td>";
-    html += "<td><div class='kikan-pn'>" + esc(p.manufacturer_part_number || "-") + "</div>";
+    html += "<td role='cell'><span class='kikan-mobile-label' aria-hidden='true'>" + esc(t("f_mfr_pn")) + "</span><div class='kikan-pn'>" + esc(p.manufacturer_part_number || "-") + "</div>";
     html += "<div class='kikan-mfr'>" + esc(p.manufacturer || "") + "</div></td>";
-    html += "<td>" + renderKikanStockHtml(p) + "</td>";
-    html += "<td class='kikan-action'><button type='button' class='btn-sm-edit kikan-search-btn' data-dkd-id='" + esc(dkdId) + "'>" + esc(t("btn_search")) + "</button></td>";
+    html += "<td role='cell'>" + renderKikanStockHtml(p) + "</td>";
+    html += "<td role='cell' class='kikan-action'><button type='button' class='btn-sm-edit kikan-search-btn' data-dkd-id='" + esc(dkdId) + "'>" + esc(t("btn_search")) + "</button></td>";
     html += "</tr>";
   });
   html += "</tbody></table>";
