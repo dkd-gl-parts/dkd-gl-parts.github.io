@@ -17940,8 +17940,7 @@ function openFaxOrderHelp(event) {
   event.preventDefault();
   var url;
   if (link.dataset.featureHelp !== undefined) {
-    url = new URL("assets/help/features.html?v=1", document.baseURI);
-    url.hash = link.hash;
+    url = new URL(link.href);
   } else {
     url = new URL(document.getElementById("sales-order-fax-help").href);
     url.hash = faxOrderHelpSection(link);
