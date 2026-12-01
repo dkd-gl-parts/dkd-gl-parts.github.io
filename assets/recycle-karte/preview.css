@@ -1,7 +1,7 @@
 .recycle-karte-menu { text-align: start; font: inherit; }
 .recycle-karte-launcher-slot[hidden], .recycle-karte-detail-launcher[hidden],
 .recycle-karte-product[hidden], #screen-search .recycle-karte-form[hidden],
-#screen-search .recycle-karte-sidebar[hidden] { display: none; }
+#screen-search .recycle-karte-sidebar[hidden], #screen-search .recycle-karte-options[hidden] { display: none; }
 #screen-search .recycle-karte-form { margin-block: 6px 0; }
 #screen-search .recycle-karte-options { min-inline-size: 30px; padding-inline: 4px; font-size: 15px; }
 #screen-search .recycle-karte-launcher-slot {

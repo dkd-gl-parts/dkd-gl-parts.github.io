@@ -1,0 +1,111 @@
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+module.exports = async function verifySalesKarteLookup(browser, output) {
+  const root = path.resolve(__dirname, "..");
+  const file = name => fs.readFileSync(path.join(root, name), "utf8");
+  const html = file("index.html").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<link\b[^>]*>/gi, "")
+    .replace("</head>", '<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/preview.css"></head>')
+    .replace("</body>", '<script src="/fixture.js"></script><script src="/preview.js"></script></body>');
+  const app = file("app.js");
+  const ast = require("acorn").parse(app, {ecmaVersion:"latest"});
+  const functions = ["hasInternalScreenTabProfile", "canViewProductSearch", "isCustomerPortalSearchMode"];
+  const checks = functions.map(name => {
+    const declaration = ast.body.find(node => node.type === "FunctionDeclaration" && node.id.name === name);
+    assert.ok(declaration, name);
+    return app.slice(declaration.start, declaration.end);
+  });
+  const setup = `
+    const scenario = new URLSearchParams(location.search).get("role");
+    const staffScenario = ["blocked", "portal", "suspended", "signedout"].includes(scenario);
+    const currentUser = scenario === "signedout" ? null : {id:"fixture"};
+    const userProfile = {
+      id:"fixture",
+      role_code:staffScenario ? "sales_staff" : scenario,
+      company_code:["external_viewer", "customer_viewer"].includes(scenario) ? "external" : "daiko",
+      status:scenario === "suspended" ? "suspended" : "active",
+      permission_overrides:{"product_search.view":scenario !== "blocked"}
+    };
+    const currentProduct = null;
+    const searchRequestSeq = 0;
+    const customerPortalSearchActive = scenario === "portal";
+    const USER_ACCESS_ROLE_OPTIONS = [["system_admin"], ["sales_staff"], ["sales_viewer"]];
+    const userCompanyCode = profile => profile.company_code;
+    const accessRoleCode = profile => profile.role_code;
+    const isSystemAdmin = () => userProfile.role_code === "system_admin";
+    const isExternalViewer = () => userProfile.company_code === "external";
+    const isCustomerViewer = () => userProfile.role_code === "customer_viewer";
+    const userPermissionAllowed = (profile, key, fallback) => profile.permission_overrides[key] ?? fallback;
+    ${checks.join("\n")}
+    let signedHandler;
+    const rpcCalls = [];
+    const sb = {
+      auth:{onAuthStateChange(handler) { signedHandler = handler; }},
+      async rpc(name, args) {
+        rpcCalls.push([name, args]);
+        const card = {karte_number:args.p_karte, fields:{
+          part_name:{value:"検証用部品"}, vehicle_model:{value:"長い型式-TEST-123456789012345678901234567890"}
+        }};
+        return {data:args.p_karte === "00000-000000000022" ? [card] : [], error:null};
+      }
+    };
+    document.querySelectorAll(".screen.active").forEach(screen => screen.classList.remove("active"));
+    document.getElementById("screen-search").classList.add("active");
+    document.documentElement.lang = "ja";
+  `;
+  const cases = [
+    ["sales_staff", 1366, 768, true], ["sales_staff", 1280, 600, true],
+    ["sales_viewer", 390, 640, true], ["sales_viewer", 320, 568, true],
+    ["system_admin", 1280, 768, true], ["customer_viewer", 390, 640, false],
+    ["portal", 1280, 768, false], ["blocked", 1280, 600, false],
+    ["suspended", 1280, 600, false], ["signedout", 1280, 600, false],
+    ["service_account", 1280, 600, false], ["external_viewer", 1280, 600, false]
+  ];
+  const assets = {
+    "/styles.css": ["text/css", file("styles.css")],
+    "/preview.css": ["text/css", file("assets/recycle-karte/preview.css")],
+    "/fixture.js": ["text/javascript", setup],
+    "/preview.js": ["text/javascript", file("assets/recycle-karte/preview.js")]
+  };
+  for (const [role, width, height, permitted] of cases) {
+    const page = await browser.newPage({viewport:{width, height}});
+    try {
+      await page.route("**/*", route => {
+        if (route.request().isNavigationRequest()) return route.fulfill({contentType:"text/html; charset=utf-8", body:html});
+        const asset = assets[new URL(route.request().url()).pathname];
+        return asset ? route.fulfill({contentType:asset[0] + "; charset=utf-8", body:asset[1]}) : route.abort();
+      });
+      await page.goto("http://karte.test/?role=" + role);
+      const form = page.locator(".recycle-karte-form");
+      assert.equal(await form.count(), 1, role);
+      assert.equal(await form.isVisible(), permitted, role);
+      assert.equal(await page.locator(".recycle-karte-options").isVisible(), role === "system_admin", role);
+      if (!permitted) continue;
+      const number = page.locator("#recycle-karte-number");
+      await number.fill("２２");
+      await number.press("Enter");
+      const modal = page.locator("dialog[open]");
+      await modal.getByText("検証用部品", {exact:true}).waitFor();
+      assert.ok((await modal.textContent()).includes("00000-000000000022"));
+      assert.deepEqual(await page.evaluate(() => rpcCalls.map(([name]) => name)), ["dcats_recycle_karte_read"]);
+      for (const target of [form, modal]) {
+        assert.ok(await target.evaluate(el => el.scrollWidth <= el.clientWidth + 1), role + " " + width);
+      }
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), role + " " + width);
+      await page.screenshot({path:path.join(output, "karte-" + role + "-" + width + ".png")});
+      await modal.getByRole("button", {name:"閉じる"}).click();
+      await number.fill("23");
+      await number.press("Enter");
+      await modal.waitFor();
+      assert.ok(!(await modal.textContent()).includes("検証用部品"));
+      await page.evaluate(() => signedHandler("SIGNED_OUT"));
+      assert.equal(await form.isVisible(), false);
+      assert.equal(await modal.count(), 0);
+    } finally {
+      await page.close();
+    }
+  }
+};

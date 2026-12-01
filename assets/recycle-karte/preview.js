@@ -181,6 +181,15 @@
       !isCustomerPortalSearchMode();
   }
 
+  function canLookup() {
+    if (canShow()) return true;
+    if (signedOut || !screen.classList.contains("active") || isCustomerPortalSearchMode() ||
+        !hasInternalScreenTabProfile() || !canViewProductSearch() ||
+        (userProfile.status && userProfile.status !== "active")) return false;
+    return ["daiko", "gltek"].includes(userCompanyCode(userProfile)) &&
+      USER_ACCESS_ROLE_OPTIONS.some(([role]) => role === accessRoleCode(userProfile));
+  }
+
   function currentId() {
     return currentProduct ? String(productDkdId(currentProduct) || "") : "";
   }
@@ -212,10 +221,11 @@
   const fieldLabel = key => document.documentElement.lang === "ja" ? allFields[key] || key.replace(/^追加[．・]/, "") : key.replace(/^追加[．・]/, "").replace(/_/g, " ");
 
   async function rpc(name, args) {
-    if (!canShow()) throw Object.assign(new Error("Access denied"), {code:"42501"});
+    const allowed = name === "read" && args.p_karte && args.p_detail === true && !args.p_product ? canLookup : canShow;
+    if (!allowed()) throw Object.assign(new Error("Access denied"), {code:"42501"});
     const run = epoch;
     const result = await sb.rpc("dcats_recycle_karte_" + name, args);
-    if (run !== epoch || !canShow()) throw Object.assign(new Error("Karte workspace closed"), {code:"closed"});
+    if (run !== epoch || !allowed()) throw Object.assign(new Error("Karte workspace closed"), {code:"closed"});
     if (result.error) throw result.error;
     return result.data;
   }
@@ -310,9 +320,11 @@
 
   function syncWorkspace(refresh = false) {
     const enabled = canShow();
-    if (!enabled && !searchForm.hidden) reset();
-    searchForm.hidden = !enabled;
-    if (enabled) {
+    const lookupEnabled = canLookup();
+    if ((!lookupEnabled && !searchForm.hidden) || (!enabled && !options.hidden)) reset();
+    options.hidden = !enabled;
+    searchForm.hidden = !lookupEnabled;
+    if (lookupEnabled) {
       input.placeholder = tr("numberExample");
       input.setAttribute("aria-label", tr("search"));
       submit.textContent = tr("submit");
@@ -580,7 +592,7 @@
 
   searchForm.addEventListener("submit", async event => {
     event.preventDefault();
-    if (!canShow()) return;
+    if (!canLookup()) return;
     const lookup = ++lookups;
     const requested = normalizeLookupNumber(input.value);
     if (!numberPattern.test(requested)) {
@@ -589,7 +601,7 @@
       return;
     }
     const searchDialog = details;
-    const isCurrent = () => lookup === lookups && details === searchDialog && canShow();
+    const isCurrent = () => lookup === lookups && details === searchDialog && canLookup();
     const targetPress = searchRequestSeq;
     searchForm.setAttribute("aria-busy", "true");
     try {
@@ -608,7 +620,7 @@
               row.link_active && String(row.dkd_shohin_id) === productId) {
             const selection = detailSecondaryRequestSeq;
             void productSearchDetailReadyPromise.then(() => {
-              if (!canShow() || lookup !== lookups || selection !== detailSecondaryRequestSeq) return;
+              if (!canLookup() || lookup !== lookups || selection !== detailSecondaryRequestSeq) return;
               const select = $("product-kind-select");
               if (!select || !Array.from(select.options).some(option => option.value === row.product_kind)) return;
               select.value = row.product_kind;
@@ -632,7 +644,7 @@
 
   async function lookupKarteProductId(row) {
     const linked = linkedKarteProductId(row);
-    if (linked) return linked;
+    if (linked || !canShow()) return linked;
     if (!partNumberQuery(row.fields?.oe_part_number?.value) ||
         !partNumberQuery(row.fields?.maker_part_number?.value)) return "";
     try {
@@ -667,7 +679,7 @@
       row.part_number, row.fields?.maker_part_number?.value].map(partNumberQuery).find(Boolean);
     if (!part || !partSearchInput) return null;
     return button("dcatsProductSearch", () => {
-      if (!canShow()) return;
+      if (!canLookup()) return;
       details?.close();
       partSearchInput.value = part;
       clearPartLookup();
@@ -695,7 +707,7 @@
         details = null;
         displayedDetail = null;
         dialogOrigin = null;
-        if (canShow() && focusTarget?.isConnected) {
+        if (canLookup() && focusTarget?.isConnected) {
           const covered = focusTarget === input && panel.classList.contains("show") && !relatedSlot.hidden;
           (covered ? relatedLauncher : focusTarget).focus({preventScroll:true});
         }
@@ -1302,7 +1314,7 @@
   selectionChanges.observe(menu, {childList:true, subtree:true});
   selectionChanges.observe(screen, {attributes:true, attributeFilter:["class"]});
   sb.auth.onAuthStateChange(event => {
-    if (event === "SIGNED_OUT") signedOut = true;
+    if (event === "SIGNED_OUT") { signedOut = true; reset(); }
     else if (event === "SIGNED_IN") signedOut = false;
     else return;
     syncWorkspace();
