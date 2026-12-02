@@ -594,6 +594,10 @@ async function verifyCancelledOrderVisibility(browser, output) {
       assert.deepEqual(await rowIds(), ["6"]);
       assert.equal(await tile("all").locator("[data-sales-order-dashboard-count]").innerText(),"1");
       assert.equal(await tile("sales_registered").locator("[data-sales-order-dashboard-count]").innerText(),"1");
+      for (const id of ["sales-order-shipment-day","sales-order-status","sales-order-reload"]) {
+        const box = await page.locator("#"+id).boundingBox();
+        assert(box && box.width > 0 && box.x >= 0 && box.x + box.width <= width + 1, id+" fits "+width);
+      }
       await page.screenshot({path:path.join(output,"shipment-day-"+width+".png")});
       await date.fill("2026-12-01");
       await page.evaluate(()=>refreshSalesOrderManagement());
