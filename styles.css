@@ -12887,3 +12887,13 @@ html[data-product-3d-paused] :is(
   }
   #shipping-document-return-waybill-section .shipping-document-waybill-form > #shipping-document-return-save { grid-row: 3; }
 }
+
+.return-printer-views { display:flex; flex-wrap:wrap; gap:.4rem; margin-bottom:.6rem; }
+.return-printer-views button,.return-printer-editor button { padding:.45rem .7rem; border:1px solid #48836a; border-radius:5px; background:white; color:#245c46; cursor:pointer; }
+.return-printer-views button[aria-pressed="true"],.return-printer-editor #return-printer-save { background:#29684f; color:white; }
+.return-printer-editor { display:grid; gap:.7rem; }
+.return-printer-editor[hidden],#shipping-document-return-waybill-section[hidden] { display:none; }
+.return-printer-editor label { display:grid; gap:.25rem; font-weight:600; }
+.return-printer-editor select { min-width:0; width:100%; padding:.45rem; }
+.return-printer-editor button { justify-self:start; }
+.return-printer-editor button:disabled { opacity:.55; cursor:default; }

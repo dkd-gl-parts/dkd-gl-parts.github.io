@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=16#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=17#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=16#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=17#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -417,7 +417,7 @@ async function verifyReturnPrinterSetup(browser, output) {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const overlay = html.match(/<div class="form-overlay" id="shipping-document-settings-overlay"[\s\S]*?\n<\/div>/)[0];
   const functions = new Set(["returnLocalCheckCurrent", "returnPrinterSetupState", "refreshReturnPrinterSetup", "returnPrinterSetupHtml",
-    "shippingDocumentReturnSheetNumber", "shippingDocumentReturnSheetForm", "bindShippingDocumentReturnSheet"]);
+    "shippingDocumentReturnSheetNumber", "shippingDocumentReturnSheetForm", "bindShippingDocumentReturnSheet", "returnPrinterEditorHtml", "bindReturnPrinterEditor", "refreshReturnPrinterEditor", "shippingDocumentReturnWaybillHtml"]);
   const statements = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && functions.has(n.id.name));
   assert.equal(statements.length, functions.size);
   const fixture = `
@@ -431,6 +431,15 @@ async function verifyReturnPrinterSetup(browser, output) {
     function t(k){return ({shipping_sheet_submit:"登録して1枚印刷",shipping_sheet_unit:"対象商品",shipping_sheet_number:"送り状番号"})[k] || k;}
     function shippingDocumentReturnSheets(){return [{unit:{id:1,return_code:"TEST-001",order_item:{gltek_part_number:"QA-PLQ50S"}}}];}
     function queueShippingDocumentReturnWaybillPrint(){writes++;}
+    function salesOrderDispatch(){return {};}
+    function shippingDocumentPrintJob(){return null;}
+    function shippingDocumentReturnWaybillCopyCount(){return 1;}
+    function shippingDocumentReturnPrintGuidance(){return "";}
+    function shippingDocumentWaybillNumberFormat(v){return v;}
+    function shippingCarrierBrandHtml(){return "";}
+    var saved=[];
+    var sb={rpc:async function(n,a){saved.push([n,a]);return {data:{preferred_queue:a.target_queue,state:"ready"}};}};
+
   `;
   for (const [width, height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
     const page = await browser.newPage({viewport:{width,height}});
@@ -467,6 +476,30 @@ async function verifyReturnPrinterSetup(browser, output) {
       assert.equal(await page.evaluate(()=>writes),0);
       await submit.click();
       assert.equal(await page.evaluate(()=>writes),1);
+      await page.evaluate(()=>{
+        shippingDocumentOverlayMode="return";
+        document.getElementById("shipping-document-settings-content").innerHTML=shippingDocumentReturnWaybillHtml({core_return_required:true,return_waybill_method:"dot_matrix"});
+        bindReturnPrinterEditor();
+        returnLocalCheck.state="unpaired";
+        returnLocalCheck.id="fixture-check";
+        refreshReturnPrinterSetup();
+      });
+      const tracking=page.locator("#shipping-document-return-tracking");
+      await tracking.fill("12345678901");
+      await page.locator("#return-printer-view").click();
+      const save=page.locator("#return-printer-save");
+      assert(await save.isDisabled());
+      await page.evaluate(()=>{Object.assign(returnLocalCheck,{state:"select_queue",queues:["USB-A","USB-B"],configured:"USB-A"});refreshReturnPrinterSetup();});
+      await page.locator("#return-printer-queue").selectOption("USB-B");
+      await save.click();
+      assert.deepEqual(await page.evaluate(()=>saved),[["save_local_return_printer_queue",{target_check:"fixture-check",target_queue:"USB-B",expected_queue:null}]]);
+      assert.equal(await page.evaluate(()=>writes),1);
+      assert(await page.locator("#return-printer-download").isVisible());
+      assert(await page.locator("#return-printer-editor").evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().bottom <= innerHeight));
+      await page.screenshot({path:path.join(output,"return-printer-dialog-"+width+".png")});
+      await page.locator("#return-method-view").click();
+      assert.equal(await tracking.inputValue(),"12345678901");
+
     } finally { await page.close(); }
   }
 }
