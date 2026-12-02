@@ -555,6 +555,46 @@ async function verifyContinuousPicking(browser, output) {
   }
 }
 
+async function verifyCancelledOrderVisibility(browser, output) {
+  const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const screen = html.match(/<div id="screen-sales-order-mgmt"[\s\S]*?\n<\/div>/)[0];
+  const names = new Set(["loadSalesOrders", "salesOrderListStatus", "salesOrderDashboardStage", "salesOrderDashboardCounts", "renderSalesOrderDashboard", "renderSalesOrderList", "salesOrderListRowHtml", "clearSalesOrderDetailSelection", "salesOrderAccountingApplies", "salesOrderAccountingStatus", "selectSalesOrderDashboardStatus"]);
+  const source = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && names.has(n.id.name)).map(n => app.slice(n.start,n.end));
+  assert.equal(source.length, names.size);
+  for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
+    const page = await browser.newPage({viewport:{width,height}});
+    try {
+      await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1">' + screen);
+      await page.addStyleTag({path:path.join(root,"styles.css")});
+      await page.addScriptTag({content:source.join("\n")});
+      await page.evaluate(() => {
+        document.querySelector(".screen").classList.add("active");
+        const rows = ["cancelled","cancelled","shipping_ready","shipping_ready","shipping_ready","completed"].map((status,i) => ({id:i+1, status, sales_management_status:"registered", customer_name:"QA"}));
+        Object.assign(window, {salesOrderDashboardRows:rows, salesOrderDashboardLoading:false, salesOrderDashboardError:"", salesOrderSelectedId:1, salesOrderDetail:{id:1}, salesOrderDetailSeq:0, salesOrderListSeq:0, salesOrderRows:[], salesOrderCheckedIdsState:new Set(),
+          sb:{rpc:async (_,q)=>({data:rows.filter(row=>(!q.target_status || q.target_status===row.status) && (!q.target_search || String(row.id)===q.target_search))})},
+          t:String, esc:String, customerOrderCurrency:()=>"¥0", customerOrderSourceBadgeHtml:()=>"", salesOrderNextOperationLabel:row=>row.status,
+          canManageSalesOrders:()=>true, salesOrderCanStartClaim:()=>false, updateSalesOrderSelectionButtons:()=>{}, renderSalesOrderDetail:()=>{},
+          salesOrderListSearch:()=>document.getElementById("sales-order-search").value});
+        document.querySelectorAll("[data-sales-order-dashboard-status]").forEach(button => button.onclick=()=>selectSalesOrderDashboardStatus(button.dataset.salesOrderDashboardStatus));
+      });
+      const tile = key => page.locator('[data-sales-order-dashboard-status="'+key+'"]');
+      const rowIds = () => page.locator("[data-sales-order-open]").evaluateAll(rows=>rows.map(row=>row.dataset.salesOrderOpen));
+      await tile("all").click();
+      assert.deepEqual(await rowIds(), ["3","4","5","6"]);
+      assert.equal(await tile("all").locator("[data-sales-order-dashboard-count]").innerText(), "4");
+      assert.equal(await tile("cancelled").locator("[data-sales-order-dashboard-count]").innerText(), "2");
+      assert.equal(await page.evaluate(()=>salesOrderSelectedId), null);
+      await page.screenshot({path:path.join(output, "sales-orders-exclude-cancelled-"+width+".png")});
+      await page.locator("#sales-order-search").fill("1");
+      await page.evaluate(()=>loadSalesOrders());
+      assert.deepEqual(await rowIds(), []);
+      await tile("cancelled").click();
+      assert.deepEqual(await rowIds(), ["1","2"]);
+    } finally { await page.close(); }
+  }
+}
+
 async function run(){
  const {chromium}=require(process.env.WARRANTY_PLAYWRIGHT_MODULE||"playwright"),files=fixtureFiles(),results=[];
  const output=process.env.WARRANTY_QA_OUTPUT||path.join(root,".qa-sales-inventory");fs.mkdirSync(output,{recursive:true});
@@ -568,6 +608,7 @@ async function run(){
  await p.locator("#qa-kind").selectOption("aftermarket_new");await p.evaluate(()=>qaPending);assert(!(await p.locator("#sales-product-shelf").innerText()).includes("GLA-21"));await p.locator("#qa-kind").selectOption("rebuilt");await p.evaluate(()=>qaPending);assert((await p.locator("#sales-product-shelf").innerText()).includes("GLA-21"));
  for(const mode of ["loading","error","denied","expired","missing","unauthorized","recount"]){await p.goto(base+"/?lang="+lang+"&mode="+mode);if(mode!=="loading")await p.waitForSelector('html[data-ready="true"]');const text=await p.locator("#root").innerText();assert.equal(text.includes("GLA-21"),mode==="recount");assert(!text.includes("undefined"));assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
  assert.deepEqual(errors,[]);results.push({width,lang,states:8,passed:true});await p.close();}
+ await verifyCancelledOrderVisibility(browser,output);
  await verifyContinuousPicking(browser,output);
  await verifyReturnPrinterSetup(browser,output);
  await verifyB2PermissionGuide(browser,base,output);
