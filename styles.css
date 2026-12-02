@@ -5014,7 +5014,6 @@ body.app-install-dialog-open { overflow: hidden; }
   border-bottom: 1px solid #dfe5ec;
   background: #fff;
 }
-.sales-product-identity-copy { min-width: 0; }
 .sales-product-identity h2 {
   margin: 0;
   overflow-wrap: anywhere;
@@ -12028,20 +12027,25 @@ html[data-product-3d-paused] :is(
 .order-print-readiness-actions button:disabled { opacity:.6; cursor:wait; }
 @media (max-width:600px) { .order-print-readiness { align-items:stretch; flex-direction:column; gap:10px; } .order-print-readiness-actions { flex-wrap:wrap; } }
 
-#screen-search .sales-product-identity { padding-top: 6px; padding-bottom: 6px; }
-/* Product identity shares rows so adding an ID cannot consume a new detail row. */
-#screen-search .sales-product-identity-copy { display: grid; grid-template-columns: fit-content(60%) minmax(0, 1fr); align-items: center; gap: 3px 12px; flex: 1 1 auto; }
+#screen-search .sales-product-identity {
+  display: grid;
+  grid-template-columns: fit-content(60%) minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 12px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
 #screen-search .sales-product-identity h2 { grid-column: 1; grid-row: 1; }
-#screen-search .sales-product-id { grid-column: 2; grid-row: 2; justify-self: end; margin-top: 0; text-align: end; }
+#screen-search .sales-product-edit { grid-column: 2; grid-row: 1 / span 2; align-self: start; justify-self: end; }
 #screen-search .sales-product-category { grid-column: 1; grid-row: 2; margin-top: 0; }
 #screen-search .sales-product-status { grid-column: 1; grid-row: 3; margin-top: 0; }
-#screen-search .sales-product-warranty { grid-column: 2; grid-row: 3; margin: 0; }
+#screen-search .sales-product-warranty-row { grid-column: 2; grid-row: 3; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+#screen-search .sales-product-warranty { min-width: 0; margin: 0; }
+#screen-search .sales-product-id { margin: 0 0 0 auto; flex: 0 0 auto; white-space: nowrap; }
 @media (max-width: 767px) {
-  #screen-search .sales-product-identity-copy { grid-template-columns: minmax(0, 1fr) max-content; gap: 3px 8px; }
-  #screen-search .sales-product-identity h2 { grid-column: 1 / -1; }
-  #screen-search .sales-product-category { grid-column: 1; grid-row: 2; }
-  #screen-search .sales-product-status { grid-column: 1 / -1; grid-row: 3; }
-  #screen-search .sales-product-warranty { grid-column: 1 / -1; grid-row: 4; }
+  #screen-search .sales-product-identity { grid-template-columns: minmax(0, 1fr) max-content; gap: 3px 8px; }
+  #screen-search .sales-product-status { grid-column: 1 / -1; }
+  #screen-search .sales-product-warranty-row { grid-column: 1 / -1; grid-row: 4; }
 }
 
 /* Keep customer and sales-term labels in their original vertical order. */
