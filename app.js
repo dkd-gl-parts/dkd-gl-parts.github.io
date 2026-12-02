@@ -19875,12 +19875,12 @@ function renderShippingHandwrittenWaybill() {
   if (description) description.textContent = (order.order_number || ("注文 " + order.id)) + " / " + label + " / " + layout.display_name + (task.unit && task.unit.order_item ? " / " + (task.unit.order_item.genuine_part_number || task.unit.order_item.manufacturer_part_number || "-") : "");
   content.innerHTML =
     "<section class='shipping-handwritten-waybill-preview'><div class='shipping-handwritten-waybill-brand'>" + shippingCarrierBrandHtml(layout.carrier_code || layout.layout_code, false) + "<span>黄色の欄を複写伝票へ手書きしてください。</span></div><div class='shipping-handwritten-waybill-canvas-wrap'><canvas id='shipping-handwritten-waybill-canvas' aria-label='手書きする複写送り状の内容'></canvas></div></section>" +
-    "<aside class='shipping-handwritten-waybill-values'><div><span>受注</span><strong>" + esc(order.order_number || order.id) + "</strong><small>" + esc(order.customer_name || "-") + "</small></div><dl>" + fields.map(function(field) {
+    "<aside class='shipping-handwritten-waybill-values'><div><span>受注</span><strong>" + esc(order.order_number || order.id) + "</strong><small>" + esc(order.customer_name || "-") + "</small></div>" + (task.documentType === "return_waybill"
+      ? "<label>返送用送り状番号<input id='shipping-handwritten-tracking' type='text' inputmode='numeric' autocomplete='off' placeholder='11桁または12桁' value='" + esc(task.trackingInput || "") + "'></label>"
+      : "<p>伝票番号は帳票設定から登録します。</p>") + "<dl>" + fields.map(function(field) {
       var meta = SHIPPING_WAYBILL_FIELD_META[field.key] || { label: field.key };
       return "<div><dt>" + esc(meta.label) + "</dt><dd>" + esc(data[field.key] || "-") + "</dd></div>";
-    }).join("") + "</dl>" + (task.documentType === "return_waybill"
-      ? "<label>返送用送り状番号<input id='shipping-handwritten-tracking' type='text' inputmode='numeric' autocomplete='off' placeholder='11桁または12桁' value='" + esc(task.trackingInput || "") + "'></label>"
-      : "<p>伝票番号は帳票設定から登録します。</p>") + "</aside>";
+    }).join("") + "</dl>" + "</aside>";
   var tracking = document.getElementById("shipping-handwritten-tracking");
   function updateCompletion() {
     completeButton.disabled = shippingHandwrittenWaybillSaving || !!(tracking && !shippingDocumentReturnSheetNumber(tracking.value));
