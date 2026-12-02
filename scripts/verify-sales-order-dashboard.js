@@ -44,8 +44,8 @@ const counts = vm.runInNewContext(
   salesOrderDashboardCounts();`
 );
 const stageTotal = counts.submitted + counts.accepted + counts.shipping_ready + counts.shipped +
-  counts.sales_pending + counts.sales_registered + counts.cancelled;
-if (counts.all !== 8 || counts.work_queue !== 6 || counts.submitted !== 2 || counts.accepted !== 1 ||
+  counts.sales_pending + counts.sales_registered;
+if (counts.all !== 7 || counts.work_queue !== 6 || counts.submitted !== 2 || counts.accepted !== 1 ||
     counts.shipping_ready !== 1 || counts.shipped !== 1 || counts.completed !== 0 || counts.cancelled !== 1 ||
     counts.sales_pending !== 1 || counts.sales_registered !== 1 || stageTotal !== counts.all) {
   throw new Error(`dashboard status counts are incorrect: ${JSON.stringify(counts)}`);

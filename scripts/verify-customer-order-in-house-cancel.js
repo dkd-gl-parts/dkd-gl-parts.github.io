@@ -90,8 +90,9 @@ function element(id) {
 }
 let permission=true;const calls=[];
 const context=vm.createContext({console,document:{getElementById:element},salesOrderDetail:null,salesOrderSaving:false,
+  salesOrderSelectedId:1, salesOrderListStatus:()=>"all",
   canManageSalesOrders:()=>permission,t:k=>k,customerOrderStatusLabel:s=>s,customerOrderCurrency:n=>String(n),
-  updateSalesOrderInHouseCancelButton(){},closeSalesOrderInHouseCancelDialog(){},refreshSalesOrderManagement:async()=>{},loadSalesOrderDetail:async()=>{},
+  updateSalesOrderInHouseCancelButton(){},closeSalesOrderInHouseCancelDialog(){},refreshSalesOrderManagement:async()=>{},loadSalesOrderDetail:async()=>{throw new Error('A cancelled order must stay hidden in the normal list');},
   sb:{rpc:async(name,args)=>{calls.push({name,args});return {data:{}};}}
 });
 vm.runInContext(functions,context);
