@@ -341,6 +341,18 @@ var TRANSLATIONS = {
     local_print_expired: "確認期限が切れました。再確認してください。",
     local_print_error: "接続を確認できませんでした。再確認してください。",
     local_print_ready: "PLQ-50Sで印刷できます。",
+    printer_pc_settings: "このPCのプリンター設定",
+    printer_return_method: "返送方法",
+    printer_pc_device: "ドットプリンター",
+    printer_pc_save: "プリンター設定を保存",
+    printer_pc_saved: "このPCのプリンター設定を保存しました。",
+    printer_pc_failed: "保存できませんでした。このPCを再確認してください。",
+    printer_pc_empty: "このPCを確認してプリンターを選択",
+    printer_pc_update: "端末アプリを更新して、このPCを再確認してください。",
+    printer_pc_download: "端末アプリを入手",
+    printer_pc_install_hint: "ZIPを展開し、「はじめに.txt」の手順でこのPCに設定してください。",
+    printer_pc_download_error: "端末アプリを取得できませんでした。もう一度お試しください。",
+    printer_pc_driver: "ドライバー設定",
     shipping_sheet_submit: "登録して1枚印刷",
     shipping_sheet_hint: "用紙を1枚セットし、その用紙の送り状番号を読み取ってください。",
     shipping_sheet_batch: "返却用の複写伝票は受注を開き、［印刷（1枚）］から発行してください。",
@@ -3379,6 +3391,18 @@ var TRANSLATIONS = {
     local_print_expired: "The check has expired. Check again.",
     local_print_error: "Connection could not be verified. Check again.",
     local_print_ready: "The PLQ-50S is ready to print.",
+    printer_pc_settings: "Printer settings for this PC",
+    printer_return_method: "Return method",
+    printer_pc_device: "Dot matrix printer",
+    printer_pc_save: "Save printer settings",
+    printer_pc_saved: "Printer settings saved for this PC.",
+    printer_pc_failed: "Could not save. Check this PC again.",
+    printer_pc_empty: "Check this PC and select a printer",
+    printer_pc_update: "Update the workstation app and check this PC again.",
+    printer_pc_download: "Download workstation app",
+    printer_pc_install_hint: "Extract the ZIP and follow はじめに.txt on this PC.",
+    printer_pc_download_error: "Could not download the app. Try again.",
+    printer_pc_driver: "Driver setup",
     shipping_sheet_submit: "Register and print one slip",
     shipping_sheet_hint: "Load one slip and scan its waybill number.",
     shipping_sheet_batch: "Open the order and use Print one slip for each return waybill.",
@@ -6361,6 +6385,18 @@ var TRANSLATIONS = {
     local_print_expired: "检查已过期。请重新检查。",
     local_print_error: "无法确认连接。请重新检查。",
     local_print_ready: "PLQ-50S 可以打印。",
+    printer_pc_settings: "此电脑的打印机设置",
+    printer_return_method: "退货方式",
+    printer_pc_device: "针式打印机",
+    printer_pc_save: "保存打印机设置",
+    printer_pc_saved: "已保存此电脑的打印机设置。",
+    printer_pc_failed: "保存失败，请重新检查此电脑。",
+    printer_pc_empty: "检查此电脑并选择打印机",
+    printer_pc_update: "请更新终端应用，然后重新检查此电脑。",
+    printer_pc_download: "下载终端应用",
+    printer_pc_install_hint: "解压 ZIP，并按照「はじめに.txt」在此电脑上设置。",
+    printer_pc_download_error: "下载失败，请重试。",
+    printer_pc_driver: "驱动程序设置",
     shipping_sheet_submit: "登记并打印1张",
     shipping_sheet_hint: "装入一张运单，并扫描该运单的号码。",
     shipping_sheet_batch: "请打开订单，通过［打印（1张）］逐张打印返送运单。",
@@ -9244,7 +9280,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1423";
+var APP_VERSION       = "v1.1.1424";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -21184,15 +21220,16 @@ function shippingDocumentReturnWaybillHtml(order) {
   var dispatchReady = !!dispatch;
   var printState = printJob ? salesOrderPrintJobStatusLabel(printJob.status) : "未発行";
   var printGuidance = shippingDocumentReturnPrintGuidance(method, waybill.tracking_number, carrier, dispatchReady, printBusy);
-  return "<div id='shipping-document-return-waybill-section'><div class='shipping-document-section-head'><div><h3>コア返却用複写伝票</h3><p>" + esc(t("shipping_return_prepare_hint")) + "</p></div><span class='shipping-document-ready-state " + (waybill.id ? "ready" : "pending") + "'>" + esc(copyCount + "枚 / " + (waybill.id ? "設定済み" : "未設定")) + "</span></div>" +
+  return "<div class='return-printer-views'><button type='button' id='return-method-view' aria-pressed='true'>"+esc(t("printer_return_method"))+"</button><button type='button' id='return-printer-view' aria-pressed='false'>"+esc(t("printer_pc_settings"))+"</button></div>" +
+    "<div id='shipping-document-return-waybill-section'><div class='shipping-document-section-head'><div><h3>コア返却用複写伝票</h3><p>" + esc(t("shipping_return_prepare_hint")) + "</p></div><span class='shipping-document-ready-state " + (waybill.id ? "ready" : "pending") + "'>" + esc(copyCount + "枚 / " + (waybill.id ? "設定済み" : "未設定")) + "</span></div>" +
     "<div class='shipping-document-carrier-context' id='shipping-document-return-carrier-brand'>" + shippingCarrierBrandHtml(carrier, false) + "</div>" +
     "<div class='shipping-document-waybill-form'><label><span>運送会社・サービス</span><select id='shipping-document-return-carrier'><option value='yamato_collect'" + (carrier === "yamato_collect" ? " selected" : "") + ">ヤマト宅急便　着払い</option><option value='sagawa_collect'" + (carrier === "sagawa_collect" ? " selected" : "") + ">佐川急便着払い</option></select></label>" +
     "<label><span>作成方法</span><select id='shipping-document-return-method'><option value='handwritten'" + (method === "handwritten" ? " selected" : "") + ">手書き運用</option><option value='dot_matrix'" + (method === "dot_matrix" ? " selected" : "") + ">ドットプリンタ</option></select></label>" +
     "<label><span>返送用伝票番号</span><input id='shipping-document-return-tracking' type='text' inputmode='numeric' autocomplete='off' value='" + esc(shippingDocumentWaybillNumberFormat(waybill.tracking_number || "")) + "' placeholder='000-0000-0000 / 0000-0000-0000'></label>" +
     "<button type='button' id='shipping-document-return-save'" + (shippingDocumentSaving ? " disabled" : "") + ">設定を保存</button></div>" +
     "<div class='shipping-document-waybill-print-row'><div><span>複写伝票の印刷状態</span><strong class='" + esc(printJob ? printJob.status : "") + "'>" + esc(printState) + "</strong></div>" +
-    "<a href='dcats-print-settings://open'>このPCの印刷設定</a></div>" +
-    "<p id='shipping-document-return-guidance' class='shipping-document-form-note'>" + esc(printGuidance) + "</p>" + returnPrinterSetupHtml() + "</div>";
+    "</div>" +
+    "<p id='shipping-document-return-guidance' class='shipping-document-form-note'>" + esc(printGuidance) + "</p>" + "</div>" + returnPrinterEditorHtml();
 }
 
 var returnLocalCheck = null;
@@ -21236,6 +21273,9 @@ async function pollReturnLocalCheck(check) {
     var reply = await sb.rpc("get_return_print_local_check", { target_check: check.id });
     if (!returnLocalCheckCurrent(check)) return;
     if (reply.error || !reply.data) throw Error();
+    check.queues = reply.data.queues;
+    check.preferred = reply.data.preferred_queue;
+    check.configured = reply.data.configured_queue;
     check.state = reply.data.state;
     check.station = reply.data.station_name || "";
     check.expires = Date.parse(reply.data.expires_at);
@@ -21269,9 +21309,11 @@ function refreshReturnPrinterSetup() {
   var method = document.getElementById("shipping-document-return-method");
   var state = returnPrinterSetupState();
   var form = document.getElementById("shipping-return-sheet-form");
-  panel.hidden = !!(method && method.value !== "dot_matrix");
+  var editor = document.getElementById("return-printer-editor");
+  panel.hidden = !editor && !!(method && method.value !== "dot_matrix");
   if (!panel.hidden) {
     var notes = {
+      update_agent: t("printer_pc_update"),
       checking: t("local_print_preparing"),
       unpaired: t("local_print_unpaired"),
       waiting: t("local_print_waiting"),
@@ -21289,6 +21331,7 @@ function refreshReturnPrinterSetup() {
       unknown: "印刷端末でプリンターの状態を確認してください。"
     };
     var check = returnLocalCheck;
+    if (editor && check && check.station && check.queues == null && ["ready","select_queue","connect_usb","install","unavailable","unknown"].includes(state)) notes[state] = t("printer_pc_update");
     panel.querySelector("[data-plq-note]").textContent = [t("local_print_pc"), check && check.station, notes[state] || notes.unknown].filter(Boolean).join(" / ");
     panel.querySelector("[data-plq-enroll]").hidden = state !== "enrollment_required" || !canManageSharedSettings();
     var link = panel.querySelector("[data-plq-local]");
@@ -21297,11 +21340,97 @@ function refreshReturnPrinterSetup() {
     else link.href = "dcats-return-check://local/" + check.id;
     panel.querySelector("[data-plq-recheck]").disabled = state === "checking" || state === "waiting";
   }
+  if (editor) refreshReturnPrinterEditor(returnLocalCheck, state);
   if (form) form.dispatchEvent(new Event("plq-readiness"));
 }
 
-function returnPrinterSetupHtml() {
-  return "<div id='shipping-return-printer-setup' class='shipping-plq-setup' hidden><span data-plq-note role='status'></span><div><a data-plq-local hidden>" + esc(t("local_print_check")) + "</a> <button type='button' data-plq-enroll hidden>" + esc(t("local_print_enroll")) + "</button> <a href='dcats-print-settings://open'>" + esc(t("local_print_setup")) + "</a> <button type='button' data-plq-recheck>再確認</button></div></div>";
+function returnPrinterEditorHtml() {
+  return "<div class='return-printer-editor' id='return-printer-editor' hidden>" + returnPrinterSetupHtml(true) +
+    "<label><span>" + esc(t("printer_pc_device")) + "</span><select id='return-printer-queue' disabled></select></label>" +
+    "<button type='button' id='return-printer-save' disabled>" + esc(t("printer_pc_save")) + "</button>" +
+    "<button type='button' id='return-printer-download'>" + esc(t("printer_pc_download")) + "</button><span role='status' id='return-printer-result'></span></div>";
+}
+
+function refreshReturnPrinterEditor(check, state) {
+  var select = document.getElementById("return-printer-queue");
+  var save = document.getElementById("return-printer-save");
+  var queues = check && Array.isArray(check.queues) ? check.queues : [];
+  var revision = JSON.stringify([check && check.id, queues, check && check.preferred]);
+  if (select.dataset.revision !== revision) {
+    select.dataset.revision = revision;
+    select.replaceChildren(new Option(t("printer_pc_empty"), ""));
+    queues.forEach(function(name) { select.add(new Option(name, name)); });
+    select.value = queues.includes(check && check.preferred) ? check.preferred :
+      queues.includes(check && check.configured) ? check.configured : "";
+  }
+  select.disabled = !queues.length || !["ready", "install", "connect_usb", "select_queue", "unavailable", "unknown"].includes(state) || !!check.saving;
+  save.disabled = select.disabled || !select.value;
+}
+
+async function downloadReturnPrinterAgent(button) {
+  var result = document.getElementById("return-printer-result");
+  button.disabled = true;
+  try {
+    var reply = await sb.functions.invoke("dcats-local-printer-setup", { body: {} });
+    if (reply.error || !(reply.data instanceof Blob)) throw Error();
+    var digest = await crypto.subtle.digest("SHA-256", await reply.data.arrayBuffer());
+    var hash = Array.from(new Uint8Array(digest), function(b) { return b.toString(16).padStart(2, "0"); }).join("");
+    if (hash !== "3be65fd997f9bbf86d9259986982d356e185ac9aa9a223ddfa70a25e3f3f9920") throw Error();
+    var url = URL.createObjectURL(reply.data);
+    var link = document.createElement("a");
+    link.href = url;
+    link.download = "D-CATS-PLQ50S-PC-setup.zip";
+    link.click();
+    setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
+    result.textContent = t("printer_pc_install_hint");
+  } catch (error) {
+    result.textContent = t("printer_pc_download_error");
+  } finally { button.disabled = false; }
+}
+
+function bindReturnPrinterEditor() {
+  document.getElementById("return-printer-download").onclick = function() { downloadReturnPrinterAgent(this); };
+  var editor = document.getElementById("return-printer-editor");
+  var methodPanel = document.getElementById("shipping-document-return-waybill-section");
+  var methodButton = document.getElementById("return-method-view");
+  var printerButton = document.getElementById("return-printer-view");
+  function showPrinter(show) {
+    editor.hidden = !show;
+    methodPanel.hidden = show;
+    methodButton.setAttribute("aria-pressed", String(!show));
+    printerButton.setAttribute("aria-pressed", String(show));
+    if (show) refreshReturnPrinterSetup();
+  }
+  methodButton.onclick = function() { showPrinter(false); };
+  printerButton.onclick = function() { showPrinter(true); };
+  var select = document.getElementById("return-printer-queue");
+  var result = document.getElementById("return-printer-result");
+  select.onchange = function() { result.textContent = ""; refreshReturnPrinterSetup(); };
+  document.getElementById("return-printer-save").onclick = async function() {
+    var check = returnLocalCheck;
+    if (!check || !returnLocalCheckCurrent(check) || select.disabled || !select.value || check.saving) return;
+    check.saving = true;
+    var selected = select.value;
+    result.textContent = "";
+    refreshReturnPrinterSetup();
+    try {
+      var reply = await sb.rpc("save_local_return_printer_queue", { target_check: check.id, target_queue: selected, expected_queue: check.preferred || null });
+      if (!returnLocalCheckCurrent(check)) return;
+      if (reply.error || !reply.data || reply.data.preferred_queue !== selected) throw Error();
+      check.preferred = selected;
+      check.state = reply.data.state;
+      result.textContent = t("printer_pc_saved");
+    } catch (error) {
+      if (returnLocalCheckCurrent(check)) result.textContent = t("printer_pc_failed");
+    } finally {
+      check.saving = false;
+      if (returnLocalCheckCurrent(check)) refreshReturnPrinterSetup();
+    }
+  };
+}
+
+function returnPrinterSetupHtml(editorMode) {
+  return "<div id='shipping-return-printer-setup' class='shipping-plq-setup' hidden><span data-plq-note role='status'></span><div><a data-plq-local hidden>" + esc(t("local_print_check")) + "</a> <button type='button' data-plq-enroll hidden>" + esc(t("local_print_enroll")) + "</button> <a href='dcats-print-settings://open'>" + esc(t(editorMode ? "printer_pc_driver" : "local_print_setup")) + "</a> <button type='button' data-plq-recheck>再確認</button></div></div>";
 }
 
 function shippingDocumentReturnPrintGuidance(method, tracking, carrier, dispatchReady, printBusy) {
@@ -21451,6 +21580,7 @@ function renderShippingDocumentSettingsOverlay() {
 }
 
 function bindShippingDocumentSettingsActions() {
+  if (document.getElementById("return-printer-editor")) bindReturnPrinterEditor();
   var recheck = document.querySelector("[data-plq-recheck]");
   if (recheck) recheck.addEventListener("click", prepareReturnLocalCheck);
   var enroll = document.querySelector("[data-plq-enroll]");
