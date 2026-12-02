@@ -125,6 +125,8 @@
           document.getElementById("recycle-manual-core-field-" + lineIndex).hidden = !needsManualCoreCharge(state.cart[lineIndex]);
           updateReturnField();
         }
+        if (id === "recycle-packed-together") updatePackingField();
+        if (id === "recycle-bundle-size" || id.startsWith("recycle-size-")) { rememberCart(); void updateFreight(); }
         if (id === "recycle-entry-channel") changeOrderContext(event.target);
         if (id === "recycle-search-category") resetProductSearch();
         if (id === "recycle-destination") applyOfficeDestination();
@@ -296,7 +298,7 @@
     function current() { return seq === state.shippingSeq && epoch === state.epoch && ownerCurrent() && state.dialog.open; }
     try {
       var reads = await Promise.all([
-        sb.from("customer_display_settings").select("default_outbound_carrier_name,default_outbound_service_name,default_core_return_carrier_name,default_core_return_service_name").eq("sales_customer_id", id).maybeSingle(),
+        sb.from("customer_display_settings").select("shipping_charge_rule,default_outbound_carrier_name,default_outbound_service_name,default_core_return_carrier_name,default_core_return_service_name").eq("sales_customer_id", id).maybeSingle(),
         ensureCustomerAccessShippingServices()
       ]);
       if (!current()) return;
@@ -321,7 +323,8 @@
       }
       renderCarrier(outbound, available, previous[0], "default_outbound_");
       renderCarrier(core, returnServices, previous[1], "default_core_return_");
-      state.shippingCustomerId = id; state.shippingReady = true; void updateStandardDelivery();
+      state.freeFreight = saved.shipping_charge_rule === "free";
+      state.shippingCustomerId = id; state.shippingReady = true; updatePackingField(); void updateStandardDelivery();
     } catch (error) {
       if (!current()) return;
       outbound.innerHTML = ""; core.innerHTML = "";
@@ -437,7 +440,9 @@
         }).join("") + "</select>") +
       "<input id='recycle-product-query' type='search' maxlength='80'" + (recycleChannel() ? " aria-label='カルテ番号' placeholder='例 22 または 00000-000000000022'" : " aria-label='純正品番・メーカー品番' placeholder='品番を入力して検索'") + ">" + button("検索", "products") + "</div>" +
       "<div id='recycle-product-box' class='recycle-entry-popup' aria-label='商品候補' role='region'><div class='recycle-popup-head recycle-compact-only'><strong>商品候補</strong><button type='button' popovertarget='recycle-product-box' popovertargetaction='hide'>閉じる</button></div><p id='recycle-product-status' role='status'></p><div id='recycle-products'></div></div>" +
-      "<div class='recycle-cart-head'><h3 id='recycle-items-heading'>商品明細</h3><label id='recycle-packing-field' hidden><input type='checkbox' id='recycle-packed-together'>同梱セット</label></div><div id='recycle-cart' tabindex='0' aria-labelledby='recycle-items-heading' role='region'></div></section>" +
+      "<div class='recycle-cart-head'><h3 id='recycle-items-heading'>商品明細</h3><label id='recycle-packing-field' hidden><input type='checkbox' id='recycle-packed-together'>同梱セット</label>" +
+        (recycleChannel() ? "" : sizeSelect("bundle-size", "同梱後の箱サイズ", [60,80,100,120,140,160,180,200], "")) +
+        "</div><div id='recycle-cart' tabindex='0' aria-labelledby='recycle-items-heading' role='region'></div></section>" +
       "<section class='recycle-entry-panel recycle-entry-address' aria-labelledby='recycle-address-heading'><div class='recycle-address-head'><h3 id='recycle-address-heading'>お届け先</h3><small id='recycle-postal-status' role='status'></small></div><div class='recycle-grid'>" +
       "<div class='recycle-postal-field'><label for='recycle-postal'>郵便番号（必須）</label><div class='recycle-postal-row'><input id='recycle-postal' maxlength='8' inputmode='numeric' autocomplete='postal-code' required>" + button("住所検索", "postal") + "</div></div>" +
       input("電話番号（必須）", "phone", "tel", "", "maxlength='20' required autocomplete='tel'") +
@@ -459,7 +464,7 @@
       input("お届け希望日", "delivery-date", "date", "") + "<label><span>時間帯</span><select id='recycle-delivery-time'><option value=''>指定なし</option><option value='0812'>午前中</option><option value='1416'>14～16時</option><option value='1618'>16～18時</option><option value='1820'>18～20時</option><option value='1921'>19～21時</option></select></label>" +
       "<label id='recycle-return-field' hidden><span>コア返却時の運送便</span><select id='recycle-return-carrier' disabled></select></label>" +
       input("カルテNo.", "staff-karte-number", "text", "", "maxlength='40' autocomplete='off' placeholder='注文書に記載がある場合'") +
-      "<label><span>注文メモ</span><textarea id='recycle-note' maxlength='500' rows='1'></textarea></label>" + (recycleChannel() ? "" : "<small id='recycle-delivery-quote' role='status'></small>") + "</div></section></div>" + vehicleEntryPanel() + "</div>" +
+      "<label><span>注文メモ</span><textarea id='recycle-note' maxlength='500' rows='1'></textarea></label>" + (recycleChannel() ? "" : "<small id='recycle-delivery-quote' role='status'></small><output id='recycle-freight-quote' aria-live='polite'></output>") + "</div></section></div>" + vehicleEntryPanel() + "</div>" +
       "<div class='recycle-entry-footer'><button type='button' class='recycle-compact-only' popovertarget='recycle-entry-extra'>受注・配送の補足</button>" + button("登録内容を確認", "place", "class='customer-order-submit-button' data-recycle-write") + "</div>" + (recycleChannel() ? "" : standardOfficePopover()) + "</fieldset>";
   }
   var vehicleFieldNames = [
@@ -595,6 +600,11 @@
       option("charge_with_return", configured ? (typeof tf === "function" ? tf("customer_order_core_charge_with_return_option", { amount: amount }) : "コア代金を請求（返却後返金・" + amount + "）") : "請求・返却後返金", handling) +
       option("charge_no_return", configured ? (typeof tf === "function" ? tf("customer_order_core_charge_no_return_option", { amount: amount }) : "コア代金を請求（返却不要・" + amount + "）") : "請求・返却不要", handling);
   }
+  function sizeSelect(id, label, sizes, selected) {
+    return "<label data-freight-size><span>" + label + "</span><select id='recycle-" + id + "'>" +
+      option("", "選択してください", selected || "") +
+      sizes.map(function (size) { return option(String(size), size + "サイズ", String(selected || "")); }).join("") + "</select></label>";
+  }
   function cartLineHtml(p, i) {
     var extraId = "recycle-cart-extra-" + i;
     var title = e(p.genuine_part_number || p.manufacturer_part_number);
@@ -604,6 +614,8 @@
       input("単価（税抜・コア別）", "price-" + i, "number", p.price, "aria-label='成立単価（税抜・コア代別）' min='0' step='1'" + (recycleChannel() ? " max='99999999'" : " max='2147483647' placeholder='得意先単価'")) +
       "<div id='" + extraId + "' class='recycle-cart-details recycle-entry-popup' aria-label='商品情報・コア対応' role='region'><div class='recycle-popup-head recycle-compact-only'><strong>" + title + "</strong><button type='button' popovertarget='" + extraId + "' popovertargetaction='hide'>閉じる</button></div>" +
       "<p>" + e(p.manufacturer + " / " + p.manufacturer_part_number + " / " + kind(p.product_kind)) + "</p>" +
+      (recycleChannel() ? "" : Number(p.shipping_size_cm) > 0 ? "<small>出荷サイズ " + e(p.shipping_size_cm) + "</small>" :
+        sizeSelect("size-" + i, "出荷サイズ", [60,80,100], p.manualSize)) +
       (p.core_return_required ? "<div class='recycle-core-controls'><label><span>コア対応</span><select id='recycle-core-" + i + "'>" + coreHandlingOptions(p) + "</select></label><div id='recycle-manual-core-field-" + i + "'" + (needsManualCoreCharge(p) ? "" : " hidden") + ">" +
         input("コア代（税抜/個）", "manual-core-" + i, "text", p.manualCoreCharge, "aria-label='コア代金（1個・税抜）' inputmode='numeric' maxlength='8' autocomplete='off'") + "</div></div>" : "<small>コア返却不要</small>") + "</div>" +
       "<button type='button' class='recycle-compact-only' popovertarget='" + extraId + "'>商品情報</button>" +
@@ -628,6 +640,7 @@
     p.price = field("price-" + i);
     p.handling = field("core-" + i) || "standard";
     p.manualCoreCharge = field("manual-core-" + i);
+    p.manualSize = field("size-" + i);
   }
   function rememberCart() {
     state.cart.forEach(function (_, i) { rememberLine(i); });
@@ -645,6 +658,15 @@
     document.getElementById("recycle-packing-field").hidden=!available;
     toggle.disabled=!available;
     if (!available) toggle.checked=false;
+    var bundle = document.getElementById("recycle-bundle-size");
+    if (bundle) {
+      bundle.closest("label").hidden = !toggle.checked || state.freeFreight;
+      if (!toggle.checked) bundle.value = "";
+      state.dialog.querySelectorAll("#recycle-cart [data-freight-size]").forEach(function (label) {
+        label.hidden = toggle.checked || state.freeFreight;
+      });
+      void updateFreight();
+    }
   }
   function orderPayload() {
     if (!entryAllowed() || !orderCustomerId() || (recycleChannel() && !recycleReady())) throw new Error("受注先と受注区分を確認してください。");
@@ -668,6 +690,11 @@
           var unitPrice = Number(p.price);
           if (!/^\d{1,10}$/.test(p.price) || unitPrice > 2147483647) throw new Error("成立単価は0以上の整数で入力してください。");
           item.product_unit_price_jpy = unitPrice;
+        }
+        if (!recycleChannel() && !state.freeFreight && !checked("packed-together") && !(Number(p.shipping_size_cm) > 0)) {
+          focus = "size-";
+          if (!["60","80","100"].includes(p.manualSize)) throw new Error("商品明細で出荷サイズを選択してください。");
+          item.manual_shipping_size_cm = Number(p.manualSize);
         }
         if (needsManualCoreCharge(p)) {
           focus = "manual-core-";
@@ -694,6 +721,13 @@
     if (packedTogether && recycleChannel() && !field("buyer")) {
       setEntryPopup("entry-extra", true); focusEntry("buyer");
       throw new Error("同梱する商品の発注元を入力してください。");
+    }
+    if (packedTogether && !recycleChannel() && !state.freeFreight) {
+      var box = Number(field("bundle-size"));
+      if (![60,80,100,120,140,160,180,200].includes(box)) {
+        focusEntry("bundle-size"); throw new Error("同梱後の箱サイズを選択してください。");
+      }
+      address.bundle_shipping_size_cm = box;
     }
     if (karteNo || packedTogether) address.staff_intake = { karte_number: karteNo, packed_together: packedTogether };
     if (!recycleChannel()) {
@@ -792,20 +826,24 @@
     var ids = productSearchCardDkdIds(products);
     if (!ids.length) return [];
     var kinds = ["rebuilt", "aftermarket_new"];
-    var [availability, variants] = await Promise.all([
+    var [availability, variants, profiles] = await Promise.all([
       fetchCustomerOrderStockAvailabilityMap(products, kinds),
       sb.from("core_product_variants").select("dkd_shohin_id,product_kind,core_return_required,core_charge_jpy")
         .in("dkd_shohin_id", ids).in("product_kind", kinds).eq("is_active", true)
-        .order("product_variant_id", { ascending: true })
+        .order("product_variant_id", { ascending: true }),
+      sb.from("core_products").select("dkd_shohin_id,shipping_size_cm,shipping_weight_kg").in("dkd_shohin_id", ids)
     ]);
     if (availability.error) throw availability.error;
     if (variants.error) throw variants.error;
+    if (profiles.error) throw profiles.error;
+    var profilesById = new Map(profiles.data.map(function (row) { return [String(row.dkd_shohin_id), row]; }));
     return products.flatMap(function (product) {
       var dkd = productDkdId(product), rows = (variants.data || []).filter(function (row) { return String(row.dkd_shohin_id) === String(dkd); });
       return kinds.filter(function (productKind) { return rows.some(function (row) { return row.product_kind === productKind; }); }).map(function (productKind) {
         var core = coreReturnPolicyForKind(productKind, rows);
         return Object.assign({}, product, {
-          dkd_shohin_id: Number(dkd), product_kind: productKind, core_return_required: core.required,
+          dkd_shohin_id: Number(dkd), shipping_size_cm: profilesById.get(String(dkd))?.shipping_size_cm,
+          shipping_weight_kg: profilesById.get(String(dkd))?.shipping_weight_kg, product_kind: productKind, core_return_required: core.required,
           core_charge_jpy: core.charge, available_qty: availability.map[dkd]?.[productKind]?.total_available_qty || 0
         });
       });
@@ -882,7 +920,47 @@
     }
     if (epoch === state.epoch && ownerCurrent()) await finishOrder(registered);
   }
+  var freightRead = 0;
+  async function updateFreight() {
+    var sequence = ++freightRead;
+    var output = document.getElementById("recycle-freight-quote");
+    if (!output) return;
+    output.textContent = "";
+    if (!state.shippingReady || !state.cart.length || recycleChannel()) return;
+    if (state.freeFreight) { output.textContent = "送料 0円（送料無料）"; return; }
+    var service = customerOrderDeliveryServiceFromKey(field("carrier"));
+    var prefecture = Number(field("prefecture"));
+    if (!service || !prefecture) return;
+    var packed = checked("packed-together"), weight = 0, size = 0;
+    for (var product of state.cart) {
+      var selected = packed ? Number(field("bundle-size")) : Number(product.shipping_size_cm) || Number(product.manualSize);
+      if (!selected) { output.textContent = packed ? "同梱後の箱サイズを選択してください。" : "商品明細で出荷サイズを選択してください。"; return; }
+      if (packed && Number(product.shipping_size_cm) > selected) { output.textContent = "商品の出荷サイズ以上の箱を選択してください。"; return; }
+      size = Math.max(size, selected);
+      weight += Number(product.shipping_weight_kg || 0) * Number(product.quantity);
+    }
+    try {
+      var rates = await ensureSalesShippingRateRows();
+      if (sequence !== freightRead || !output.isConnected || !ownerCurrent()) return;
+      var matches = rates.filter(function (rate) {
+        return Number(rate.prefecture_code) === prefecture && rate.carrier_name === service.carrier_name &&
+          rate.service_name === service.service_name && rate.standard_fee_jpy != null &&
+          (rate.max_size_cm == null || Number(rate.max_size_cm) >= size) &&
+          ((size <= 140 && Number(rate.max_size_cm) > 0 && Number(rate.max_size_cm) <= 140) ||
+            weight === 0 || rate.max_weight_kg == null || Number(rate.max_weight_kg) >= weight);
+      }).sort(function (a, b) {
+        return (a.max_size_cm ?? 32767) - (b.max_size_cm ?? 32767) ||
+          (a.max_weight_kg ?? 999999) - (b.max_weight_kg ?? 999999) ||
+          (a.display_order ?? Infinity) - (b.display_order ?? Infinity) || a.shipping_rate_id - b.shipping_rate_id;
+      });
+      output.textContent = matches.length ? "送料見込 " + yen(matches[0].standard_fee_jpy) +
+        (matches[0].tax_type === "included" ? "（税込）" : "（税別）") : "お届け先と箱サイズに合う運賃がありません。";
+    } catch (_) {
+      if (sequence === freightRead && output.isConnected) output.textContent = "送料見込を取得できません。";
+    }
+  }
   async function updateStandardDelivery() {
+    void updateFreight();
     if (recycleChannel() || !state.shippingReady) return false;
     var output = document.getElementById("recycle-delivery-quote");
     var service = customerOrderDeliveryServiceFromKey(field("carrier"));
@@ -941,6 +1019,9 @@
     } finally { state.busy = false; setButtons(); }
     if (!quote?.valid || !quote.preview_token || !Number.isSafeInteger(quote.total_jpy) ||
         (recycle && quote.recycle_policy?.settlement_mode !== "external")) throw new Error("価格と在庫の確認結果を取得できませんでした。");
+    if (!recycle && (order.shipping_address.bundle_shipping_size_cm || order.items.some(function (item) {
+      return item.manual_shipping_size_cm;
+    })) && quote.freight_size_selection_verified !== true) throw new Error("選択した出荷サイズを受注見積で確認できません。");
     if (!recycle && order.items.some(function (item) {
       if (item.product_unit_price_jpy === undefined) return false;
       var confirmed = quote.items.find(function (line) {
@@ -953,7 +1034,7 @@
     var label = recycle ? "Recycle+" : orderEntryLabels()[1];
     var packingSummary = order.shipping_address.staff_intake?.packed_together
       ? "\n同梱セット " + quantityInCart() + "点 ／ 発送用送り状1枚" : "";
-    var confirmation = label + " ／ " + customer + "\n合計 " + yen(quote.total_jpy) + coreChargeSummary + packingSummary;
+    var confirmation = label + " ／ " + customer + "\n合計 " + yen(quote.total_jpy) + (recycle ? "" : "\n送料 " + yen(quote.shipping_fee_jpy)) + coreChargeSummary + packingSummary;
     if (!window.confirm(confirmation + "\nこの内容で受注を登録します。")) { status("入力内容を確認できます。合計 " + yen(quote.total_jpy)); return; }
     if (recycle) await mutate("place", { order: order, preview_token: quote.preview_token }, finishOrder);
     else await submitStandardOrder(order, quote, params);
