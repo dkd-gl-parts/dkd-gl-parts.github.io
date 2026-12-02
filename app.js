@@ -353,6 +353,15 @@ var TRANSLATIONS = {
     printer_pc_install_hint: "ZIPを展開し、「はじめに.txt」の手順でこのPCに設定してください。",
     printer_pc_download_error: "端末アプリを取得できませんでした。もう一度お試しください。",
     printer_pc_driver: "ドライバー設定",
+    browser_sheet_open: "このPCで印刷",
+    browser_sheet_print: "印刷画面を開く",
+    browser_sheet_confirm: "印刷できた（番号を登録）",
+    browser_sheet_close: "閉じる",
+    browser_sheet_loading: "伝票を確認しています…",
+    browser_sheet_popup: "印刷画面を開けません。ポップアップの許可を確認してください。",
+    browser_sheet_layout_error: "用紙の印字枠を確認してください。印字内容を収められません。",
+    browser_sheet_hint: "PLQ-50S、用紙 {size}、倍率100％、余白なしを選択してください。紙の印字を確認したら番号を登録します。",
+    browser_sheet_done: "このPCで印刷した伝票の番号を登録しました。",
     shipping_sheet_submit: "登録して1枚印刷",
     shipping_sheet_hint: "用紙を1枚セットし、その用紙の送り状番号を読み取ってください。",
     shipping_sheet_batch: "返却用の複写伝票は受注を開き、［印刷（1枚）］から発行してください。",
@@ -3413,6 +3422,15 @@ var TRANSLATIONS = {
     printer_pc_install_hint: "Extract the ZIP and follow はじめに.txt on this PC.",
     printer_pc_download_error: "Could not download the app. Try again.",
     printer_pc_driver: "Driver setup",
+    browser_sheet_open: "Print from this PC",
+    browser_sheet_print: "Open print dialog",
+    browser_sheet_confirm: "Printed – register number",
+    browser_sheet_close: "Close",
+    browser_sheet_loading: "Checking slip…",
+    browser_sheet_popup: "Allow pop-ups to open the print dialog.",
+    browser_sheet_layout_error: "Check the paper layout. The text cannot be placed in the available space.",
+    browser_sheet_hint: "Choose PLQ-50S, paper {size}, 100% scale and no margins. Register the number after checking the paper.",
+    browser_sheet_done: "Printed slip number registered.",
     shipping_sheet_submit: "Register and print one slip",
     shipping_sheet_hint: "Load one slip and scan its waybill number.",
     shipping_sheet_batch: "Open the order and use Print one slip for each return waybill.",
@@ -6417,6 +6435,15 @@ var TRANSLATIONS = {
     printer_pc_install_hint: "解压 ZIP，并按照「はじめに.txt」在此电脑上设置。",
     printer_pc_download_error: "下载失败，请重试。",
     printer_pc_driver: "驱动程序设置",
+    browser_sheet_open: "在此电脑打印",
+    browser_sheet_print: "打开打印对话框",
+    browser_sheet_confirm: "已打印（登记单号）",
+    browser_sheet_close: "关闭",
+    browser_sheet_loading: "正在检查单据…",
+    browser_sheet_popup: "请允许弹出窗口。",
+    browser_sheet_layout_error: "请检查纸张布局，文字无法放入打印区域。",
+    browser_sheet_hint: "选择 PLQ-50S、纸张 {size}、100% 缩放、无边距。核对纸面后登记单号。",
+    browser_sheet_done: "已登记打印的运单号。",
     shipping_sheet_submit: "登记并打印1张",
     shipping_sheet_hint: "装入一张运单，并扫描该运单的号码。",
     shipping_sheet_batch: "请打开订单，通过［打印（1张）］逐张打印返送运单。",
@@ -9310,7 +9337,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1429";
+var APP_VERSION       = "v1.1.1430";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -22234,6 +22261,126 @@ async function saveShippingDocumentReturnWaybill() {
     : "コア返却用伝票の設定を保存しました。", false);
 }
 
+var browserReturnWindow = null;
+
+function drawBrowserReturnSheet(doc, layout, data) {
+  var ns = "http://www.w3.org/2000/svg";
+  var width = Number(layout.paper_width_mm), height = Number(layout.paper_height_mm);
+  if (!(width > 0 && height > 0) || !Array.isArray(layout.fields)) throw Error(t("browser_sheet_layout_error"));
+  var svg = doc.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+  svg.setAttribute("width", width + "mm");
+  svg.setAttribute("height", height + "mm");
+  svg.setAttribute("font-family", "'Yu Gothic', Meiryo, sans-serif");
+  doc.body.appendChild(svg);
+  layout.fields.forEach(function(field) {
+    if (field.visible === false || field.key === "tracking_number" || field.key.startsWith("sender_")) return;
+    var value = String(data[field.key] || "").trim();
+    if (!value) return;
+    var x = Number(field.x_mm), y = Number(field.y_mm), w = Number(field.width_mm), h = Number(field.height_mm);
+    if (!(x >= 0 && y >= 0 && w > 0 && h > 0 && x+w <= width+0.1 && y+h <= height+0.1)) throw Error(t("browser_sheet_layout_error"));
+    var text = doc.createElementNS(ns, "text");
+    var size = Math.min(Number(field.font_size_pt || 8.5)*25.4/72, h);
+    var limit = Math.max(1, Math.min(3, Number(field.max_lines) || 1));
+    var lines;
+    text.setAttribute("font-weight", field.bold ? "bold" : "normal");
+    svg.appendChild(text);
+    while (size >= 2) {
+      text.setAttribute("font-size", size);
+      lines = [""];
+      for (var ch of value) {
+        var last = lines.length-1;
+        text.textContent = lines[last]+ch;
+        if (lines[last] && text.getComputedTextLength() > w) lines.push(ch);
+        else lines[last] += ch;
+      }
+      if (lines.length <= limit && size*(1+1.15*(lines.length-1)) <= h) break;
+      size -= 0.15;
+    }
+    if (size < 2) throw Error(t("browser_sheet_layout_error"));
+    text.textContent = "";
+    var center = field.align === "center", right = field.align === "right";
+    text.setAttribute("text-anchor", center ? "middle" : right ? "end" : "start");
+    lines.forEach(function(line, i) {
+      var span = doc.createElementNS(ns,"tspan");
+      span.setAttribute("x", x + (center ? w/2 : right ? w : 0));
+      span.setAttribute("y", y + size*(0.88+1.15*i));
+      span.textContent = line;
+      text.appendChild(span);
+    });
+  });
+  if (!svg.childElementCount) throw Error(t("browser_sheet_layout_error"));
+  return svg;
+}
+
+async function openBrowserReturnSheet(order, sheet, tracking) {
+  if (!sheet || !tracking || !canManageSalesOrders() || !currentUser || !order.return_waybill || order.return_waybill.carrier_code !== "sagawa_collect") return;
+  if (browserReturnWindow && !browserReturnWindow.closed) { browserReturnWindow.focus(); return; }
+  var win = window.open("about:blank", "_blank");
+  if (!win) { setShippingDocumentMessage(t("browser_sheet_popup"),true); return; }
+  browserReturnWindow = win;
+  var doc = win.document, actor = currentUser.id;
+  doc.title = t("browser_sheet_open");
+  doc.documentElement.lang = document.documentElement.lang || "ja";
+  var viewport = doc.createElement("meta");
+  viewport.name = "viewport"; viewport.content = "width=device-width,initial-scale=1";
+  doc.head.appendChild(viewport);
+  var toolbar = doc.createElement("main"), note = doc.createElement("p");
+  doc.body.appendChild(toolbar);
+  toolbar.appendChild(note);
+  note.setAttribute("role","status");
+  note.textContent = t("browser_sheet_loading");
+  var params = { target_order_id:order.id, target_expected_version:order.version, target_unit_id:sheet.unit.id,
+    target_tracking_number:tracking, target_previous_job_id:sheet.job && sheet.job.return_unit_id ? sheet.job.id : null,
+    target_carrier_code:"sagawa_collect", target_layout_version:null, target_confirm:false };
+  function active() { return !win.closed && currentUser && currentUser.id === actor; }
+  function button(label, fn) {
+    var b = doc.createElement("button"); b.type="button"; b.textContent=t(label); b.onclick=fn; toolbar.appendChild(b); return b;
+  }
+  try {
+    var css = doc.createElement("link");
+    css.rel="stylesheet"; css.href=new URL("assets/print/browser-return.css?v=1",document.baseURI).href;
+    var ready = new Promise(function(resolve,reject) { css.onload=resolve; css.onerror=function(){reject(Error(t("browser_sheet_layout_error")));}; });
+    doc.head.appendChild(css);
+    var results = await Promise.all([sb.rpc("browser_sales_order_return_sheet",params),ready]);
+    if (!active()) return;
+    var reply = results[0];
+    if (reply.error) throw Error(reply.error.message);
+    var layout = reply.data && reply.data.layout;
+    if (!layout || layout.carrier_code !== params.target_carrier_code) throw Error(t("browser_sheet_layout_error"));
+    var data = shippingWaybillPreviewData(layout,order,sheet.unit);
+    data.order_number = [order.order_number,sheet.unit.return_code].filter(Boolean).join(" / ");
+    drawBrowserReturnSheet(doc,layout,data);
+    css.sheet.insertRule("@page {size:"+Number(layout.paper_width_mm)+"mm "+Number(layout.paper_height_mm)+"mm;margin:0}",0);
+    var hint = t("browser_sheet_hint").replace("{size}",layout.paper_width_mm+" × "+layout.paper_height_mm+" mm");
+    note.textContent = tracking+" · "+hint;
+    var print = button("browser_sheet_print",function(){ if(active()) win.print(); });
+    var busy = false;
+    var confirm = button("browser_sheet_confirm",async function(){
+      if (!active() || confirm.disabled || busy) return;
+      busy=true; confirm.disabled=true; print.disabled=true;
+      try {
+        var response = await sb.rpc("browser_sales_order_return_sheet",Object.assign({},params,{target_confirm:true,target_layout_version:layout.version}));
+        if (response.error || !response.data || !response.data.recorded) throw Error(response.error && response.error.code ? response.error.message : t("shipping_sheet_unknown"));
+        if (active()) {
+          win.close();
+          if (String(shippingDocumentSelectedId)===String(order.id)) {
+            closeShippingDocumentSettings(); await loadShippingDocumentDetail(order.id);
+            setShippingDocumentMessage(t("browser_sheet_done"),false);
+          }
+        }
+      } catch(error) {
+        if (!win.closed) { note.textContent=error.message || t("shipping_sheet_unknown"); confirm.disabled=false; }
+      } finally { busy=false; }
+    });
+    confirm.disabled=true;
+    win.addEventListener("afterprint",function(){ if(active() && !busy) confirm.disabled=false; });
+    button("browser_sheet_close",function(){win.close();});
+  } catch(error) {
+    if (!win.closed) { var svg=doc.querySelector("svg"); if(svg)svg.remove(); note.textContent=error.message || t("browser_sheet_layout_error"); button("browser_sheet_close",function(){win.close();}); }
+  }
+}
+
 function shippingDocumentReturnSheetForm(order) {
   var sheets = shippingDocumentReturnSheets(order);
   var next = sheets.find(function(sheet) { return !sheet.job; }) || sheets[0];
@@ -22244,13 +22391,16 @@ function shippingDocumentReturnSheetForm(order) {
   }).join("");
   return "<form class='shipping-return-sheet-form' id='shipping-return-sheet-form'><label>" + esc(t("shipping_sheet_unit")) + "<select name='unit'>" + options + "</select></label><p class='shipping-return-sheet-item' data-sheet-item></p>" +
     "<label>" + esc(t("shipping_sheet_number")) + "<input name='tracking' type='text' inputmode='numeric' autocomplete='off' placeholder='000-0000-0000'></label>" +
-    "<p data-sheet-review hidden>" + esc(t("shipping_sheet_review")) + "</p><button type='submit' class='btn-primary' disabled>" + esc(t("shipping_sheet_submit")) + "</button></form>";
+    "<p data-sheet-review hidden>" + esc(t("shipping_sheet_review")) + "</p><div class='return-print-actions'><button type='submit' class='btn-primary' disabled>" + esc(t("shipping_sheet_submit")) + "</button>" +
+    (order.return_waybill && order.return_waybill.carrier_code === "sagawa_collect" && order.return_waybill.handling_method === "dot_matrix" ? "<button class='btn-primary' type='button' data-browser-sheet disabled>" + esc(t("browser_sheet_open")) + "</button>" : "") + "</div></form>";
 }
 
 function bindShippingDocumentReturnSheet(form, order) {
   var unit = form.elements.unit;
   var tracking = form.elements.tracking;
   var submit = form.querySelector("button[type=submit]");
+  var browserButton = form.querySelector("[data-browser-sheet]");
+  if (browserButton) browserButton.onclick = function() { if (!browserButton.disabled) openBrowserReturnSheet(order,selected(),shippingDocumentReturnSheetNumber(tracking.value)); };
   var sheets = shippingDocumentReturnSheets(order);
   function selected() { return sheets.find(function(sheet) { return String(sheet.unit.id) === unit.value; }); }
   function update() {
@@ -22260,6 +22410,7 @@ function bindShippingDocumentReturnSheet(form, order) {
     form.querySelector("[data-sheet-item]").textContent = item ? [item.gltek_part_number || item.genuine_part_number || item.manufacturer_part_number,
       sheet.job ? (sheet.job.return_unit_id ? salesOrderPrintJobStatusLabel(sheet.job.status) : t("shipping_sheet_legacy")) : t("shipping_sheet_pending")].filter(Boolean).join(" · ") : "";
     form.querySelector("[data-sheet-review]").hidden = !(sheet && sheet.job);
+    if (browserButton) browserButton.disabled = !sheet || !number || shippingDocumentSaving || sheets.some(function(s){return s.job && ["queued","claimed"].includes(s.job.status);}) || !!(sheet.job && sheet.job.return_sheet_tracking === number);
     submit.disabled = returnPrinterSetupState() !== "ready" || !sheet || !number || shippingDocumentSaving || !!(sheet.job && sheet.job.return_sheet_tracking === number);
   }
   unit.addEventListener("change", function() { tracking.value = ""; update(); tracking.focus(); });
