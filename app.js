@@ -329,6 +329,18 @@ var TRANSLATIONS = {
     shipping_sheet_title: "コア返却用複写伝票の印刷",
     shipping_sheet_unit: "印刷する商品",
     shipping_sheet_number: "用紙の送り状番号（11桁または12桁）",
+    local_print_pc: "このPC",
+    local_print_check: "このPCを確認",
+    local_print_enroll: "このPCを印刷端末として登録",
+    local_print_setup: "このPCで設定",
+    local_print_preparing: "確認の準備中です。",
+    local_print_unpaired: "［このPCを確認］を押してください。",
+    local_print_waiting: "このPCの印刷端末の応答を待っています。",
+    local_print_enrollment: "このPCの初回登録が必要です。印刷設定を管理できるユーザーで登録してください。",
+    local_print_no_response: "このPCの印刷端末が応答しません。端末アプリの起動と対応版を確認してください。",
+    local_print_expired: "確認期限が切れました。再確認してください。",
+    local_print_error: "接続を確認できませんでした。再確認してください。",
+    local_print_ready: "PLQ-50Sで印刷できます。",
     shipping_sheet_submit: "登録して1枚印刷",
     shipping_sheet_hint: "用紙を1枚セットし、その用紙の送り状番号を読み取ってください。",
     shipping_sheet_batch: "返却用の複写伝票は受注を開き、［印刷（1枚）］から発行してください。",
@@ -3355,6 +3367,18 @@ var TRANSLATIONS = {
     shipping_sheet_title: "Print a core return slip",
     shipping_sheet_unit: "Item to print",
     shipping_sheet_number: "Number on the slip (11 or 12 digits)",
+    local_print_pc: "This PC",
+    local_print_check: "Check this PC",
+    local_print_enroll: "Register this PC as a print station",
+    local_print_setup: "Set up on this PC",
+    local_print_preparing: "Preparing the printer check.",
+    local_print_unpaired: "Select Check this PC.",
+    local_print_waiting: "Waiting for the print agent on this PC.",
+    local_print_enrollment: "A print settings administrator must register this PC before first use.",
+    local_print_no_response: "The print agent on this PC did not respond. Check its version and whether it is running.",
+    local_print_expired: "The check has expired. Check again.",
+    local_print_error: "Connection could not be verified. Check again.",
+    local_print_ready: "The PLQ-50S is ready to print.",
     shipping_sheet_submit: "Register and print one slip",
     shipping_sheet_hint: "Load one slip and scan its waybill number.",
     shipping_sheet_batch: "Open the order and use Print one slip for each return waybill.",
@@ -6325,6 +6349,18 @@ var TRANSLATIONS = {
     shipping_sheet_title: "打印旧件返送运单",
     shipping_sheet_unit: "要打印的商品",
     shipping_sheet_number: "纸质运单号（11或12位）",
+    local_print_pc: "此电脑",
+    local_print_check: "检查此电脑",
+    local_print_enroll: "将此电脑注册为打印终端",
+    local_print_setup: "在此电脑上设置",
+    local_print_preparing: "正在准备检查打印机。",
+    local_print_unpaired: "请选择“检查此电脑”。",
+    local_print_waiting: "正在等待此电脑的打印终端响应。",
+    local_print_enrollment: "首次使用前，请由打印设置管理员注册此电脑。",
+    local_print_no_response: "此电脑的打印终端未响应。请确认程序版本及运行状态。",
+    local_print_expired: "检查已过期。请重新检查。",
+    local_print_error: "无法确认连接。请重新检查。",
+    local_print_ready: "PLQ-50S 可以打印。",
     shipping_sheet_submit: "登记并打印1张",
     shipping_sheet_hint: "装入一张运单，并扫描该运单的号码。",
     shipping_sheet_batch: "请打开订单，通过［打印（1张）］逐张打印返送运单。",
@@ -21236,14 +21272,14 @@ function refreshReturnPrinterSetup() {
   panel.hidden = !!(method && method.value !== "dot_matrix");
   if (!panel.hidden) {
     var notes = {
-      checking: "確認の準備中です。",
-      unpaired: "［このPCを確認］を押してください。",
-      waiting: "このPCの印刷端末の応答を待っています。",
-      enrollment_required: "このPCの初回登録が必要です。印刷設定を管理できるユーザーで登録してください。",
-      no_response: "このPCの印刷端末が応答しません。端末アプリの起動と対応版を確認してください。",
-      expired: "確認期限が切れました。再確認してください。",
-      error: "接続を確認できませんでした。再確認してください。",
-      ready: "PLQ-50Sで印刷できます。",
+      checking: t("local_print_preparing"),
+      unpaired: t("local_print_unpaired"),
+      waiting: t("local_print_waiting"),
+      enrollment_required: t("local_print_enrollment"),
+      no_response: t("local_print_no_response"),
+      expired: t("local_print_expired"),
+      error: t("local_print_error"),
+      ready: t("local_print_ready"),
       station: "印刷端末の接続を確認してください。",
       legacy: "印刷端末のPLQ-50S対応版への更新が必要です。",
       install: "USB接続後、印刷端末の［PLQ-50S USB設定］でドライバーをインストールしてください。",
@@ -21253,7 +21289,7 @@ function refreshReturnPrinterSetup() {
       unknown: "印刷端末でプリンターの状態を確認してください。"
     };
     var check = returnLocalCheck;
-    panel.querySelector("[data-plq-note]").textContent = ["このPC", check && check.station, notes[state] || notes.unknown].filter(Boolean).join(" / ");
+    panel.querySelector("[data-plq-note]").textContent = [t("local_print_pc"), check && check.station, notes[state] || notes.unknown].filter(Boolean).join(" / ");
     panel.querySelector("[data-plq-enroll]").hidden = state !== "enrollment_required" || !canManageSharedSettings();
     var link = panel.querySelector("[data-plq-local]");
     link.hidden = state !== "unpaired" || !check || !check.id;
@@ -21265,7 +21301,7 @@ function refreshReturnPrinterSetup() {
 }
 
 function returnPrinterSetupHtml() {
-  return "<div id='shipping-return-printer-setup' class='shipping-plq-setup' hidden><span data-plq-note role='status'></span><div><a data-plq-local hidden>このPCを確認</a> <button type='button' data-plq-enroll hidden>このPCを印刷端末として登録</button> <a href='dcats-print-settings://open'>このPCで設定</a> <button type='button' data-plq-recheck>再確認</button></div></div>";
+  return "<div id='shipping-return-printer-setup' class='shipping-plq-setup' hidden><span data-plq-note role='status'></span><div><a data-plq-local hidden>" + esc(t("local_print_check")) + "</a> <button type='button' data-plq-enroll hidden>" + esc(t("local_print_enroll")) + "</button> <a href='dcats-print-settings://open'>" + esc(t("local_print_setup")) + "</a> <button type='button' data-plq-recheck>再確認</button></div></div>";
 }
 
 function shippingDocumentReturnPrintGuidance(method, tracking, carrier, dispatchReady, printBusy) {
@@ -21369,7 +21405,7 @@ function bindShippingDocumentDetailActions() {
 
 function openShippingDocumentSettings(mode) {
   if (!shippingDocumentDetail || ["outbound", "return", "return_print", "dispatch", "warranty", "core_return"].indexOf(mode) < 0) return;
-  clearReturnLocalCheck();
+  if (shippingDocumentOverlayMode === "return_print" || shippingDocumentOverlayMode === "return") clearReturnLocalCheck();
   shippingDocumentOverlayMode = mode;
   var overlay = document.getElementById("shipping-document-settings-overlay");
   if (overlay) overlay.classList.add("show");
@@ -21379,7 +21415,7 @@ function openShippingDocumentSettings(mode) {
 
 function closeShippingDocumentSettings() {
   if (shippingDocumentOverlayMode === "return_print" && shippingDocumentSaving) return;
-  clearReturnLocalCheck();
+  if (shippingDocumentOverlayMode === "return_print" || shippingDocumentOverlayMode === "return") clearReturnLocalCheck();
   shippingDocumentOverlayMode = "";
   var overlay = document.getElementById("shipping-document-settings-overlay");
   if (overlay) overlay.classList.remove("show");
