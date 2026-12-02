@@ -935,7 +935,6 @@
     for (var product of state.cart) {
       var selected = packed ? Number(field("bundle-size")) : Number(product.shipping_size_cm) || Number(product.manualSize);
       if (!selected) { output.textContent = packed ? "同梱後の箱サイズを選択してください。" : "商品明細で出荷サイズを選択してください。"; return; }
-      if (packed && Number(product.shipping_size_cm) > selected) { output.textContent = "商品の出荷サイズ以上の箱を選択してください。"; return; }
       size = Math.max(size, selected);
       weight += Number(product.shipping_weight_kg || 0) * Number(product.quantity);
     }
