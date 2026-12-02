@@ -444,7 +444,8 @@ async function verifyBrowserReturnSheet(browser, output) {
     async function openPreview(){
       const popup=context.waitForEvent("page");
       await button.click();
-      const win=await popup; await win.locator("svg tspan").first().waitFor();
+      const win=await popup;
+      try { await win.locator("svg tspan").first().waitFor({timeout:9000}); } catch(e) { throw Error("Browser print did not render: "+await win.locator("body").innerText()+" URL "+win.url()); }
       return win;
     }
     const cancelled=await openPreview();

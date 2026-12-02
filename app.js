@@ -22316,7 +22316,7 @@ function drawBrowserReturnSheet(doc, layout, data) {
 async function openBrowserReturnSheet(order, sheet, tracking) {
   if (!sheet || !tracking || !canManageSalesOrders() || !currentUser || !order.return_waybill || order.return_waybill.carrier_code !== "sagawa_collect") return;
   if (browserReturnWindow && !browserReturnWindow.closed) { browserReturnWindow.focus(); return; }
-  var win = window.open("about:blank", "_blank");
+  var win = window.open("", "_blank");
   if (!win) { setShippingDocumentMessage(t("browser_sheet_popup"),true); return; }
   browserReturnWindow = win;
   var doc = win.document, actor = currentUser.id;
