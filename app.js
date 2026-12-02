@@ -713,7 +713,7 @@ var TRANSLATIONS = {
     business_workspace_account_binding_unavailable: "D-CATS利用者・販売王ID・このPCの対応をサーバーで確認できません。担当者へ対応設定の確認を依頼してください。（確認コード HBR-07）",
     business_workspace_account_issuer_unavailable: "登録の本人確認サーバーへ接続できないか、処理を完了できません。通信状況を確認し、続く場合は確認コードを担当者へ伝えてください。（確認コード HBR-08）",
     business_workspace_account_ticket_unavailable: "登録の許可情報を確認できません。PCの日時と時刻同期を確認し、続く場合は担当者へ連絡してください。（確認コード HBR-10）",
-    business_workspace_location: "PC上のGoogle Drive（G:）",
+    business_workspace_web_guide: "共有先のGoogleアカウントで開けます。Gドライブは不要です。",    business_workspace_location: "PC上のGoogle Drive（G:）",
     business_workspace_pc_path: "G:\\.shortcut-targets-by-id\\1JLtJIHpZS5SdDAusy4yc0RijxN0YwoSQ\\D-CATS業務連携",
     business_workspace_open_folder: "Google Drive（Web）",
     business_workspace_create_shortcut: "フォルダのショートカットを取得",
@@ -3763,7 +3763,7 @@ var TRANSLATIONS = {
     business_workspace_account_binding_unavailable: "The server could not verify the D-CATS user, HanbaiOh ID and PC binding. Ask support to check the binding. (Code HBR-07)",
     business_workspace_account_issuer_unavailable: "The registration authorization server could not be reached or complete the request. Check connectivity and give support this code if it continues. (Code HBR-08)",
     business_workspace_account_ticket_unavailable: "Registration authorization could not be verified. Check the PC date and time synchronization, then contact support if it continues. (Code HBR-10)",
-    business_workspace_location: "Google Drive on this PC (G:)",
+    business_workspace_web_guide: "Open with the Google account the folder was shared with. No G: drive is required.",    business_workspace_location: "Google Drive on this PC (G:)",
     business_workspace_pc_path: "G:\\.shortcut-targets-by-id\\1JLtJIHpZS5SdDAusy4yc0RijxN0YwoSQ\\D-CATS業務連携",
     business_workspace_open_folder: "Google Drive (Web)",
     business_workspace_create_shortcut: "Get Folder Shortcut",
@@ -6757,7 +6757,7 @@ var TRANSLATIONS = {
     business_workspace_account_binding_unavailable: "服务器无法确认D-CATS用户、販売王ID和此电脑的对应关系。请联系负责人确认设置。（确认代码 HBR-07）",
     business_workspace_account_issuer_unavailable: "无法连接登记身份验证服务器或完成请求。请检查网络，若仍失败请向负责人提供确认代码。（确认代码 HBR-08）",
     business_workspace_account_ticket_unavailable: "无法确认登记许可信息。请检查电脑日期及时间同步，若仍失败请联系负责人。（确认代码 HBR-10）",
-    business_workspace_location: "此电脑的Google Drive（G:）",
+    business_workspace_web_guide: "请使用获享此文件夹访问权限的 Google 账号打开。无需 G 盘。",    business_workspace_location: "此电脑的Google Drive（G:）",
     business_workspace_pc_path: "G:\\.shortcut-targets-by-id\\1JLtJIHpZS5SdDAusy4yc0RijxN0YwoSQ\\D-CATS業務連携",
     business_workspace_open_folder: "Google Drive（网页）",
     business_workspace_create_shortcut: "获取文件夹快捷方式",
@@ -9280,7 +9280,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1423";
+var APP_VERSION       = "v1.1.1424";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};

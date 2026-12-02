@@ -15,6 +15,8 @@ for (const id of ['shortcut','drive-support','account','backup','b2-select']) {
 for (const category of ['products','customers','sales']) assert(daily.includes('data-company-export="' + category + '"'));
 assert(daily.includes('id="dcats-business-workspace-folder-open"'));
 assert(daily.includes('business_workspace_settings_location'));
+assert(daily.includes('business_workspace_web_guide') && !daily.includes('business_workspace_pc_path'));
+assert(settings.includes('business_workspace_pc_path'));
 assert(!settings.includes('<input'), 'Passwords must remain in the protected native GUI');
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
 assert.equal(ids.length, new Set(ids).size, 'Moving controls must not duplicate their IDs');
