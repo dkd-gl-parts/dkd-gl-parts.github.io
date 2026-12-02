@@ -588,11 +588,23 @@ async function verifyContinuousPicking(browser, output) {
             ctx.drawImage(box.querySelector("canvas"),256,256);
           };
           showCode("D0000000003");
-          const repaint = setInterval(()=>ctx.fillRect(0,0,1,1),100);
-          try { await openFinishedShipmentCamera("dispatch"); }
-          finally { clearInterval(repaint); }
+          window.repaint = setInterval(()=>ctx.fillRect(0,0,1,1),80);
+          await openFinishedShipmentCamera("dispatch");
         });
-        const waitTarget = target => page.waitForFunction(t=>finishedShipmentCameraTarget===t,target,{timeout:12000});
+        const waitTarget = async target => {
+          try { await page.waitForFunction(t=>finishedShipmentCameraTarget===t,target,{timeout:12000}); }
+          catch (error) {
+            const diagnostics = await page.evaluate(()=>{
+              const video=document.getElementById("finished-shipment-camera-video"), crop=finishedShipmentCameraCropRect(video);
+              const canvas=document.createElement("canvas"); canvas.width=crop.width; canvas.height=crop.height;
+              canvas.getContext("2d").drawImage(video,crop.x,crop.y,crop.width,crop.height,0,0,crop.width,crop.height);
+              let decoded;
+              try { decoded=new ZXingBrowser.BrowserQRCodeReader().decodeFromCanvas(canvas).getText(); } catch(e){decoded=e.name;}
+              return {crop,decoded,stage:finishedShipmentCameraTarget,ready:video.readyState,status:document.getElementById("finished-shipment-camera-status").textContent};
+            });
+            throw new Error("Camera phase "+target+" timed out: "+JSON.stringify(diagnostics));
+          }
+        };
         await waitTarget("serial");
         await page.evaluate(()=>showCode("M2026-9999999"));
         await waitTarget("dispatch");
@@ -603,7 +615,7 @@ async function verifyContinuousPicking(browser, output) {
         await waitTarget("dispatch");
         assert((await page.locator("#finished-shipment-camera-status").textContent()).includes("OK"));
         assert.equal(await page.evaluate(()=>cameraStarts),1);
-        await page.evaluate(()=>closeFinishedShipmentCamera());
+        await page.evaluate(()=>{clearInterval(repaint);closeFinishedShipmentCamera();});
         assert(await page.evaluate(()=>testStream.getTracks().every(track=>track.readyState==="ended")));
       }
       await page.screenshot({path:path.join(output,"continuous-picking-"+width+".png")});
