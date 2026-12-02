@@ -1139,11 +1139,11 @@ for (const fragment of [
 ]) requireFragment(i18n, fragment, `B2 reissue translation is missing: ${fragment}`);
 
 for (const fragment of [
-  'content="v1.1.1422"',
-  'styles.css?v=1.1.1422',
-  'app.js?v=1.1.1422'
+  'content="v1.1.1423"',
+  'styles.css?v=1.1.1423',
+  'app.js?v=1.1.1423'
 ]) requireFragment(html, fragment);
-requireFragment(source, 'var APP_VERSION       = "v1.1.1422"');
+requireFragment(source, 'var APP_VERSION       = "v1.1.1423"');
 requireFragment(source, 'sales_management_registered: "売上登録済"');
 requireFragment(source, 'sales_management_unknown: "売上確認不可"');
 
