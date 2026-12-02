@@ -44,9 +44,9 @@ assert(html.includes('id="screen-finished-product-shipping"'), "shipment screen 
   'id="finished-shipment-dispatch-load"',
   'id="finished-shipment-dispatch-input"',
   'id="btn-finished-shipment-load-dispatch"',
-  'id="btn-finished-shipment-camera-dispatch"',
+  'id="btn-finished-shipment-camera-scan"',
   'id="finished-shipment-serial-input"',
-  'id="btn-finished-shipment-camera-serial"',
+  'id="finished-shipment-camera-warranty"',
   'id="finished-shipment-camera-overlay"',
   'id="finished-shipment-camera-video" autoplay muted playsinline',
   'id="finished-shipment-camera-status" aria-live="polite"',
@@ -134,8 +134,8 @@ assert(cameraOpenSource.includes("navigator.mediaDevices.getUserMedia"), "camera
 assert(cameraOpenSource.includes("navigator.mediaDevices.getUserMedia(constraints)"), "camera scanner must open the camera with explicit constraints");
 assert(cameraOpenSource.includes('facingMode: { ideal: "environment" }'), "camera scanner must prefer the environment camera");
 assert(cameraOpenSource.includes("width: { ideal: 1920 }") && cameraOpenSource.includes("height: { ideal: 1080 }"), "camera scanner must request a high-resolution stream");
-assert(cameraOpenSource.includes('target === "serial"') && cameraOpenSource.includes("new zxing.BrowserQRCodeReader"), "finished-product serial scanning must use the QR-only reader");
-assert(cameraOpenSource.includes("startFinishedShipmentCameraCropScan(reader, video, target, session)"), "camera scanner must scan only the visible guide area");
+assert(functionSource("startFinishedShipmentCameraCropScan").includes("readers.serial") && cameraOpenSource.includes("new zxing.BrowserQRCodeReader"), "finished-product serial scanning must use the QR-only reader");
+assert(cameraOpenSource.includes("startFinishedShipmentCameraCropScan(readers, video, session)"), "camera scanner must scan only the visible guide area");
 const cameraCropSource = functionSource("finishedShipmentCameraCropRect");
 assert(cameraCropSource.includes(".finished-shipment-camera-guide-box"), "camera crop must follow the visible guide box");
 assert(cameraCropSource.includes("coverScale") && cameraCropSource.includes("video.videoWidth"), "camera crop must map the object-fit preview to source pixels");
@@ -166,13 +166,15 @@ const scanContext = {
       getContext: () => ({ drawImage: (...args) => { scanContext.drawArgs = args; } })
     })
   },
-  setTimeout: (callback) => { callback(); return 1; },
+  setTimeout: (callback) => { scanContext.next = callback; return 1; },
   clearTimeout: () => {},
   console
 };
 vm.runInNewContext(`${cameraCropScanSource}; this.controls = startFinishedShipmentCameraCropScan({
-  decodeFromCanvas: () => ({ getText: () => "M2026-0000008" })
-}, { readyState: 2 }, "serial", 7);`, scanContext);
+  serial: {decodeFromCanvas: () => ({ getText: () => "M2026-0000008" })}
+}, { readyState: 2 }, 7);`, scanContext);
+scanContext.next();
+scanContext.controls.stop();
 assert(scanContext.decoded === "M2026-0000008", "cropped camera scan must pass the decoded serial to the existing result flow");
 assert(scanContext.drawArgs.slice(1).join(",") === "12,34,320,320,0,0,320,320", "cropped camera scan must draw only the mapped guide area");
 const cameraFocusSource = functionSource("improveFinishedShipmentCameraFocus");
@@ -182,8 +184,8 @@ assert(html.includes('class="finished-shipment-camera-guide-box"'), "camera over
 assert(css.includes(".serial-qr-mode .finished-shipment-camera-guide-box") && css.includes("aspect-ratio: 1"), "serial QR guide must be square");
 assert(!app.includes("QRコードまたはバーコード") && !app.includes("QR code or barcode") && !app.includes("QR码或条码"), "finished-product serial guidance must not describe a one-dimensional barcode");
 const cameraResultSource = functionSource("applyFinishedShipmentCameraResult");
-assert(cameraResultSource.includes("/^D[0-9]{10}$/"), "camera dispatch results must be format-validated");
-assert(cameraResultSource.includes("/^M[0-9]{4}-[0-9]{7}$/"), "camera serial results must be format-validated");
+assert(functionSource("loadFinishedShipmentDispatch").includes("/^D[0-9]{10}$/"), "camera dispatch results must be format-validated");
+assert(functionSource("addFinishedShipmentSerial").includes("/^M[0-9]{4}-[0-9]{7}$/"), "camera serial results must be format-validated");
 assert(cameraResultSource.includes("loadFinishedShipmentDispatch()"), "camera dispatch results must reuse the existing load flow");
 assert(cameraResultSource.includes("addFinishedShipmentSerial()"), "camera serial results must reuse the existing serial flow");
 const cameraCloseSource = functionSource("closeFinishedShipmentCamera");
@@ -198,13 +200,13 @@ assert(!assignmentSource.includes("!orderItemId"), "scanner assignment must not 
 const scanSource = functionSource("addFinishedShipmentSerial");
 assert(scanSource.includes('.from("finished_product_units")'), "serial scan does not look up finished units");
 assert(scanSource.includes("var existingAssignment = finishedShipmentFlattenAssignments().find"), "already verified serials must be recognized after resume");
-assert(scanSource.includes("setFinishedShipmentPickingBlocked(false)"), "rescanning an assigned serial must clear transient picking errors");
+assert(scanSource.includes("if (existingAssignment) return rejectFinishedShipmentPick"), "duplicate scans must explain the rejection and return to instructions");
 assert(!scanSource.includes('r.data.status !== "available"'), "client status must not block the idempotent server assignment check");
 assert(scanSource.includes("assignFinishedShipmentSerial(null, serial, r.data)"), "scanned serial must use the server-side exact-or-compatible matcher and preserve its visual evaluation target");
 assert(!scanSource.includes("finishedShipmentOrderItemForUnit"), "scanner must not reject compatible products through exact client matching");
 assert(scanSource.includes("assignFinishedShipmentSerial"), "scanner input and manual selection do not share assignment logic");
 assert(scanSource.includes("if (!dispatch)"), "standalone serial lookup must remain available without a dispatch");
-assert(scanSource.includes("setFinishedShipmentPickingBlocked(true)"), "serial validation errors must block shipment confirmation");
+assert(functionSource("rejectFinishedShipmentPick").includes("setFinishedShipmentPickingBlocked(true)"), "serial validation errors must block shipment confirmation");
 
 const clearSource = functionSource("clearFinishedShipmentUnits");
 assert(clearSource.includes('sb.rpc("release_sales_order_dispatch_serial"'), "clear action must release server-side assignments");
@@ -271,8 +273,8 @@ assert(app.includes('finished_shipping_register: "出荷を確定して在庫を
 assert(css.includes(".finished-shipment-picking-stock"), "picking stock breakdown styles are missing");
 
 assert(app.includes('document.getElementById("btn-finished-shipment-load-dispatch").addEventListener("click", loadFinishedShipmentDispatch)'), "dispatch load button is not bound");
-assert(app.includes('document.getElementById("btn-finished-shipment-camera-dispatch").addEventListener("click"'), "dispatch camera button is not bound");
-assert(app.includes('document.getElementById("btn-finished-shipment-camera-serial").addEventListener("click"'), "serial camera button is not bound");
+assert(app.includes('document.getElementById("btn-finished-shipment-camera-scan").addEventListener("click"'), "dispatch camera button is not bound");
+assert(app.includes('document.getElementById("finished-shipment-camera-warranty").addEventListener("click"'), "serial camera button is not bound");
 assert(app.includes('id === "btn-finished-shipment-save" || id === "btn-finished-shipment-mobile-save"'), "mobile shipment confirmation button is not bound");
 assert(app.includes('document.getElementById("finished-shipment-camera-cancel").addEventListener("click", closeFinishedShipmentCamera)'), "camera cancel button is not bound");
 assert(app.includes('document.getElementById("btn-finished-shipment-candidate-reload").addEventListener("click", loadFinishedShipmentCandidates)'), "manual candidate search is not bound");
@@ -285,6 +287,7 @@ let selected = "";
 let panelVisible = false;
 let currentDispatch;
 const focusContext = {
+  finishedShipmentAwaitingInstruction: false,
   finishedShipmentDispatch: () => currentDispatch,
   setFinishedShipmentDispatchLoadVisible: visible => { panelVisible = visible; },
   document: { getElementById(id) {

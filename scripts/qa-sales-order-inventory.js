@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=22#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=23#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=22#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=23#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -508,7 +508,7 @@ async function verifyContinuousPicking(browser, output) {
   const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const screen = html.match(/<div id="screen-finished-product-shipping"[\s\S]*?\n<\/div>/)[0];
-  const names = new Set(["focusFinishedShipmentScanner", "setFinishedShipmentDispatchLoadVisible", "loadFinishedShipmentDispatch", "assignFinishedShipmentSerial", "addFinishedShipmentSerial", "normalizeFinishedShipmentSerial"]);
+  const names = new Set(["openFinishedShipmentCamera", "closeFinishedShipmentCamera", "stopFinishedShipmentCameraStream", "finishedShipmentCameraErrorKey", "setFinishedShipmentCameraStatus", "loadFinishedShipmentCameraLibrary", "startFinishedShipmentCameraCropScan", "finishedShipmentCameraCropRect", "improveFinishedShipmentCameraFocus", "rejectFinishedShipmentPick", "applyFinishedShipmentCameraResult", "setFinishedShipmentCameraTarget", "focusFinishedShipmentScanner", "setFinishedShipmentDispatchLoadVisible", "loadFinishedShipmentDispatch", "assignFinishedShipmentSerial", "addFinishedShipmentSerial", "normalizeFinishedShipmentSerial"]);
   const source = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && names.has(n.id.name)).map(n => app.slice(n.start,n.end));
   assert.equal(source.length, names.size);
   const bindings = app.match(/document.getElementById\("finished-shipment-(?:dispatch|serial)-input"\).addEventListener\("keydown", function\(e\) \{[\s\S]*?\n\}\);/g);
@@ -516,22 +516,23 @@ async function verifyContinuousPicking(browser, output) {
   for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
     const page = await browser.newPage({viewport:{width,height}});
     try {
-      await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1">' + screen);
+      await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1">' + screen + html.match(/<div class="form-overlay" id="finished-shipment-camera-overlay"[\s\S]*?\n<\/div>/)[0]);
       await page.addStyleTag({path:path.join(root,"styles.css")});
       await page.evaluate(() => {
         document.querySelector(".screen").classList.add("active");
-        const orders = ["D0000000001","D0000000002"].map(id => ({id, dispatch_number:id, status:"preparing"}));
+        const orders = ["D0000000001","D0000000002","D0000000003"].map(id => ({id, dispatch_number:id, status:"preparing"}));
         Object.assign(window, {
-          current:orders[0], finishedShipmentLoadSequence:0, finishedShipmentLoading:false, finishedShipmentSaving:false,
+          current:orders[0], finishedShipmentAwaitingInstruction:false, finishedShipmentCameraSession:1, finishedShipmentLoadSequence:0, finishedShipmentLoading:false, finishedShipmentSaving:false,
           finishedShipmentCandidateOrderItemId:null, assigned:[], normalizeAsciiWidth:String, t:String,
           canManageFinishedProductShipping:()=>true, canManageSalesOrders:()=>true,
           finishedShipmentDispatch:()=>window.current, refreshFinishedShipmentContext:order=>{window.current=order;},
           finishedShipmentFlattenAssignments:()=>[], updateFinishedShipmentSaveButtonState:()=>{}, setFinishedShipmentPickingBlocked:()=>{},
-          closeFinishedShipmentCandidates:()=>{}, setFinishedShipmentMessage:()=>{}, setFinishedShipmentSaveMessage:()=>{}, renderFinishedShipmentLookup:()=>{},
+          closeFinishedShipmentCandidates:()=>{}, setFinishedShipmentMessage:(id,message)=>{ document.getElementById(id).textContent=message; }, setFinishedShipmentSaveMessage:()=>{}, renderFinishedShipmentLookup:()=>{},
           sb:{from:()=>({select(){return this;},eq(){return this;},maybeSingle:async()=>({data:{}})}),
             rpc:async(name,args)=>{
               if(name==="get_sales_order_dispatch") return {data:orders.find(o=>o.id===args.target_dispatch_number)};
               if(name!=="assign_sales_order_dispatch_serial") throw Error(name);
+              if (args.target_manufacturing_serial==="M2026-9999999") return {error:{code:"P0001",message:"注文品または登録済み互換品と一致しない製造シリアルです。"}};
               window.assigned.push([args.target_dispatch_id,args.target_manufacturing_serial]);
               return {data:Object.assign(window.current,{status:"ready"})};
             }}
@@ -541,15 +542,82 @@ async function verifyContinuousPicking(browser, output) {
       await page.evaluate(()=>{setFinishedShipmentDispatchLoadVisible(false);focusFinishedShipmentScanner();});
       const scan = async value => { await page.keyboard.type(value); await page.keyboard.press("Enter"); };
       const waitFocus = id => page.waitForFunction(id=>document.activeElement.id===id,id);
+      await scan("M2026-9999999");
+      await waitFocus("finished-shipment-dispatch-input");
+      assert((await page.locator("#finished-shipment-dispatch-message").innerText()).includes("注文品または登録済み互換品と一致しない"));
+      assert.deepEqual(await page.evaluate(()=>assigned),[]);
+      await scan("D0000000001");
+      await waitFocus("finished-shipment-serial-input");
       await scan("M2026-0000001");
       await waitFocus("finished-shipment-dispatch-input");
       assert(await page.locator("#btn-finished-shipment-save").isDisabled());
-      await scan("D0000000002");
+      const cameraScan = value => page.evaluate(async code => {
+        await applyFinishedShipmentCameraResult(code, finishedShipmentCameraTarget, 1);
+        return finishedShipmentCameraTarget;
+      },value);
+      await page.evaluate(()=>setFinishedShipmentCameraTarget("dispatch"));
+      assert.equal(await cameraScan("D0000000002"),"serial");
+      assert.equal(await cameraScan("D0000000002"),"dispatch");
+      assert((await page.locator("#finished-shipment-camera-status").textContent()).includes("finished_shipping_serial_invalid"));
+      assert.equal(await cameraScan("D0000000002"),"serial");
       await waitFocus("finished-shipment-serial-input");
-      await scan("M2026-0000002");
+      assert.equal(await cameraScan("M2026-0000002"),"dispatch");
       await waitFocus("finished-shipment-dispatch-input");
       assert.deepEqual(await page.evaluate(()=>assigned),[["D0000000001","M2026-0000001"],["D0000000002","M2026-0000002"]]);
       assert.equal(await page.locator("#finished-shipment-dispatch-input").inputValue(),"D0000000002");
+      if (width === 390) {
+        await page.addScriptTag({path:path.join(root,"vendor/qrcode.min.js")});
+        await page.addScriptTag({path:path.join(root,"vendor/zxing-browser-0.2.0.min.js")});
+        await page.evaluate(async () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 640;
+          const ctx = canvas.getContext("2d");
+          window.cameraStarts = 0;
+          window.finishedShipmentCameraReader = window.finishedShipmentCameraControls = null;
+          Object.defineProperty(window,"isSecureContext",{value:true,configurable:true});
+          Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:{getUserMedia:async()=>{
+            cameraStarts++;
+            window.testStream = canvas.captureStream(10);
+            return testStream;
+          }}});
+          window.showCode = code => {
+            const box = document.createElement("div");
+            new QRCode(box,{text:code,width:128,height:128});
+            ctx.fillStyle = "white";
+            ctx.fillRect(0,0,640,640);
+            ctx.drawImage(box.querySelector("canvas"),256,256);
+          };
+          showCode("D0000000003");
+          window.repaint = setInterval(()=>ctx.fillRect(0,0,1,1),80);
+          await openFinishedShipmentCamera("dispatch");
+        });
+        const waitTarget = async target => {
+          try { await page.waitForFunction(t=>finishedShipmentCameraTarget===t,target,{timeout:12000}); }
+          catch (error) {
+            const diagnostics = await page.evaluate(()=>{
+              const video=document.getElementById("finished-shipment-camera-video"), crop=finishedShipmentCameraCropRect(video);
+              const canvas=document.createElement("canvas"); canvas.width=crop.width; canvas.height=crop.height;
+              canvas.getContext("2d").drawImage(video,crop.x,crop.y,crop.width,crop.height,0,0,crop.width,crop.height);
+              let decoded;
+              try { decoded=new ZXingBrowser.BrowserQRCodeReader().decodeFromCanvas(canvas).getText(); } catch(e){decoded=e.name;}
+              return {crop,decoded,stage:finishedShipmentCameraTarget,ready:video.readyState,status:document.getElementById("finished-shipment-camera-status").textContent};
+            });
+            throw new Error("Camera phase "+target+" timed out: "+JSON.stringify(diagnostics));
+          }
+        };
+        await waitTarget("serial");
+        await page.evaluate(()=>showCode("M2026-9999999"));
+        await waitTarget("dispatch");
+        assert((await page.locator("#finished-shipment-camera-status").textContent()).includes("互換品と一致しない"));
+        await page.evaluate(()=>showCode("D0000000003"));
+        await waitTarget("serial");
+        await page.evaluate(()=>showCode("M2026-0000003"));
+        await waitTarget("dispatch");
+        assert((await page.locator("#finished-shipment-camera-status").textContent()).includes("OK"));
+        assert.equal(await page.evaluate(()=>cameraStarts),1);
+        await page.evaluate(()=>{clearInterval(repaint);closeFinishedShipmentCamera();});
+        assert(await page.evaluate(()=>testStream.getTracks().every(track=>track.readyState==="ended")));
+      }
       await page.screenshot({path:path.join(output,"continuous-picking-"+width+".png")});
     } finally { await page.close(); }
   }
