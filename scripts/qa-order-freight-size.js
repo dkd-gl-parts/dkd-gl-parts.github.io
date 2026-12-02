@@ -2,16 +2,13 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
-const { chromium } = require(process.env.WARRANTY_PLAYWRIGHT_MODULE || "playwright");
 const root = path.resolve(__dirname, "..");
 const read = name => fs.readFileSync(path.join(root, name), "utf8");
 const fixture = read("scripts/verify-recycle-orders.js");
 const setup = fixture.slice(fixture.indexOf("const west ="), fixture.indexOf("ctx.window=ctx;"))
   .replace("document, console, crypto:require('node:crypto').webcrypto, Date, Number, Array, Object,", "")
   .replace("assert.equal(table,'customer_display_settings');", "");
-async function run() {
-  const browser = await chromium.launch();
-  try {
+async function verifyOrderFreightSize(browser) {
     for (const [width,height] of [[1366,768],[1024,600],[390,844],[320,640]]) {
       const page = await browser.newPage({viewport:{width,height}});
       try {
@@ -43,6 +40,5 @@ async function run() {
         assert.match(await page.locator("#recycle-items-heading").innerText(),/1/);
       } finally {await page.close();}
     }
-  } finally {await browser.close();}
 }
-run().catch(error=>{console.error(error);process.exitCode=1;});
+module.exports = {verifyOrderFreightSize};
