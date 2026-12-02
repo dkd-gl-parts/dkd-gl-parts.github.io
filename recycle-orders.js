@@ -661,7 +661,7 @@
     var bundle = document.getElementById("recycle-bundle-size");
     if (bundle) {
       bundle.closest("label").hidden = !toggle.checked || state.freeFreight;
-      if (!toggle.checked) bundle.value = "";
+      if (!toggle.checked && bundle.value) bundle.selectedIndex = 0;
       state.dialog.querySelectorAll("#recycle-cart [data-freight-size]").forEach(function (label) {
         label.hidden = toggle.checked || state.freeFreight;
       });
