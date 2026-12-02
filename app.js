@@ -9280,7 +9280,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1426";
+var APP_VERSION       = "v1.1.1427";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -20414,8 +20414,12 @@ async function enterShippingDocumentMgmt(options) {
     showPermissionDenied("open_shipping_document_management", "customer_orders");
     return;
   }
-  if (window.DcatsNineTabs && window.DcatsNineTabs.beforeEnter("shipping-document-mgmt", options && options.order)) return;
   options = options || {};
+  if (options.order && options.order.status === "cancelled") options = {};
+  if (window.DcatsNineTabs && window.DcatsNineTabs.beforeEnter("shipping-document-mgmt", options.order)) return;
+  var entrySeq = ++shippingDocumentLookupSeq;
+  shippingDocumentListSeq += 1;
+  shippingDocumentDetailSeq += 1;
   shippingDocumentRows = [];
   shippingDocumentSelectedId = null;
   shippingDocumentCheckedIdsState = new Set();
@@ -20453,6 +20457,7 @@ async function enterShippingDocumentMgmt(options) {
   renderShippingDocumentList();
   renderShippingDocumentDetail();
   await checkSalesOrderPrintReadiness();
+  if (entrySeq !== shippingDocumentLookupSeq) return;
   var printSettingsLoaded = !!salesOrderPrintSettings;
   if (!shippingDocumentBatchSelectionDirty) syncShippingDocumentBatchDefaults(printSettingsLoaded ? "loaded" : "error");
   if (options.order && options.order.id) {
@@ -20746,11 +20751,12 @@ async function loadShippingDocumentOrders() {
   }
   var data = result.data || [];
   var rows = Array.isArray(data) ? data : (Array.isArray(data.orders) ? data.orders : []);
-  shippingDocumentRows = rows;
+  shippingDocumentRows = rows.filter(function(order) { return order.status !== "cancelled"; });
   shippingDocumentCheckedIdsState = new Set(Array.from(shippingDocumentCheckedIdsState).filter(function(id) {
     return shippingDocumentRows.some(function(order) { return String(order.id) === String(id); });
   }));
   if (shippingDocumentSelectedId && !shippingDocumentRows.some(function(order) { return String(order.id) === String(shippingDocumentSelectedId); })) {
+    shippingDocumentDetailSeq += 1;
     shippingDocumentSelectedId = null;
     shippingDocumentDetail = null;
   }
@@ -20773,6 +20779,8 @@ async function lookupShippingDocumentOrder() {
   var searchValue = shippingDocumentSearchValue();
   var input = document.getElementById("shipping-document-search");
   var requestSeq = ++shippingDocumentLookupSeq;
+  shippingDocumentDetailSeq += 1;
+  shippingDocumentListSeq += 1;
   var normalized = normalizeCustomerOrderReference(searchValue).toUpperCase();
   var status = document.getElementById("shipping-document-status");
   if (status && (/^D[0-9]{10}$/.test(normalized) || /^[0-9]{9}$/.test(normalized))) status.value = "all";
@@ -20782,6 +20790,9 @@ async function lookupShippingDocumentOrder() {
   setShippingDocumentLookupMessage("注文と必要帳票を読み込んでいます。", false);
 
   if (/^D[0-9]{10}$/.test(normalized)) {
+    shippingDocumentRows = [];
+    shippingDocumentCheckedIdsState.clear();
+    renderShippingDocumentList();
     var dispatchResult = await sb.rpc("get_sales_order_dispatch", { target_dispatch_number: normalized });
     if (requestSeq !== shippingDocumentLookupSeq) return;
     if (dispatchResult.error) {
@@ -20790,7 +20801,7 @@ async function lookupShippingDocumentOrder() {
       return;
     }
     var dispatchOrder = Array.isArray(dispatchResult.data) ? (dispatchResult.data[0] || null) : dispatchResult.data;
-    if (!dispatchOrder || !dispatchOrder.id) {
+    if (!dispatchOrder || !dispatchOrder.id || dispatchOrder.status === "cancelled") {
       setShippingDocumentLookupMessage("出荷指示番号に一致する注文はありません。", true);
       return;
     }
@@ -20843,6 +20854,10 @@ async function loadShippingDocumentDetail(orderId) {
     return null;
   }
   shippingDocumentDetail = Array.isArray(result.data) ? (result.data[0] || null) : result.data;
+  if (shippingDocumentDetail && shippingDocumentDetail.status === "cancelled") {
+    removeCancelledShippingDocumentOrder(orderId);
+    return null;
+  }
   if (shippingDocumentDetail) {
     var accountingResult = results[1];
     var accountingData = accountingResult && !accountingResult.error
@@ -20921,6 +20936,10 @@ async function refreshShippingDocumentPrintStatus() {
   }
   var refreshedOrder = Array.isArray(result.data) ? (result.data[0] || null) : result.data;
   if (!refreshedOrder) return;
+  if (refreshedOrder.status === "cancelled") {
+    removeCancelledShippingDocumentOrder(orderId);
+    return;
+  }
   refreshedOrder.sales_management_status = currentOrder.sales_management_status || "unknown";
   refreshedOrder.sales_management_batch_number = currentOrder.sales_management_batch_number || null;
   refreshedOrder.sales_management_exported_at = currentOrder.sales_management_exported_at || null;
@@ -21486,10 +21505,24 @@ function salesOrderWorkspaceNavigationHtml(activeWorkspace) {
   "</nav>";
 }
 
+function removeCancelledShippingDocumentOrder(orderId) {
+  shippingDocumentRows = shippingDocumentRows.filter(function(row) { return String(row.id) !== String(orderId); });
+  shippingDocumentCheckedIdsState.delete(parseInt(orderId, 10));
+  shippingDocumentSelectedId = null;
+  shippingDocumentDetail = null;
+  shippingDocumentDetailSeq += 1;
+  renderShippingDocumentList();
+  renderShippingDocumentDetail();
+}
+
 function renderShippingDocumentDetail() {
   var host = document.getElementById("shipping-document-detail");
   var order = shippingDocumentDetail;
   if (!host) return;
+  if (order && order.status === "cancelled") {
+    removeCancelledShippingDocumentOrder(order.id);
+    return;
+  }
   if (!order) {
     stopShippingDocumentPrintStatusPolling();
     host.innerHTML = shippingDocumentDefaultStateHtml();

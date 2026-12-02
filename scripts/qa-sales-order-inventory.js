@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=20#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=21#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=20#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=21#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -595,6 +595,53 @@ async function verifyCancelledOrderVisibility(browser, output) {
   }
 }
 
+async function verifyShippingDocumentCancelledOrders(browser, output) {
+  const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const screen = html.match(/<div id="screen-shipping-document-mgmt"[\s\S]*?\n<\/div>/)[0];
+  const names = new Set(["loadShippingDocumentOrders", "loadShippingDocumentDetail", "removeCancelledShippingDocumentOrder", "lookupShippingDocumentOrder", "shippingDocumentExactOrder", "renderShippingDocumentList", "shippingDocumentStatusValue", "shippingDocumentSearchValue", "normalizeCustomerOrderReference"]);
+  const source = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && names.has(n.id.name)).map(n => app.slice(n.start,n.end));
+  assert.equal(source.length, names.size);
+  for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
+    const page = await browser.newPage({viewport:{width,height}});
+    try {
+      await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1">'+screen);
+      await page.addStyleTag({path:path.join(root,"styles.css")});
+      await page.addScriptTag({content:source.join("\n")});
+      await page.evaluate(() => {
+        const cancelled = {id:1,order_number:"100000001",status:"cancelled"};
+        const active = {id:2,order_number:"100000002",status:"shipping_ready"};
+        document.querySelector(".screen").classList.add("active");
+        Object.assign(window, {shippingDocumentListSeq:0, shippingDocumentLookupSeq:0, shippingDocumentDetailSeq:0, shippingDocumentSelectedId:1, shippingDocumentDetail:cancelled, shippingDocumentRows:[cancelled], shippingDocumentCheckedIdsState:new Set([1]), shippingDocumentHasSearched:true,
+          canManageSalesOrders:()=>true, t:String, esc:String, shippingDocumentPrintStateValue:()=>"all", shippingDocumentDateValue:()=>null,
+          shippingDocumentPendingCount:()=>1, shippingDocumentDestinationContext:()=>({}), customerOrderDateTimeText:()=>"", customerOrderStatusLabel:String,
+          updateShippingDocumentBatchControls:()=>{}, renderShippingDocumentDetail:()=>{}, setShippingDocumentLookupMessage:()=>{},
+          sb:{rpc:async (name,args)=>{
+            if(name==="list_sales_order_fulfillment_documents") return {data:[cancelled,active].filter(o=>!args.target_search || o.order_number===args.target_search)};
+            if(name==="get_sales_order_dispatch") return {data:{id:1}};
+            if(name==="get_sales_order_detail") return {data:cancelled};
+            if(name==="get_sales_order_accounting_status") return {data:{}};
+            throw new Error("Unexpected RPC "+name);
+          }}});
+      });
+      await page.locator("#shipping-document-status").selectOption("all");
+      await page.evaluate(()=>loadShippingDocumentOrders());
+      const ids = () => page.locator("[data-shipping-document-order]").evaluateAll(rows=>rows.map(row=>row.dataset.shippingDocumentOrder));
+      assert.deepEqual(await ids(), ["2"]);
+      assert.equal(await page.locator("#shipping-document-count").innerText(), "1 件 / 選択 0 件");
+      assert.equal(await page.evaluate(()=>shippingDocumentDetail), null);
+      await page.screenshot({path:path.join(output,"shipping-document-exclude-cancelled-"+width+".png")});
+      for (const key of ["100000001","D0000000001"]) {
+        await page.locator("#shipping-document-search").fill(key);
+        await page.evaluate(()=>lookupShippingDocumentOrder());
+        assert.deepEqual(await ids(), []);
+        assert.equal(await page.evaluate(()=>shippingDocumentDetail), null);
+        assert.equal(await page.locator("#shipping-document-count").innerText(), "0 件 / 選択 0 件");
+      }
+    } finally { await page.close(); }
+  }
+}
+
 async function run(){
  const {chromium}=require(process.env.WARRANTY_PLAYWRIGHT_MODULE||"playwright"),files=fixtureFiles(),results=[];
  const output=process.env.WARRANTY_QA_OUTPUT||path.join(root,".qa-sales-inventory");fs.mkdirSync(output,{recursive:true});
@@ -608,6 +655,7 @@ async function run(){
  await p.locator("#qa-kind").selectOption("aftermarket_new");await p.evaluate(()=>qaPending);assert(!(await p.locator("#sales-product-shelf").innerText()).includes("GLA-21"));await p.locator("#qa-kind").selectOption("rebuilt");await p.evaluate(()=>qaPending);assert((await p.locator("#sales-product-shelf").innerText()).includes("GLA-21"));
  for(const mode of ["loading","error","denied","expired","missing","unauthorized","recount"]){await p.goto(base+"/?lang="+lang+"&mode="+mode);if(mode!=="loading")await p.waitForSelector('html[data-ready="true"]');const text=await p.locator("#root").innerText();assert.equal(text.includes("GLA-21"),mode==="recount");assert(!text.includes("undefined"));assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
  assert.deepEqual(errors,[]);results.push({width,lang,states:8,passed:true});await p.close();}
+ await verifyShippingDocumentCancelledOrders(browser,output);
  await verifyCancelledOrderVisibility(browser,output);
  await verifyContinuousPicking(browser,output);
  await verifyReturnPrinterSetup(browser,output);
