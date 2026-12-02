@@ -19878,8 +19878,24 @@ function renderShippingHandwrittenWaybill() {
     "<aside class='shipping-handwritten-waybill-values'><div><span>受注</span><strong>" + esc(order.order_number || order.id) + "</strong><small>" + esc(order.customer_name || "-") + "</small></div><dl>" + fields.map(function(field) {
       var meta = SHIPPING_WAYBILL_FIELD_META[field.key] || { label: field.key };
       return "<div><dt>" + esc(meta.label) + "</dt><dd>" + esc(data[field.key] || "-") + "</dd></div>";
-    }).join("") + "</dl><p>伝票番号は複写伝票に印刷されている番号を、帳票設定から登録します。</p></aside>";
-  completeButton.disabled = shippingHandwrittenWaybillSaving;
+    }).join("") + "</dl>" + (task.documentType === "return_waybill"
+      ? "<label>返送用送り状番号<input id='shipping-handwritten-tracking' type='text' inputmode='numeric' autocomplete='off' placeholder='11桁または12桁' value='" + esc(task.trackingInput || "") + "'></label>"
+      : "<p>伝票番号は帳票設定から登録します。</p>") + "</aside>";
+  var tracking = document.getElementById("shipping-handwritten-tracking");
+  function updateCompletion() {
+    completeButton.disabled = shippingHandwrittenWaybillSaving || !!(tracking && !shippingDocumentReturnSheetNumber(tracking.value));
+  }
+  if (tracking) {
+    tracking.disabled = shippingHandwrittenWaybillSaving;
+    tracking.addEventListener("input", function() {
+      task.trackingInput = tracking.value;
+      updateCompletion();
+    });
+    tracking.addEventListener("keydown", function(event) {
+      if (event.key === "Enter") event.preventDefault();
+    });
+  }
+  updateCompletion();
   completeButton.textContent = shippingHandwrittenWaybillSaving
     ? "完了を記録中"
     : (current < total ? "手書き完了・次へ" : "手書き完了");
@@ -19912,7 +19928,7 @@ async function prepareShippingHandwrittenWaybill() {
   shippingHandwrittenWaybillOrder = Array.isArray(result.data) ? (result.data[0] || null) : result.data;
   if (task.documentType === "return_waybill" && !task.unit) {
     var returnUnits = shippingHandwrittenWaybillOrder && Array.isArray(shippingHandwrittenWaybillOrder.core_return_units)
-      ? shippingHandwrittenWaybillOrder.core_return_units.filter(function(unit) { return unit && unit.order_item && unit.order_item.core_return_required; })
+      ? shippingHandwrittenWaybillOrder.core_return_units.filter(function(unit) { return unit && unit.id && unit.status !== "cancelled" && unit.order_item && unit.order_item.core_return_required; })
       : [];
     if (!returnUnits.length) {
       shippingHandwrittenWaybillOrder = null;
@@ -19921,7 +19937,7 @@ async function prepareShippingHandwrittenWaybill() {
       return;
     }
     var expandedTasks = returnUnits.map(function(unit, index) {
-      return { orderId: task.orderId, documentType: task.documentType, unit: unit, copyNumber: index + 1, copyCount: returnUnits.length };
+      return { orderId: task.orderId, documentType: task.documentType, unit: unit, trackingInput: unit.return_tracking_number || "", copyNumber: index + 1, copyCount: returnUnits.length };
     });
     shippingHandwrittenWaybillTasks.splice.apply(shippingHandwrittenWaybillTasks, [shippingHandwrittenWaybillIndex, 1].concat(expandedTasks));
     task = shippingHandwrittenWaybillTask();
@@ -19973,6 +19989,26 @@ async function completeShippingHandwrittenWaybill() {
   var task = shippingHandwrittenWaybillTask();
   var order = shippingHandwrittenWaybillOrder;
   if (!task || !order || shippingHandwrittenWaybillSaving) return;
+  var sheets;
+  if (task.documentType === "return_waybill") {
+    var input = document.getElementById("shipping-handwritten-tracking");
+    var number = shippingDocumentReturnSheetNumber(input && input.value);
+    if (!number || !task.unit) {
+      setShippingHandwrittenWaybillMessage("送り状番号を11桁または12桁で入力してください。", true);
+      return;
+    }
+    var previous = shippingHandwrittenWaybillTasks.slice(0, shippingHandwrittenWaybillIndex).filter(function(entry) {
+      return entry.orderId === task.orderId && entry.documentType === task.documentType;
+    });
+    if (previous.some(function(entry) { return entry.trackingInput === number; })) {
+      setShippingHandwrittenWaybillMessage("前の伝票と同じ送り状番号です。番号を確認してください。", true);
+      return;
+    }
+    task.trackingInput = number;
+    sheets = previous.concat(task).map(function(entry) {
+      return { unit_id: entry.unit.id, tracking_number: entry.trackingInput };
+    });
+  }
   var nextTask = shippingHandwrittenWaybillTasks[shippingHandwrittenWaybillIndex + 1] || null;
   if (task.documentType === "return_waybill" && nextTask && nextTask.orderId === task.orderId && nextTask.documentType === task.documentType) {
     shippingHandwrittenWaybillIndex += 1;
@@ -19983,11 +20019,21 @@ async function completeShippingHandwrittenWaybill() {
   shippingHandwrittenWaybillSaving = true;
   renderShippingHandwrittenWaybill();
   setShippingHandwrittenWaybillMessage("手書き完了を記録しています。", false);
-  var result = await sb.rpc("complete_sales_order_handwritten_waybill", {
+  var result;
+  try {
+    result = sheets ? await sb.rpc("complete_sales_order_handwritten_return_sheets", {
+      target_order_id: order.id, target_expected_version: order.version, target_sheets: sheets
+    }) : await sb.rpc("complete_sales_order_handwritten_waybill", {
     target_order_id: order.id,
     target_document_type: task.documentType,
     target_expected_version: order.version == null ? null : order.version
   });
+  } catch (error) {
+    shippingHandwrittenWaybillSaving = false;
+    closeShippingHandwrittenWaybillFlow();
+    setShippingDocumentBatchMessage("完了結果を確認できません。再読込して登録状態を確認してください。", true);
+    return;
+  }
   shippingHandwrittenWaybillSaving = false;
   if (result.error) {
     renderShippingHandwrittenWaybill();
