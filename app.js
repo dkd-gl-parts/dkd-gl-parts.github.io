@@ -9280,7 +9280,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1425";
+var APP_VERSION       = "v1.1.1426";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -16463,9 +16463,10 @@ function salesOrderDashboardStage(order) {
 }
 
 function salesOrderDashboardCounts() {
-  var counts = { all: salesOrderDashboardRows.length, work_queue: 0, submitted: 0, accepted: 0, shipping_ready: 0, shipped: 0, completed: 0, sales_pending: 0, sales_registered: 0, cancelled: 0 };
+  var counts = { all: 0, work_queue: 0, submitted: 0, accepted: 0, shipping_ready: 0, shipped: 0, completed: 0, sales_pending: 0, sales_registered: 0, cancelled: 0 };
   salesOrderDashboardRows.forEach(function(order) {
     var stage = salesOrderDashboardStage(order);
+    if (stage !== "cancelled") counts.all += 1;
     if (Object.prototype.hasOwnProperty.call(counts, stage)) counts[stage] += 1;
     if (["submitted", "accepted", "shipping_ready", "shipped", "sales_pending"].indexOf(stage) >= 0) counts.work_queue += 1;
   });
@@ -22227,8 +22228,9 @@ async function loadSalesOrders() {
   var requestSeq = ++salesOrderListSeq;
   var host = document.getElementById("sales-order-list");
   if (host) host.innerHTML = "<div class='sales-order-empty'>" + esc(t("loading")) + "</div>";
+  var status = salesOrderListStatus();
   var result = await sb.rpc("list_sales_orders", {
-    target_status: salesOrderListStatus() === "all" ? null : salesOrderListStatus(),
+    target_status: status === "all" ? null : status,
     target_search: salesOrderListSearch() || null,
     target_limit: 300
   });
@@ -22240,6 +22242,9 @@ async function loadSalesOrders() {
   }
   var data = result.data || [];
   salesOrderRows = Array.isArray(data) ? data : (Array.isArray(data.orders) ? data.orders : []);
+  if (status !== "cancelled") {
+    salesOrderRows = salesOrderRows.filter(function(order) { return salesOrderDashboardStage(order) !== "cancelled"; });
+  }
   var selectedOrderVisible = salesOrderRows.some(function(order) {
     return String(order.id) === String(salesOrderSelectedId);
   });
@@ -23908,8 +23913,7 @@ async function submitSalesOrderInHouseCancellation() {
 
   closeSalesOrderInHouseCancelDialog(true);
   await refreshSalesOrderManagement();
-  salesOrderSelectedId = orderId;
-  await loadSalesOrderDetail(orderId);
+  if (salesOrderSelectedId === orderId && salesOrderListStatus() === "cancelled") await loadSalesOrderDetail(orderId);
 }
 
 function updateDevelopmentTestOrderPurgeButton() {
