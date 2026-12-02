@@ -278,6 +278,37 @@ assert(app.includes('document.getElementById("finished-shipment-camera-cancel").
 assert(app.includes('document.getElementById("btn-finished-shipment-candidate-reload").addEventListener("click", loadFinishedShipmentCandidates)'), "manual candidate search is not bound");
 assert(app.includes('el.addEventListener("click", reloadFinishedShipmentWorkspace)'), "screen reload button must refresh dispatch state and history");
 
+
+const scanFields = {};
+let focused = "";
+let selected = "";
+let panelVisible = false;
+let currentDispatch;
+const focusContext = {
+  finishedShipmentDispatch: () => currentDispatch,
+  setFinishedShipmentDispatchLoadVisible: visible => { panelVisible = visible; },
+  document: { getElementById(id) {
+    return scanFields[id] || (scanFields[id] = {
+      focus() { focused = id; },
+      select() { selected = id; }
+    });
+  } }
+};
+vm.runInNewContext(functionSource("focusFinishedShipmentScanner"), focusContext);
+for (const status of [null, "preparing", "ready", "shipped", "preparing"]) {
+  currentDispatch = status ? { status } : null;
+  selected = "";
+  focusContext.focusFinishedShipmentScanner();
+  if (status === "preparing") {
+    assert(focused === "finished-shipment-serial-input", "scan products for the current instruction");
+  } else {
+    assert(panelVisible && selected === "finished-shipment-dispatch-input" && focused === selected, "the next instruction must replace the previous number without leaving picking");
+  }
+}
+for (const name of ["enterFinishedProductShipping", "loadFinishedShipmentDispatch", "assignFinishedShipmentSerial", "saveFinishedProductShipment"]) {
+  assert(functionSource(name).includes("focusFinishedShipmentScanner()"), name + " must route the next scan");
+}
+
 const sandbox = { normalizeAsciiWidth(value) { return String(value); } };
 vm.createContext(sandbox);
 vm.runInContext(`${functionSource("normalizeFinishedShipmentSerial")}; this.normalizeSerial = normalizeFinishedShipmentSerial;`, sandbox);
