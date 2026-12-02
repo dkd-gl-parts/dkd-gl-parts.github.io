@@ -760,6 +760,7 @@
   var floatingStatus;
   var aiCard;
   var aiQuestionInput;
+  var aiCharCounter;
   var aiAskButton;
   var aiStatus;
   var aiAnsweredQuestion, aiAnsweredQuestionText;
@@ -1080,6 +1081,11 @@
     aiQuestionInput.rows = 4;
     aiQuestionInput.setAttribute("autocomplete", "off");
     aiQuestionInput.setAttribute("aria-describedby", "dcats-concierge-ai-help dcats-concierge-ai-privacy dcats-concierge-ai-image-hint");
+    aiCharCounter = createElement("span", "dcats-concierge-ai-char-counter", "0 / 800");
+    aiCharCounter.setAttribute("aria-live", "off");
+    aiQuestionInput.addEventListener("input", function () {
+      if (aiCharCounter) aiCharCounter.textContent = aiQuestionInput.value.length + " / 800";
+    });
     aiAskButton = createCopyElement("button", "dcats-concierge-ai-button", "aiAsk");
     aiAskButton.type = "button";
     aiAskButton.setAttribute("aria-describedby", "dcats-concierge-ai-help dcats-concierge-ai-privacy dcats-concierge-ai-status");
@@ -1186,6 +1192,7 @@
     aiCard.appendChild(aiHistory);
     aiCard.appendChild(aiQuestionLabel);
     aiCard.appendChild(aiQuestionInput);
+    aiCard.appendChild(aiCharCounter);
     aiCard.appendChild(aiImageLabel);
     aiCard.appendChild(aiImageFile);
     aiCard.appendChild(aiImageHint);
@@ -1704,6 +1711,7 @@
     if (aiImageFile) aiImageFile.disabled = aiRequestPending || reviewing || aiOrderPending || aiScreenPending;
     if (aiImageRemove) aiImageRemove.disabled = aiRequestPending || reviewing || aiOrderPending || aiScreenPending;
     aiQuestionInput.placeholder = copy("aiPlaceholder");
+    if (aiCharCounter) aiCharCounter.textContent = aiQuestionInput.value.length + " / 800";
     aiStatus.textContent = copy(aiStatusState);
     aiStatus.classList.toggle("is-success", aiStatusState === "aiDone" || aiStatusState === "aiScreenOpened");
     aiStatus.classList.toggle("is-error", ["aiImageInvalid", "aiImageLarge", "aiInvalidQuestion", "aiNotConfigured", "aiConfigurationInvalid", "aiForbidden", "aiRateLimited", "aiProviderFailed", "aiFailed", "aiTestOrderCartBusy", "aiTestOrderFailed", "aiScreenDraft", "aiScreenUnavailable", "aiScreenStale"].indexOf(aiStatusState) >= 0);
