@@ -9208,7 +9208,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1420";
+var APP_VERSION       = "v1.1.1421";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -47062,13 +47062,13 @@ function renderSalesProductIdentity(product) {
   var editHtml = canEdit()
     ? "<button class='btn-sm-edit sales-product-edit' id='btn-edit-current-product' type='button'>" + esc(t("btn_edit_part")) + "</button>"
     : "";
-  wrap.innerHTML = "<div class='sales-product-identity-copy'>" +
-    "<h2>" + esc(salesDetailPrimaryPartNumber(product)) + "</h2>" +
+  wrap.innerHTML = "<h2>" + esc(salesDetailPrimaryPartNumber(product)) + "</h2>" + editHtml +
     "<div class='sales-product-category'>" + esc(productCategoryLabel(product) || "-") + "</div>" +
-    "<div class='sales-product-id'>" + esc(t("f_product_id")) + ": " + esc(productDkdId(product) || "-") + "</div>" +
     "<div class='sales-product-status' id='sales-detail-status'></div>" +
-    "<div class='sales-product-warranty' id='sales-product-warranty' aria-live='polite'></div>" +
-  "</div>" + editHtml;
+    "<div class='sales-product-warranty-row'>" +
+      "<div class='sales-product-warranty' id='sales-product-warranty' aria-live='polite'></div>" +
+      "<span class='sales-product-id' title='" + esc(t("f_product_id")) + "'>" + esc(productDkdId(product) || "-") + "</span>" +
+    "</div>";
   updateSalesProductStatusBadges();
 }
 
