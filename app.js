@@ -352,6 +352,7 @@ var TRANSLATIONS = {
     printer_pc_download: "端末アプリを入手",
     printer_pc_install_hint: "ZIPを展開し、「はじめに.txt」の手順でこのPCに設定してください。",
     printer_pc_download_error: "端末アプリを取得できませんでした。もう一度お試しください。",
+    printer_pc_driver: "ドライバー設定",
     shipping_sheet_submit: "登録して1枚印刷",
     shipping_sheet_hint: "用紙を1枚セットし、その用紙の送り状番号を読み取ってください。",
     shipping_sheet_batch: "返却用の複写伝票は受注を開き、［印刷（1枚）］から発行してください。",
@@ -3401,6 +3402,7 @@ var TRANSLATIONS = {
     printer_pc_download: "Download workstation app",
     printer_pc_install_hint: "Extract the ZIP and follow はじめに.txt on this PC.",
     printer_pc_download_error: "Could not download the app. Try again.",
+    printer_pc_driver: "Driver setup",
     shipping_sheet_submit: "Register and print one slip",
     shipping_sheet_hint: "Load one slip and scan its waybill number.",
     shipping_sheet_batch: "Open the order and use Print one slip for each return waybill.",
@@ -6394,6 +6396,7 @@ var TRANSLATIONS = {
     printer_pc_download: "下载终端应用",
     printer_pc_install_hint: "解压 ZIP，并按照「はじめに.txt」在此电脑上设置。",
     printer_pc_download_error: "下载失败，请重试。",
+    printer_pc_driver: "驱动程序设置",
     shipping_sheet_submit: "登记并打印1张",
     shipping_sheet_hint: "装入一张运单，并扫描该运单的号码。",
     shipping_sheet_batch: "请打开订单，通过［打印（1张）］逐张打印返送运单。",
@@ -21328,6 +21331,7 @@ function refreshReturnPrinterSetup() {
       unknown: "印刷端末でプリンターの状態を確認してください。"
     };
     var check = returnLocalCheck;
+    if (editor && check && check.station && check.queues == null && ["ready","select_queue","connect_usb","install","unavailable","unknown"].includes(state)) notes[state] = t("printer_pc_update");
     panel.querySelector("[data-plq-note]").textContent = [t("local_print_pc"), check && check.station, notes[state] || notes.unknown].filter(Boolean).join(" / ");
     panel.querySelector("[data-plq-enroll]").hidden = state !== "enrollment_required" || !canManageSharedSettings();
     var link = panel.querySelector("[data-plq-local]");
@@ -21341,7 +21345,7 @@ function refreshReturnPrinterSetup() {
 }
 
 function returnPrinterEditorHtml() {
-  return "<div class='return-printer-editor' id='return-printer-editor' hidden>" + returnPrinterSetupHtml() +
+  return "<div class='return-printer-editor' id='return-printer-editor' hidden>" + returnPrinterSetupHtml(true) +
     "<label><span>" + esc(t("printer_pc_device")) + "</span><select id='return-printer-queue' disabled></select></label>" +
     "<button type='button' id='return-printer-save' disabled>" + esc(t("printer_pc_save")) + "</button>" +
     "<button type='button' id='return-printer-download'>" + esc(t("printer_pc_download")) + "</button><span role='status' id='return-printer-result'></span></div>";
@@ -21425,8 +21429,8 @@ function bindReturnPrinterEditor() {
   };
 }
 
-function returnPrinterSetupHtml() {
-  return "<div id='shipping-return-printer-setup' class='shipping-plq-setup' hidden><span data-plq-note role='status'></span><div><a data-plq-local hidden>" + esc(t("local_print_check")) + "</a> <button type='button' data-plq-enroll hidden>" + esc(t("local_print_enroll")) + "</button> <a href='dcats-print-settings://open'>" + esc(t("local_print_setup")) + "</a> <button type='button' data-plq-recheck>再確認</button></div></div>";
+function returnPrinterSetupHtml(editorMode) {
+  return "<div id='shipping-return-printer-setup' class='shipping-plq-setup' hidden><span data-plq-note role='status'></span><div><a data-plq-local hidden>" + esc(t("local_print_check")) + "</a> <button type='button' data-plq-enroll hidden>" + esc(t("local_print_enroll")) + "</button> <a href='dcats-print-settings://open'>" + esc(t(editorMode ? "printer_pc_driver" : "local_print_setup")) + "</a> <button type='button' data-plq-recheck>再確認</button></div></div>";
 }
 
 function shippingDocumentReturnPrintGuidance(method, tracking, carrier, dispatchReady, printBusy) {
