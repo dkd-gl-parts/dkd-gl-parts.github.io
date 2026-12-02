@@ -21239,6 +21239,7 @@ function refreshReturnPrinterSetup() {
       checking: "確認の準備中です。",
       unpaired: "［このPCを確認］を押してください。",
       waiting: "このPCの印刷端末の応答を待っています。",
+      enrollment_required: "このPCの初回登録が必要です。印刷設定を管理できるユーザーで登録してください。",
       no_response: "このPCの印刷端末が応答しません。端末アプリの起動と対応版を確認してください。",
       expired: "確認期限が切れました。再確認してください。",
       error: "接続を確認できませんでした。再確認してください。",
@@ -21253,17 +21254,18 @@ function refreshReturnPrinterSetup() {
     };
     var check = returnLocalCheck;
     panel.querySelector("[data-plq-note]").textContent = ["このPC", check && check.station, notes[state] || notes.unknown].filter(Boolean).join(" / ");
+    panel.querySelector("[data-plq-enroll]").hidden = state !== "enrollment_required" || !canManageSharedSettings();
     var link = panel.querySelector("[data-plq-local]");
     link.hidden = state !== "unpaired" || !check || !check.id;
     if (link.hidden) link.removeAttribute("href");
     else link.href = "dcats-return-check://local/" + check.id;
-    panel.querySelector("button").disabled = state === "checking" || state === "waiting";
+    panel.querySelector("[data-plq-recheck]").disabled = state === "checking" || state === "waiting";
   }
   if (form) form.dispatchEvent(new Event("plq-readiness"));
 }
 
 function returnPrinterSetupHtml() {
-  return "<div id='shipping-return-printer-setup' class='shipping-plq-setup' hidden><span data-plq-note role='status'></span><div><a data-plq-local hidden>このPCを確認</a> <a href='dcats-print-settings://open'>このPCで設定</a> <button type='button' data-plq-recheck>再確認</button></div></div>";
+  return "<div id='shipping-return-printer-setup' class='shipping-plq-setup' hidden><span data-plq-note role='status'></span><div><a data-plq-local hidden>このPCを確認</a> <button type='button' data-plq-enroll hidden>このPCを印刷端末として登録</button> <a href='dcats-print-settings://open'>このPCで設定</a> <button type='button' data-plq-recheck>再確認</button></div></div>";
 }
 
 function shippingDocumentReturnPrintGuidance(method, tracking, carrier, dispatchReady, printBusy) {
@@ -21415,6 +21417,22 @@ function renderShippingDocumentSettingsOverlay() {
 function bindShippingDocumentSettingsActions() {
   var recheck = document.querySelector("[data-plq-recheck]");
   if (recheck) recheck.addEventListener("click", prepareReturnLocalCheck);
+  var enroll = document.querySelector("[data-plq-enroll]");
+  if (enroll) enroll.addEventListener("click", async function() {
+    var check = returnLocalCheck;
+    if (!check || !returnLocalCheckCurrent(check) || check.state !== "enrollment_required" || !canManageSharedSettings()) return;
+    clearTimeout(returnLocalCheckTimer);
+    check.state = "checking";
+    refreshReturnPrinterSetup();
+    try {
+      var result = await sb.rpc("enroll_local_return_print_worker", { target_check: check.id });
+      if (!returnLocalCheckCurrent(check)) return;
+      if (result.error || !result.data || !result.data.enrolled) throw Error();
+      await pollReturnLocalCheck(check);
+    } catch (error) {
+      if (returnLocalCheckCurrent(check)) { check.state = "error"; refreshReturnPrinterSetup(); }
+    }
+  });
   var localLink = document.querySelector("[data-plq-local]");
   if (localLink) localLink.addEventListener("click", function(event) {
     var check = returnLocalCheck;

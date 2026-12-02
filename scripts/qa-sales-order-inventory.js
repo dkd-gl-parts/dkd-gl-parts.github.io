@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=15#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=16#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=15#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=16#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -425,6 +425,7 @@ async function verifyReturnPrinterSetup(browser, output) {
     var shippingDocumentSaving = false, writes = 0;
     var currentUser={id:"sales"}, shippingDocumentDetail={id:1}, shippingDocumentOverlayMode="return_print";
     var returnLocalCheck={actor:"sales",order:"1",station:"販売PC",state:"unpaired"};
+    function canManageSharedSettings(){return false;}
     function shippingDocumentManualPrintProblem(){return "";}
     function esc(v){return String(v);}
     function t(k){return ({shipping_sheet_submit:"登録して1枚印刷",shipping_sheet_unit:"対象商品",shipping_sheet_number:"送り状番号"})[k] || k;}
