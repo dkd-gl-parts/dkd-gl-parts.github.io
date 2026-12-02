@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=17#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=18#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=17#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=18#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -504,6 +504,57 @@ async function verifyReturnPrinterSetup(browser, output) {
   }
 }
 
+async function verifyContinuousPicking(browser, output) {
+  const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const screen = html.match(/<div id="screen-finished-product-shipping"[\s\S]*?\n<\/div>/)[0];
+  const names = new Set(["focusFinishedShipmentScanner", "setFinishedShipmentDispatchLoadVisible", "loadFinishedShipmentDispatch", "assignFinishedShipmentSerial", "addFinishedShipmentSerial", "normalizeFinishedShipmentSerial"]);
+  const source = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && names.has(n.id.name)).map(n => app.slice(n.start,n.end));
+  assert.equal(source.length, names.size);
+  const bindings = app.match(/document.getElementById\("finished-shipment-(?:dispatch|serial)-input"\).addEventListener\("keydown", function\(e\) \{[\s\S]*?\n\}\);/g);
+  assert.equal(bindings.length, 2);
+  for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
+    const page = await browser.newPage({viewport:{width,height}});
+    try {
+      await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1">' + screen);
+      await page.addStyleTag({path:path.join(root,"styles.css")});
+      await page.evaluate(() => {
+        document.querySelector(".screen").classList.add("active");
+        const orders = ["D0000000001","D0000000002"].map(id => ({id, dispatch_number:id, status:"preparing"}));
+        Object.assign(window, {
+          current:orders[0], finishedShipmentLoadSequence:0, finishedShipmentLoading:false, finishedShipmentSaving:false,
+          finishedShipmentCandidateOrderItemId:null, assigned:[], normalizeAsciiWidth:String, t:String,
+          canManageFinishedProductShipping:()=>true, canManageSalesOrders:()=>true,
+          finishedShipmentDispatch:()=>window.current, refreshFinishedShipmentContext:order=>{window.current=order;},
+          finishedShipmentFlattenAssignments:()=>[], updateFinishedShipmentSaveButtonState:()=>{}, setFinishedShipmentPickingBlocked:()=>{},
+          closeFinishedShipmentCandidates:()=>{}, setFinishedShipmentMessage:()=>{}, setFinishedShipmentSaveMessage:()=>{}, renderFinishedShipmentLookup:()=>{},
+          sb:{from:()=>({select(){return this;},eq(){return this;},maybeSingle:async()=>({data:{}})}),
+            rpc:async(name,args)=>{
+              if(name==="get_sales_order_dispatch") return {data:orders.find(o=>o.id===args.target_dispatch_number)};
+              if(name!=="assign_sales_order_dispatch_serial") throw Error(name);
+              window.assigned.push([args.target_dispatch_id,args.target_manufacturing_serial]);
+              return {data:Object.assign(window.current,{status:"ready"})};
+            }}
+        });
+      });
+      await page.addScriptTag({content:source.concat(bindings).join("\n")});
+      await page.evaluate(()=>{setFinishedShipmentDispatchLoadVisible(false);focusFinishedShipmentScanner();});
+      const scan = async value => { await page.keyboard.type(value); await page.keyboard.press("Enter"); };
+      const waitFocus = id => page.waitForFunction(id=>document.activeElement.id===id,id);
+      await scan("M2026-0000001");
+      await waitFocus("finished-shipment-dispatch-input");
+      assert(await page.locator("#btn-finished-shipment-save").isDisabled());
+      await scan("D0000000002");
+      await waitFocus("finished-shipment-serial-input");
+      await scan("M2026-0000002");
+      await waitFocus("finished-shipment-dispatch-input");
+      assert.deepEqual(await page.evaluate(()=>assigned),[["D0000000001","M2026-0000001"],["D0000000002","M2026-0000002"]]);
+      assert.equal(await page.locator("#finished-shipment-dispatch-input").inputValue(),"D0000000002");
+      await page.screenshot({path:path.join(output,"continuous-picking-"+width+".png")});
+    } finally { await page.close(); }
+  }
+}
+
 async function run(){
  const {chromium}=require(process.env.WARRANTY_PLAYWRIGHT_MODULE||"playwright"),files=fixtureFiles(),results=[];
  const output=process.env.WARRANTY_QA_OUTPUT||path.join(root,".qa-sales-inventory");fs.mkdirSync(output,{recursive:true});
@@ -517,6 +568,7 @@ async function run(){
  await p.locator("#qa-kind").selectOption("aftermarket_new");await p.evaluate(()=>qaPending);assert(!(await p.locator("#sales-product-shelf").innerText()).includes("GLA-21"));await p.locator("#qa-kind").selectOption("rebuilt");await p.evaluate(()=>qaPending);assert((await p.locator("#sales-product-shelf").innerText()).includes("GLA-21"));
  for(const mode of ["loading","error","denied","expired","missing","unauthorized","recount"]){await p.goto(base+"/?lang="+lang+"&mode="+mode);if(mode!=="loading")await p.waitForSelector('html[data-ready="true"]');const text=await p.locator("#root").innerText();assert.equal(text.includes("GLA-21"),mode==="recount");assert(!text.includes("undefined"));assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
  assert.deepEqual(errors,[]);results.push({width,lang,states:8,passed:true});await p.close();}
+ await verifyContinuousPicking(browser,output);
  await verifyReturnPrinterSetup(browser,output);
  await verifyB2PermissionGuide(browser,base,output);
  await verifyFaxHelpWindow(browser,base);
