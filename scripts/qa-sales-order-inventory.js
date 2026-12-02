@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=15#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=16#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=15#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=16#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -416,13 +416,16 @@ async function verifyReturnPrinterSetup(browser, output) {
   const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const overlay = html.match(/<div class="form-overlay" id="shipping-document-settings-overlay"[\s\S]*?\n<\/div>/)[0];
-  const functions = new Set(["returnPrinterSetupState", "refreshReturnPrinterSetup", "returnPrinterSetupHtml",
+  const functions = new Set(["returnLocalCheckCurrent", "returnPrinterSetupState", "refreshReturnPrinterSetup", "returnPrinterSetupHtml",
     "shippingDocumentReturnSheetNumber", "shippingDocumentReturnSheetForm", "bindShippingDocumentReturnSheet"]);
   const statements = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && functions.has(n.id.name));
   assert.equal(statements.length, functions.size);
   const fixture = `
     var salesOrderPrintReadinessState = "loaded", salesOrderPrintSettings = {config:{station_name:"QA端末", plq_state:"install"}};
     var shippingDocumentSaving = false, writes = 0;
+    var currentUser={id:"sales"}, shippingDocumentDetail={id:1}, shippingDocumentOverlayMode="return_print";
+    var returnLocalCheck={actor:"sales",order:"1",station:"販売PC",state:"unpaired"};
+    function canManageSharedSettings(){return false;}
     function shippingDocumentManualPrintProblem(){return "";}
     function esc(v){return String(v);}
     function t(k){return ({shipping_sheet_submit:"登録して1枚印刷",shipping_sheet_unit:"対象商品",shipping_sheet_number:"送り状番号"})[k] || k;}
@@ -445,11 +448,11 @@ async function verifyReturnPrinterSetup(browser, output) {
       const input=page.locator("input[name=tracking]"), submit=page.locator("button[type=submit]");
       await input.fill("a12345678901a");
       for (const state of ["install","connect_usb","select_queue","unavailable","unknown",null]) {
-        await page.evaluate(s=>{salesOrderPrintSettings.config.plq_state=s;refreshReturnPrinterSetup();},state);
+        await page.evaluate(s=>{returnLocalCheck.state=s; salesOrderPrintSettings.config.plq_state="ready";refreshReturnPrinterSetup();},state);
         assert(await submit.isDisabled());
         assert(await page.locator("[data-plq-note]").isVisible());
       }
-      await page.evaluate(()=>{salesOrderPrintSettings.config.plq_state="install";refreshReturnPrinterSetup();});
+      await page.evaluate(()=>{returnLocalCheck.state="install";refreshReturnPrinterSetup();});
       const fit=await page.locator(".form-card").evaluate(card=>{
         const r=card.getBoundingClientRect(), button=card.querySelector("button[type=submit]").getBoundingClientRect();
         return r.left>=-1 && r.right<=innerWidth+1 && r.top>=-1 && r.bottom<=innerHeight+1 &&
@@ -457,7 +460,7 @@ async function verifyReturnPrinterSetup(browser, output) {
       });
       assert(fit,"PLQ setup must fit "+width+"x"+height);
       await page.screenshot({path:path.join(output,"plq-setup-"+width+".png")});
-      await page.evaluate(()=>{salesOrderPrintSettings.config.plq_state="ready";refreshReturnPrinterSetup();});
+      await page.evaluate(()=>{returnLocalCheck.state="ready";salesOrderPrintSettings.config.plq_state="connect_usb";refreshReturnPrinterSetup();});
       assert.equal(await input.inputValue(),"a12345678901a");
       assert(await submit.isEnabled());
       await input.press("Enter");

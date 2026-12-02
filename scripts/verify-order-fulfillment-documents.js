@@ -83,7 +83,7 @@ for (const fragment of [
   'sb.rpc("create_sales_order_b2_export"',
   'sb.rpc("get_sales_order_b2_export_batch"',
   'sb.rpc("save_sales_order_return_waybill"',
-  'sb.rpc("queue_sales_order_return_sheet"',
+  'sb.rpc("queue_local_sales_order_return_sheet"',
   'sb.rpc("list_sales_order_fulfillment_documents"',
   'sb.rpc("save_sales_order_outbound_waybill"',
   'sb.rpc("queue_sales_order_outbound_waybill_print"',
@@ -1139,11 +1139,11 @@ for (const fragment of [
 ]) requireFragment(i18n, fragment, `B2 reissue translation is missing: ${fragment}`);
 
 for (const fragment of [
-  'content="v1.1.1421"',
-  'styles.css?v=1.1.1421',
-  'app.js?v=1.1.1421'
+  'content="v1.1.1422"',
+  'styles.css?v=1.1.1422',
+  'app.js?v=1.1.1422'
 ]) requireFragment(html, fragment);
-requireFragment(source, 'var APP_VERSION       = "v1.1.1421"');
+requireFragment(source, 'var APP_VERSION       = "v1.1.1422"');
 requireFragment(source, 'sales_management_registered: "売上登録済"');
 requireFragment(source, 'sales_management_unknown: "売上確認不可"');
 

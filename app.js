@@ -329,6 +329,18 @@ var TRANSLATIONS = {
     shipping_sheet_title: "コア返却用複写伝票の印刷",
     shipping_sheet_unit: "印刷する商品",
     shipping_sheet_number: "用紙の送り状番号（11桁または12桁）",
+    local_print_pc: "このPC",
+    local_print_check: "このPCを確認",
+    local_print_enroll: "このPCを印刷端末として登録",
+    local_print_setup: "このPCで設定",
+    local_print_preparing: "確認の準備中です。",
+    local_print_unpaired: "［このPCを確認］を押してください。",
+    local_print_waiting: "このPCの印刷端末の応答を待っています。",
+    local_print_enrollment: "このPCの初回登録が必要です。印刷設定を管理できるユーザーで登録してください。",
+    local_print_no_response: "このPCの印刷端末が応答しません。端末アプリの起動と対応版を確認してください。",
+    local_print_expired: "確認期限が切れました。再確認してください。",
+    local_print_error: "接続を確認できませんでした。再確認してください。",
+    local_print_ready: "PLQ-50Sで印刷できます。",
     shipping_sheet_submit: "登録して1枚印刷",
     shipping_sheet_hint: "用紙を1枚セットし、その用紙の送り状番号を読み取ってください。",
     shipping_sheet_batch: "返却用の複写伝票は受注を開き、［印刷（1枚）］から発行してください。",
@@ -3355,6 +3367,18 @@ var TRANSLATIONS = {
     shipping_sheet_title: "Print a core return slip",
     shipping_sheet_unit: "Item to print",
     shipping_sheet_number: "Number on the slip (11 or 12 digits)",
+    local_print_pc: "This PC",
+    local_print_check: "Check this PC",
+    local_print_enroll: "Register this PC as a print station",
+    local_print_setup: "Set up on this PC",
+    local_print_preparing: "Preparing the printer check.",
+    local_print_unpaired: "Select Check this PC.",
+    local_print_waiting: "Waiting for the print agent on this PC.",
+    local_print_enrollment: "A print settings administrator must register this PC before first use.",
+    local_print_no_response: "The print agent on this PC did not respond. Check its version and whether it is running.",
+    local_print_expired: "The check has expired. Check again.",
+    local_print_error: "Connection could not be verified. Check again.",
+    local_print_ready: "The PLQ-50S is ready to print.",
     shipping_sheet_submit: "Register and print one slip",
     shipping_sheet_hint: "Load one slip and scan its waybill number.",
     shipping_sheet_batch: "Open the order and use Print one slip for each return waybill.",
@@ -6325,6 +6349,18 @@ var TRANSLATIONS = {
     shipping_sheet_title: "打印旧件返送运单",
     shipping_sheet_unit: "要打印的商品",
     shipping_sheet_number: "纸质运单号（11或12位）",
+    local_print_pc: "此电脑",
+    local_print_check: "检查此电脑",
+    local_print_enroll: "将此电脑注册为打印终端",
+    local_print_setup: "在此电脑上设置",
+    local_print_preparing: "正在准备检查打印机。",
+    local_print_unpaired: "请选择“检查此电脑”。",
+    local_print_waiting: "正在等待此电脑的打印终端响应。",
+    local_print_enrollment: "首次使用前，请由打印设置管理员注册此电脑。",
+    local_print_no_response: "此电脑的打印终端未响应。请确认程序版本及运行状态。",
+    local_print_expired: "检查已过期。请重新检查。",
+    local_print_error: "无法确认连接。请重新检查。",
+    local_print_ready: "PLQ-50S 可以打印。",
     shipping_sheet_submit: "登记并打印1张",
     shipping_sheet_hint: "装入一张运单，并扫描该运单的号码。",
     shipping_sheet_batch: "请打开订单，通过［打印（1张）］逐张打印返送运单。",
@@ -9208,7 +9244,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1421";
+var APP_VERSION       = "v1.1.1422";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -21159,11 +21195,73 @@ function shippingDocumentReturnWaybillHtml(order) {
     "<p id='shipping-document-return-guidance' class='shipping-document-form-note'>" + esc(printGuidance) + "</p>" + returnPrinterSetupHtml() + "</div>";
 }
 
-function returnPrinterSetupState() {
-  if (salesOrderPrintReadinessState === "checking") return "checking";
-  if (salesOrderPrintReadinessState === "error" || shippingDocumentManualPrintProblem()) return "station";
-  return ((salesOrderPrintSettings || {}).config || {}).plq_state || "legacy";
+var returnLocalCheck = null;
+var returnLocalCheckTimer = null;
+
+function clearReturnLocalCheck() {
+  clearTimeout(returnLocalCheckTimer);
+  returnLocalCheck = null;
 }
+
+function returnLocalCheckCurrent(check) {
+  return check === returnLocalCheck && currentUser && currentUser.id === check.actor &&
+    shippingDocumentDetail && String(shippingDocumentDetail.id) === check.order &&
+    (shippingDocumentOverlayMode === "return_print" || shippingDocumentOverlayMode === "return");
+}
+
+async function prepareReturnLocalCheck() {
+  clearReturnLocalCheck();
+  if (!currentUser || !shippingDocumentDetail) return;
+  var check = { actor: currentUser.id, order: String(shippingDocumentDetail.id), state: "checking" };
+  returnLocalCheck = check;
+  refreshReturnPrinterSetup();
+  try {
+    var result = await sb.rpc("begin_return_print_local_check");
+    if (!returnLocalCheckCurrent(check)) return;
+    if (result.error || !result.data || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(result.data.id)) throw Error();
+    check.id = result.data.id;
+    check.state = "unpaired";
+    returnLocalCheckTimer = setTimeout(function() {
+      if (returnLocalCheckCurrent(check)) { check.state = "expired"; refreshReturnPrinterSetup(); }
+    }, 120000);
+  } catch (error) {
+    if (returnLocalCheckCurrent(check)) check.state = "error";
+  }
+  refreshReturnPrinterSetup();
+}
+
+async function pollReturnLocalCheck(check) {
+  if (!returnLocalCheckCurrent(check)) return;
+  try {
+    var reply = await sb.rpc("get_return_print_local_check", { target_check: check.id });
+    if (!returnLocalCheckCurrent(check)) return;
+    if (reply.error || !reply.data) throw Error();
+    check.state = reply.data.state;
+    check.station = reply.data.station_name || "";
+    check.expires = Date.parse(reply.data.expires_at);
+    if (check.state === "waiting" && Date.now() < check.until) {
+      returnLocalCheckTimer = setTimeout(function() { pollReturnLocalCheck(check); }, 1500);
+    } else if (check.state === "waiting") {
+      check.state = "no_response";
+    } else if (check.expires > Date.now()) {
+      returnLocalCheckTimer = setTimeout(function() {
+        if (returnLocalCheckCurrent(check)) { check.state = "expired"; refreshReturnPrinterSetup(); }
+      }, check.expires - Date.now());
+    }
+  } catch (error) {
+    if (!returnLocalCheckCurrent(check)) return;
+    check.state = "error";
+  }
+  refreshReturnPrinterSetup();
+}
+
+function returnPrinterSetupState() {
+  var check = returnLocalCheck;
+  if (!check || !returnLocalCheckCurrent(check)) return "unpaired";
+  if (check.expires && check.expires <= Date.now()) return "expired";
+  return check.state;
+}
+
 
 function refreshReturnPrinterSetup() {
   var panel = document.getElementById("shipping-return-printer-setup");
@@ -21171,10 +21269,17 @@ function refreshReturnPrinterSetup() {
   var method = document.getElementById("shipping-document-return-method");
   var state = returnPrinterSetupState();
   var form = document.getElementById("shipping-return-sheet-form");
-  panel.hidden = (method && method.value !== "dot_matrix") || state === "ready";
+  panel.hidden = !!(method && method.value !== "dot_matrix");
   if (!panel.hidden) {
     var notes = {
-      checking: "印刷端末を確認中です。",
+      checking: t("local_print_preparing"),
+      unpaired: t("local_print_unpaired"),
+      waiting: t("local_print_waiting"),
+      enrollment_required: t("local_print_enrollment"),
+      no_response: t("local_print_no_response"),
+      expired: t("local_print_expired"),
+      error: t("local_print_error"),
+      ready: t("local_print_ready"),
       station: "印刷端末の接続を確認してください。",
       legacy: "印刷端末のPLQ-50S対応版への更新が必要です。",
       install: "USB接続後、印刷端末の［PLQ-50S USB設定］でドライバーをインストールしてください。",
@@ -21183,15 +21288,20 @@ function refreshReturnPrinterSetup() {
       unavailable: "PLQ-50Sの用紙・エラー・オンライン状態を確認してください。",
       unknown: "印刷端末でプリンターの状態を確認してください。"
     };
-    var config = (salesOrderPrintSettings || {}).config || {};
-    panel.querySelector("[data-plq-note]").textContent = [config.station_name || config.station_code, notes[state] || notes.unknown].filter(Boolean).join(" / ");
-    panel.querySelector("button").disabled = state === "checking";
+    var check = returnLocalCheck;
+    panel.querySelector("[data-plq-note]").textContent = [t("local_print_pc"), check && check.station, notes[state] || notes.unknown].filter(Boolean).join(" / ");
+    panel.querySelector("[data-plq-enroll]").hidden = state !== "enrollment_required" || !canManageSharedSettings();
+    var link = panel.querySelector("[data-plq-local]");
+    link.hidden = state !== "unpaired" || !check || !check.id;
+    if (link.hidden) link.removeAttribute("href");
+    else link.href = "dcats-return-check://local/" + check.id;
+    panel.querySelector("[data-plq-recheck]").disabled = state === "checking" || state === "waiting";
   }
   if (form) form.dispatchEvent(new Event("plq-readiness"));
 }
 
 function returnPrinterSetupHtml() {
-  return "<div id='shipping-return-printer-setup' class='shipping-plq-setup' hidden><span data-plq-note role='status'></span><div><a href='dcats-print-settings://open'>印刷端末で設定</a> <button type='button' data-plq-recheck>再確認</button></div></div>";
+  return "<div id='shipping-return-printer-setup' class='shipping-plq-setup' hidden><span data-plq-note role='status'></span><div><a data-plq-local hidden>" + esc(t("local_print_check")) + "</a> <button type='button' data-plq-enroll hidden>" + esc(t("local_print_enroll")) + "</button> <a href='dcats-print-settings://open'>" + esc(t("local_print_setup")) + "</a> <button type='button' data-plq-recheck>再確認</button></div></div>";
 }
 
 function shippingDocumentReturnPrintGuidance(method, tracking, carrier, dispatchReady, printBusy) {
@@ -21295,14 +21405,17 @@ function bindShippingDocumentDetailActions() {
 
 function openShippingDocumentSettings(mode) {
   if (!shippingDocumentDetail || ["outbound", "return", "return_print", "dispatch", "warranty", "core_return"].indexOf(mode) < 0) return;
+  if (shippingDocumentOverlayMode === "return_print" || shippingDocumentOverlayMode === "return") clearReturnLocalCheck();
   shippingDocumentOverlayMode = mode;
   var overlay = document.getElementById("shipping-document-settings-overlay");
   if (overlay) overlay.classList.add("show");
   renderShippingDocumentSettingsOverlay();
+  if (mode === "return_print" || mode === "return") prepareReturnLocalCheck();
 }
 
 function closeShippingDocumentSettings() {
   if (shippingDocumentOverlayMode === "return_print" && shippingDocumentSaving) return;
+  if (shippingDocumentOverlayMode === "return_print" || shippingDocumentOverlayMode === "return") clearReturnLocalCheck();
   shippingDocumentOverlayMode = "";
   var overlay = document.getElementById("shipping-document-settings-overlay");
   if (overlay) overlay.classList.remove("show");
@@ -21339,7 +21452,32 @@ function renderShippingDocumentSettingsOverlay() {
 
 function bindShippingDocumentSettingsActions() {
   var recheck = document.querySelector("[data-plq-recheck]");
-  if (recheck) recheck.addEventListener("click", checkSalesOrderPrintReadiness);
+  if (recheck) recheck.addEventListener("click", prepareReturnLocalCheck);
+  var enroll = document.querySelector("[data-plq-enroll]");
+  if (enroll) enroll.addEventListener("click", async function() {
+    var check = returnLocalCheck;
+    if (!check || !returnLocalCheckCurrent(check) || check.state !== "enrollment_required" || !canManageSharedSettings()) return;
+    clearTimeout(returnLocalCheckTimer);
+    check.state = "checking";
+    refreshReturnPrinterSetup();
+    try {
+      var result = await sb.rpc("enroll_local_return_print_worker", { target_check: check.id });
+      if (!returnLocalCheckCurrent(check)) return;
+      if (result.error || !result.data || !result.data.enrolled) throw Error();
+      await pollReturnLocalCheck(check);
+    } catch (error) {
+      if (returnLocalCheckCurrent(check)) { check.state = "error"; refreshReturnPrinterSetup(); }
+    }
+  });
+  var localLink = document.querySelector("[data-plq-local]");
+  if (localLink) localLink.addEventListener("click", function(event) {
+    var check = returnLocalCheck;
+    if (!check || !returnLocalCheckCurrent(check) || check.state !== "unpaired") { event.preventDefault(); return; }
+    clearTimeout(returnLocalCheckTimer);
+    check.state = "waiting";
+    check.until = Date.now() + 45000;
+    returnLocalCheckTimer = setTimeout(function() { pollReturnLocalCheck(check); }, 1000);
+  });
   refreshReturnPrinterSetup();
   var form = document.getElementById("shipping-return-sheet-form");
   if (form) bindShippingDocumentReturnSheet(form, shippingDocumentDetail);
@@ -21852,7 +21990,8 @@ async function queueShippingDocumentReturnWaybillPrint(order, sheet, input, form
   var message;
   var failed = false;
   try {
-    var result = await sb.rpc("queue_sales_order_return_sheet", {
+    var result = await sb.rpc("queue_local_sales_order_return_sheet", {
+      target_check: returnLocalCheck.id,
       target_order_id: order.id, target_expected_version: order.version, target_unit_id: sheet.unit.id,
       target_tracking_number: number, target_previous_job_id: sheet.job && sheet.job.return_unit_id ? sheet.job.id : null, target_carrier_code: waybill.carrier_code
     });
