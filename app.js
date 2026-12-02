@@ -22338,11 +22338,11 @@ async function openBrowserReturnSheet(order, sheet, tracking) {
     var b = doc.createElement("button"); b.type="button"; b.textContent=t(label); b.onclick=fn; toolbar.appendChild(b); return b;
   }
   try {
-    var css = doc.createElement("link");
-    css.rel="stylesheet"; css.href=new URL("assets/print/browser-return.css?v=1",document.baseURI).href;
-    var ready = new Promise(function(resolve,reject) { css.onload=resolve; css.onerror=function(){reject(Error(t("browser_sheet_layout_error")));}; });
-    doc.head.appendChild(css);
-    var results = await Promise.all([sb.rpc("browser_sales_order_return_sheet",params),ready]);
+    var styleRequest = fetch(new URL("assets/print/browser-return.css?v=1",document.baseURI), {credentials:"same-origin"}).then(function(response) {
+      if (!response.ok) throw Error(t("browser_sheet_layout_error"));
+      return response.text();
+    });
+    var results = await Promise.all([sb.rpc("browser_sales_order_return_sheet",params),styleRequest]);
     if (!active()) return;
     var reply = results[0];
     if (reply.error) throw Error(reply.error.message);
@@ -22351,7 +22351,10 @@ async function openBrowserReturnSheet(order, sheet, tracking) {
     var data = shippingWaybillPreviewData(layout,order,sheet.unit);
     data.order_number = [order.order_number,sheet.unit.return_code].filter(Boolean).join(" / ");
     drawBrowserReturnSheet(doc,layout,data);
-    css.sheet.insertRule("@page {size:"+Number(layout.paper_width_mm)+"mm "+Number(layout.paper_height_mm)+"mm;margin:0}",0);
+    var paperStyles = new win.CSSStyleSheet();
+    paperStyles.replaceSync(results[1]);
+    paperStyles.insertRule("@page {size:"+Number(layout.paper_width_mm)+"mm "+Number(layout.paper_height_mm)+"mm;margin:0}",0);
+    doc.adoptedStyleSheets = [paperStyles];
     var hint = t("browser_sheet_hint").replace("{size}",layout.paper_width_mm+" × "+layout.paper_height_mm+" mm");
     note.textContent = tracking+" · "+hint;
     var print = button("browser_sheet_print",function(){ if(active()) win.print(); });
