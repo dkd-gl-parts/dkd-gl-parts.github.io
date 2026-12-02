@@ -21632,7 +21632,7 @@ function returnPrinterSetupHtml(editorMode) {
 
 function shippingDocumentReturnPrintGuidance(method, tracking, carrier, dispatchReady, printBusy) {
   var carrierLabel = carrier === "sagawa_collect" ? "佐川急便着払い" : "ヤマト宅急便　着払い";
-  return method !== "dot_matrix" ? "手書き運用では、伝票デザインと記入内容を画面に表示し、完了後に伝票番号を登録できます。"
+  return method !== "dot_matrix" ? "［手書き内容を表示］で各用紙の送り状番号を入力してから、手書き完了を押してください。"
     : !dispatchReady ? "出荷指示書を発行してから印刷できます。"
     : printBusy ? "複写伝票を印刷端末へ送信済みです。"
     : t("shipping_sheet_batch");
