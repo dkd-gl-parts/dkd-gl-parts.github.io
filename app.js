@@ -9208,7 +9208,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1421";
+var APP_VERSION       = "v1.1.1422";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -21159,11 +21159,73 @@ function shippingDocumentReturnWaybillHtml(order) {
     "<p id='shipping-document-return-guidance' class='shipping-document-form-note'>" + esc(printGuidance) + "</p>" + returnPrinterSetupHtml() + "</div>";
 }
 
-function returnPrinterSetupState() {
-  if (salesOrderPrintReadinessState === "checking") return "checking";
-  if (salesOrderPrintReadinessState === "error" || shippingDocumentManualPrintProblem()) return "station";
-  return ((salesOrderPrintSettings || {}).config || {}).plq_state || "legacy";
+var returnLocalCheck = null;
+var returnLocalCheckTimer = null;
+
+function clearReturnLocalCheck() {
+  clearTimeout(returnLocalCheckTimer);
+  returnLocalCheck = null;
 }
+
+function returnLocalCheckCurrent(check) {
+  return check === returnLocalCheck && currentUser && currentUser.id === check.actor &&
+    shippingDocumentDetail && String(shippingDocumentDetail.id) === check.order &&
+    (shippingDocumentOverlayMode === "return_print" || shippingDocumentOverlayMode === "return");
+}
+
+async function prepareReturnLocalCheck() {
+  clearReturnLocalCheck();
+  if (!currentUser || !shippingDocumentDetail) return;
+  var check = { actor: currentUser.id, order: String(shippingDocumentDetail.id), state: "checking" };
+  returnLocalCheck = check;
+  refreshReturnPrinterSetup();
+  try {
+    var result = await sb.rpc("begin_return_print_local_check");
+    if (!returnLocalCheckCurrent(check)) return;
+    if (result.error || !result.data || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(result.data.id)) throw Error();
+    check.id = result.data.id;
+    check.state = "unpaired";
+    returnLocalCheckTimer = setTimeout(function() {
+      if (returnLocalCheckCurrent(check)) { check.state = "expired"; refreshReturnPrinterSetup(); }
+    }, 120000);
+  } catch (error) {
+    if (returnLocalCheckCurrent(check)) check.state = "error";
+  }
+  refreshReturnPrinterSetup();
+}
+
+async function pollReturnLocalCheck(check) {
+  if (!returnLocalCheckCurrent(check)) return;
+  try {
+    var reply = await sb.rpc("get_return_print_local_check", { target_check: check.id });
+    if (!returnLocalCheckCurrent(check)) return;
+    if (reply.error || !reply.data) throw Error();
+    check.state = reply.data.state;
+    check.station = reply.data.station_name || "";
+    check.expires = Date.parse(reply.data.expires_at);
+    if (check.state === "waiting" && Date.now() < check.until) {
+      returnLocalCheckTimer = setTimeout(function() { pollReturnLocalCheck(check); }, 1500);
+    } else if (check.state === "waiting") {
+      check.state = "no_response";
+    } else if (check.expires > Date.now()) {
+      returnLocalCheckTimer = setTimeout(function() {
+        if (returnLocalCheckCurrent(check)) { check.state = "expired"; refreshReturnPrinterSetup(); }
+      }, check.expires - Date.now());
+    }
+  } catch (error) {
+    if (!returnLocalCheckCurrent(check)) return;
+    check.state = "error";
+  }
+  refreshReturnPrinterSetup();
+}
+
+function returnPrinterSetupState() {
+  var check = returnLocalCheck;
+  if (!check || !returnLocalCheckCurrent(check)) return "unpaired";
+  if (check.expires && check.expires <= Date.now()) return "expired";
+  return check.state;
+}
+
 
 function refreshReturnPrinterSetup() {
   var panel = document.getElementById("shipping-return-printer-setup");
@@ -21171,10 +21233,16 @@ function refreshReturnPrinterSetup() {
   var method = document.getElementById("shipping-document-return-method");
   var state = returnPrinterSetupState();
   var form = document.getElementById("shipping-return-sheet-form");
-  panel.hidden = (method && method.value !== "dot_matrix") || state === "ready";
+  panel.hidden = !!(method && method.value !== "dot_matrix");
   if (!panel.hidden) {
     var notes = {
-      checking: "印刷端末を確認中です。",
+      checking: "確認の準備中です。",
+      unpaired: "［このPCを確認］を押してください。",
+      waiting: "このPCの印刷端末の応答を待っています。",
+      no_response: "このPCの印刷端末が応答しません。端末アプリの起動と対応版を確認してください。",
+      expired: "確認期限が切れました。再確認してください。",
+      error: "接続を確認できませんでした。再確認してください。",
+      ready: "PLQ-50Sで印刷できます。",
       station: "印刷端末の接続を確認してください。",
       legacy: "印刷端末のPLQ-50S対応版への更新が必要です。",
       install: "USB接続後、印刷端末の［PLQ-50S USB設定］でドライバーをインストールしてください。",
@@ -21183,15 +21251,19 @@ function refreshReturnPrinterSetup() {
       unavailable: "PLQ-50Sの用紙・エラー・オンライン状態を確認してください。",
       unknown: "印刷端末でプリンターの状態を確認してください。"
     };
-    var config = (salesOrderPrintSettings || {}).config || {};
-    panel.querySelector("[data-plq-note]").textContent = [config.station_name || config.station_code, notes[state] || notes.unknown].filter(Boolean).join(" / ");
-    panel.querySelector("button").disabled = state === "checking";
+    var check = returnLocalCheck;
+    panel.querySelector("[data-plq-note]").textContent = ["このPC", check && check.station, notes[state] || notes.unknown].filter(Boolean).join(" / ");
+    var link = panel.querySelector("[data-plq-local]");
+    link.hidden = state !== "unpaired" || !check || !check.id;
+    if (link.hidden) link.removeAttribute("href");
+    else link.href = "dcats-return-check://local/" + check.id;
+    panel.querySelector("button").disabled = state === "checking" || state === "waiting";
   }
   if (form) form.dispatchEvent(new Event("plq-readiness"));
 }
 
 function returnPrinterSetupHtml() {
-  return "<div id='shipping-return-printer-setup' class='shipping-plq-setup' hidden><span data-plq-note role='status'></span><div><a href='dcats-print-settings://open'>印刷端末で設定</a> <button type='button' data-plq-recheck>再確認</button></div></div>";
+  return "<div id='shipping-return-printer-setup' class='shipping-plq-setup' hidden><span data-plq-note role='status'></span><div><a data-plq-local hidden>このPCを確認</a> <a href='dcats-print-settings://open'>このPCで設定</a> <button type='button' data-plq-recheck>再確認</button></div></div>";
 }
 
 function shippingDocumentReturnPrintGuidance(method, tracking, carrier, dispatchReady, printBusy) {
@@ -21295,14 +21367,17 @@ function bindShippingDocumentDetailActions() {
 
 function openShippingDocumentSettings(mode) {
   if (!shippingDocumentDetail || ["outbound", "return", "return_print", "dispatch", "warranty", "core_return"].indexOf(mode) < 0) return;
+  clearReturnLocalCheck();
   shippingDocumentOverlayMode = mode;
   var overlay = document.getElementById("shipping-document-settings-overlay");
   if (overlay) overlay.classList.add("show");
   renderShippingDocumentSettingsOverlay();
+  if (mode === "return_print" || mode === "return") prepareReturnLocalCheck();
 }
 
 function closeShippingDocumentSettings() {
   if (shippingDocumentOverlayMode === "return_print" && shippingDocumentSaving) return;
+  clearReturnLocalCheck();
   shippingDocumentOverlayMode = "";
   var overlay = document.getElementById("shipping-document-settings-overlay");
   if (overlay) overlay.classList.remove("show");
@@ -21339,7 +21414,16 @@ function renderShippingDocumentSettingsOverlay() {
 
 function bindShippingDocumentSettingsActions() {
   var recheck = document.querySelector("[data-plq-recheck]");
-  if (recheck) recheck.addEventListener("click", checkSalesOrderPrintReadiness);
+  if (recheck) recheck.addEventListener("click", prepareReturnLocalCheck);
+  var localLink = document.querySelector("[data-plq-local]");
+  if (localLink) localLink.addEventListener("click", function(event) {
+    var check = returnLocalCheck;
+    if (!check || !returnLocalCheckCurrent(check) || check.state !== "unpaired") { event.preventDefault(); return; }
+    clearTimeout(returnLocalCheckTimer);
+    check.state = "waiting";
+    check.until = Date.now() + 45000;
+    returnLocalCheckTimer = setTimeout(function() { pollReturnLocalCheck(check); }, 1000);
+  });
   refreshReturnPrinterSetup();
   var form = document.getElementById("shipping-return-sheet-form");
   if (form) bindShippingDocumentReturnSheet(form, shippingDocumentDetail);
@@ -21852,7 +21936,8 @@ async function queueShippingDocumentReturnWaybillPrint(order, sheet, input, form
   var message;
   var failed = false;
   try {
-    var result = await sb.rpc("queue_sales_order_return_sheet", {
+    var result = await sb.rpc("queue_local_sales_order_return_sheet", {
+      target_check: returnLocalCheck.id,
       target_order_id: order.id, target_expected_version: order.version, target_unit_id: sheet.unit.id,
       target_tracking_number: number, target_previous_job_id: sheet.job && sheet.job.return_unit_id ? sheet.job.id : null, target_carrier_code: waybill.carrier_code
     });
