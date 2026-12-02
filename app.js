@@ -354,13 +354,33 @@ var TRANSLATIONS = {
     printer_pc_download_error: "端末アプリを取得できませんでした。もう一度お試しください。",
     printer_pc_driver: "ドライバー設定",
     browser_sheet_open: "このPCで印刷",
+    browser_printer_title: "このPCのプリンター登録",
+    browser_printer_name: "Windowsのプリンター名",
+    browser_printer_register: "このPCにプリンターを登録",
+    browser_printer_update: "登録名を更新",
+    browser_printer_note: "このユーザー用に登録します。印刷時に同じ名前を選んでください。",
+    browser_printer_saved: "登録済み（{printer}）",
+    browser_printer_save_error: "保存できませんでした。このブラウザーのサイトデータの保存設定を確認してください。",
+    browser_printer_windows: "Windowsでプリンターを確認",
+    browser_printer_issue: "この受注の返送伝票を発行",
+    browser_sheet_test: "このPCで試し刷り",
+    browser_sheet_test_hint: "試し刷り用の見本です。印刷先に{printer}、用紙 {size}、倍率100％、余白なしを選んでください。",
+    browser_sheet_agent: "端末アプリを使う場合の設定",
+    browser_sheet_hand_done: "返送伝票は手書きで発行済みです。",
+    browser_sheet_shipped: "この受注は出荷済みです。",
+    browser_sheet_closed: "この受注は完了しています。",
+    browser_sheet_cancelled: "この受注は取り消されています。",
+    browser_sheet_method: "佐川の伝票をこのPCで発行するには、［返送方法］で［佐川急便着払い］と［ドットプリンタ］を選び、設定を保存してください。",
+    browser_sheet_dispatch: "出荷指示書を発行すると、商品の返送伝票を印刷できます。",
+    browser_sheet_no_units: "印刷対象のコア返却商品がありません。",
+    browser_sheet_yamato: "ヤマト着払いは端末アプリで印刷します。",
     browser_sheet_print: "印刷画面を開く",
     browser_sheet_confirm: "印刷できた（番号を登録）",
     browser_sheet_close: "閉じる",
     browser_sheet_loading: "伝票を確認しています…",
     browser_sheet_popup: "印刷画面を開けません。ポップアップの許可を確認してください。",
     browser_sheet_layout_error: "用紙の印字枠を確認してください。印字内容を収められません。",
-    browser_sheet_hint: "PLQ-50S、用紙 {size}、倍率100％、余白なしを選択してください。紙の印字を確認したら番号を登録します。",
+    browser_sheet_hint: "{printer}、用紙 {size}、倍率100％、余白なしを選択してください。紙の印字を確認したら番号を登録します。",
     browser_sheet_done: "このPCで印刷した伝票の番号を登録しました。",
     shipping_sheet_submit: "登録して1枚印刷",
     shipping_sheet_hint: "用紙を1枚セットし、その用紙の送り状番号を読み取ってください。",
@@ -3423,13 +3443,33 @@ var TRANSLATIONS = {
     printer_pc_download_error: "Could not download the app. Try again.",
     printer_pc_driver: "Driver setup",
     browser_sheet_open: "Print from this PC",
+    browser_printer_title: "Register a printer on this PC",
+    browser_printer_name: "Windows printer name",
+    browser_printer_register: "Register printer on this PC",
+    browser_printer_update: "Update printer name",
+    browser_printer_note: "The name is saved for your account in this browser. Select it when printing.",
+    browser_printer_saved: "Registered ({printer})",
+    browser_printer_save_error: "Could not save. Check that this browser allows site data.",
+    browser_printer_windows: "View printers in Windows",
+    browser_printer_issue: "Issue this order’s return slip",
+    browser_sheet_test: "Test print from this PC",
+    browser_sheet_test_hint: "Sample only. Choose {printer}, {size} paper, 100% scale and no margins.",
+    browser_sheet_agent: "Print agent settings",
+    browser_sheet_hand_done: "The return slip was completed by hand.",
+    browser_sheet_shipped: "This order has shipped.",
+    browser_sheet_closed: "This order is complete.",
+    browser_sheet_cancelled: "This order was cancelled.",
+    browser_sheet_method: "To issue a Sagawa slip on this PC, select Sagawa collect and Dot matrix under Return method, then save.",
+    browser_sheet_dispatch: "Issue the dispatch instruction before printing the return slip.",
+    browser_sheet_no_units: "There are no core-return items to print.",
+    browser_sheet_yamato: "Yamato collect uses the print agent.",
     browser_sheet_print: "Open print dialog",
     browser_sheet_confirm: "Printed – register number",
     browser_sheet_close: "Close",
     browser_sheet_loading: "Checking slip…",
     browser_sheet_popup: "Allow pop-ups to open the print dialog.",
     browser_sheet_layout_error: "Check the paper layout. The text cannot be placed in the available space.",
-    browser_sheet_hint: "Choose PLQ-50S, paper {size}, 100% scale and no margins. Register the number after checking the paper.",
+    browser_sheet_hint: "Choose {printer}, paper {size}, 100% scale and no margins. Register the number after checking the paper.",
     browser_sheet_done: "Printed slip number registered.",
     shipping_sheet_submit: "Register and print one slip",
     shipping_sheet_hint: "Load one slip and scan its waybill number.",
@@ -6436,13 +6476,33 @@ var TRANSLATIONS = {
     printer_pc_download_error: "下载失败，请重试。",
     printer_pc_driver: "驱动程序设置",
     browser_sheet_open: "在此电脑打印",
+    browser_printer_title: "登记此电脑的打印机",
+    browser_printer_name: "Windows 打印机名称",
+    browser_printer_register: "在此电脑登记打印机",
+    browser_printer_update: "更新登记名称",
+    browser_printer_note: "名称将保存在此浏览器中供您的帐户使用。打印时请选择同名打印机。",
+    browser_printer_saved: "已登记（{printer}）",
+    browser_printer_save_error: "保存失败。请检查此浏览器是否允许保存网站数据。",
+    browser_printer_windows: "在 Windows 中查看打印机",
+    browser_printer_issue: "开具此订单的退回运单",
+    browser_sheet_test: "在此电脑试打",
+    browser_sheet_test_hint: "试打样例。请选择 {printer}、{size} 纸张、100% 比例和无边距。",
+    browser_sheet_agent: "打印代理程序设置",
+    browser_sheet_hand_done: "退回运单已手工开具。",
+    browser_sheet_shipped: "此订单已发货。",
+    browser_sheet_closed: "此订单已完成。",
+    browser_sheet_cancelled: "此订单已取消。",
+    browser_sheet_method: "要在此电脑开具佐川运单，请在退回方式中选择佐川到付和针式打印机，然后保存设置。",
+    browser_sheet_dispatch: "请先开具出货指示单，再打印退回运单。",
+    browser_sheet_no_units: "没有需要打印的旧件退回商品。",
+    browser_sheet_yamato: "大和到付请使用打印代理程序。",
     browser_sheet_print: "打开打印对话框",
     browser_sheet_confirm: "已打印（登记单号）",
     browser_sheet_close: "关闭",
     browser_sheet_loading: "正在检查单据…",
     browser_sheet_popup: "请允许弹出窗口。",
     browser_sheet_layout_error: "请检查纸张布局，文字无法放入打印区域。",
-    browser_sheet_hint: "选择 PLQ-50S、纸张 {size}、100% 缩放、无边距。核对纸面后登记单号。",
+    browser_sheet_hint: "选择 {printer}、纸张 {size}、100% 缩放、无边距。核对纸面后登记单号。",
     browser_sheet_done: "已登记打印的运单号。",
     shipping_sheet_submit: "登记并打印1张",
     shipping_sheet_hint: "装入一张运单，并扫描该运单的号码。",
@@ -9337,7 +9397,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1430";
+var APP_VERSION       = "v1.1.1431";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -21395,8 +21455,8 @@ function shippingDocumentReturnWaybillHtml(order) {
   var copyCount = shippingDocumentReturnWaybillCopyCount(order);
   var printBusy = !!(printJob && ["queued", "claimed"].indexOf(printJob.status) >= 0);
   var dispatchReady = !!dispatch;
-  var printState = printJob ? salesOrderPrintJobStatusLabel(printJob.status) : "未発行";
-  var printGuidance = shippingDocumentReturnPrintGuidance(method, waybill.tracking_number, carrier, dispatchReady, printBusy);
+  var printState = shippingReturnHandwrittenComplete(waybill) ? t("browser_sheet_hand_done") : printJob ? salesOrderPrintJobStatusLabel(printJob.status) : "未発行";
+  var printGuidance = shippingReturnHandwrittenComplete(waybill) ? "" : shippingDocumentReturnPrintGuidance(method, waybill.tracking_number, carrier, dispatchReady, printBusy);
   return "<div class='return-printer-views'><button type='button' id='return-method-view' aria-pressed='true'>"+esc(t("printer_return_method"))+"</button><button type='button' id='return-printer-view' aria-pressed='false'>"+esc(t("printer_pc_settings"))+"</button></div>" +
     "<div id='shipping-document-return-waybill-section'><div class='shipping-document-section-head'><div><h3>コア返却用複写伝票</h3><p>" + esc(t("shipping_return_prepare_hint")) + "</p></div><span class='shipping-document-ready-state " + (waybill.id ? "ready" : "pending") + "'>" + esc(copyCount + "枚 / " + (waybill.id ? "設定済み" : "未設定")) + "</span></div>" +
     "<div class='shipping-document-carrier-context' id='shipping-document-return-carrier-brand'>" + shippingCarrierBrandHtml(carrier, false) + "</div>" +
@@ -21521,12 +21581,66 @@ function refreshReturnPrinterSetup() {
   if (form) form.dispatchEvent(new Event("plq-readiness"));
 }
 
+function browserReturnPrinterKey() {
+  return currentUser && currentUser.id && canManageSalesOrders() ? "dcats.browserReturnPrinter." + currentUser.id : "";
+}
+
+function browserReturnPrinterName() {
+  var key = browserReturnPrinterKey();
+  try { return key ? localStorage.getItem(key) || "" : ""; }
+  catch (error) { return ""; }
+}
+
+function browserReturnPrinterRegistrationHtml() {
+  return "<section class='browser-printer-registration'><form id='browser-return-printer-registration'>" +
+    "<label><span>" + esc(t("browser_printer_name")) + "</span><input name='printer' maxlength='256' required autocomplete='off'></label>" +
+    "<button type='submit' class='btn-primary' data-register-printer>" + esc(t("browser_printer_register")) + "</button></form>" +
+    "<p data-browser-registration-status role='status'></p><p>" + esc(t("browser_printer_note")) + "</p>" +
+    "<div class='browser-printer-links'><button type='button' data-browser-test>" + esc(t("browser_sheet_test")) + "</button>" +
+    (/Windows/i.test(navigator.userAgent) ? "<a href='ms-settings:printers'>" + esc(t("browser_printer_windows")) + "</a>" : "") + "</div></section>";
+}
+
+function bindBrowserReturnPrinterRegistration() {
+  var form = document.getElementById("browser-return-printer-registration");
+  var key = browserReturnPrinterKey();
+  var input = form.elements.printer;
+  var save = form.querySelector("[data-register-printer]");
+  var screen = form.parentElement;
+  var status = screen.querySelector("[data-browser-registration-status]");
+  var registered = browserReturnPrinterName();
+  input.value = registered || "EPSON PLQ-50S";
+  function refresh() {
+    save.textContent = t(registered ? "browser_printer_update" : "browser_printer_register");
+    save.disabled = !key || !input.value.trim() || input.value.trim() === registered;
+    status.textContent = registered ? t("browser_printer_saved").replace("{printer}", function() { return registered; }) : "";
+  }
+  refresh();
+  input.addEventListener("input", refresh);
+  form.addEventListener("submit", function(event) {
+    event.preventDefault();
+    var name = input.value.trim();
+    if (!key || key !== browserReturnPrinterKey() || !name || name.length > input.maxLength) return;
+    try {
+      localStorage.setItem(key, name);
+      if (localStorage.getItem(key) !== name) throw Error();
+      registered = name;
+      input.value = name;
+      refresh();
+    } catch (error) {
+      status.textContent = t("browser_printer_save_error");
+    }
+  });
+  screen.querySelector("[data-browser-test]").onclick = openBrowserReturnTestSheet;
+}
+
 function returnPrinterEditorHtml(order) {
-  return "<div class='return-printer-editor' id='return-printer-editor' hidden>" + returnPrinterSetupHtml(true) +
+  return "<div class='return-printer-editor' id='return-printer-editor' hidden>" +
+    "<div class='return-printer-browser'>" + browserReturnPrinterRegistrationHtml() +
+    (order ? shippingDocumentReturnSheetForm(order, false, true) : "") + "</div>" +
+    "<details class='return-printer-agent'><summary>" + esc(t("browser_sheet_agent")) + "</summary><div>" + returnPrinterSetupHtml(true) +
     "<label><span>" + esc(t("printer_pc_device")) + "</span><select id='return-printer-queue' disabled></select></label>" +
     "<button type='button' id='return-printer-save' disabled>" + esc(t("printer_pc_save")) + "</button>" +
-    "<button type='button' id='return-printer-download'>" + esc(t("printer_pc_download")) + "</button><span role='status' id='return-printer-result'></span>" +
-    (order ? shippingDocumentReturnSheetForm(order) : "") + "</div>";
+    "<button type='button' id='return-printer-download'>" + esc(t("printer_pc_download")) + "</button><span role='status' id='return-printer-result'></span></div></details></div>";
 }
 
 function refreshReturnPrinterEditor(check, state) {
@@ -21572,6 +21686,11 @@ function bindReturnPrinterEditor() {
   var methodPanel = document.getElementById("shipping-document-return-waybill-section");
   var methodButton = document.getElementById("return-method-view");
   var printerButton = document.getElementById("return-printer-view");
+  bindBrowserReturnPrinterRegistration();
+  var agent = editor.querySelector(".return-printer-agent");
+  agent.addEventListener("toggle", function() {
+    if (agent.open && (!returnLocalCheck || returnPrinterSetupState() === "expired")) prepareReturnLocalCheck();
+  });
   function showPrinter(show) {
     editor.hidden = !show;
     methodPanel.hidden = show;
@@ -21725,13 +21844,15 @@ function bindShippingDocumentDetailActions() {
 }
 
 function openShippingDocumentSettings(mode) {
-  if (!shippingDocumentDetail || ["outbound", "return", "return_print", "dispatch", "warranty", "core_return"].indexOf(mode) < 0) return;
+  if (mode === "return_printer") {
+    if (!browserReturnPrinterKey()) return;
+  } else if (!shippingDocumentDetail || ["outbound", "return", "return_print", "dispatch", "warranty", "core_return"].indexOf(mode) < 0) return;
   if (shippingDocumentOverlayMode === "return_print" || shippingDocumentOverlayMode === "return") clearReturnLocalCheck();
   shippingDocumentOverlayMode = mode;
   var overlay = document.getElementById("shipping-document-settings-overlay");
   if (overlay) overlay.classList.add("show");
   renderShippingDocumentSettingsOverlay();
-  if (mode === "return_print" || mode === "return") prepareReturnLocalCheck();
+  if (mode === "return_print" && document.getElementById("shipping-return-sheet-form")) prepareReturnLocalCheck();
 }
 
 function closeShippingDocumentSettings() {
@@ -21749,8 +21870,16 @@ function renderShippingDocumentSettingsOverlay() {
   var title = document.getElementById("shipping-document-settings-title");
   var description = document.getElementById("shipping-document-settings-description");
   var content = document.getElementById("shipping-document-settings-content");
-  if (!order || !title || !description || !content) return;
+  if (!title || !description || !content) return;
   var mode = shippingDocumentOverlayMode;
+  if (mode === "return_printer") {
+    title.textContent = t("browser_printer_title");
+    description.textContent = "";
+    content.innerHTML = browserReturnPrinterRegistrationHtml();
+    bindBrowserReturnPrinterRegistration();
+    return;
+  }
+  if (!order) return;
   if (mode === "outbound") {
     title.textContent = "商品発送送り状の設定";
     description.textContent = "" + (order.order_number || ("注文 " + order.id)) + " / 発行方法と伝票番号を変更します。";
@@ -21758,7 +21887,7 @@ function renderShippingDocumentSettingsOverlay() {
   } else if (mode === "return_print") {
     title.textContent = t("shipping_sheet_title");
     description.textContent = (order.order_number || order.id) + " / " + t("shipping_sheet_hint");
-    content.innerHTML = returnPrinterSetupHtml() + shippingDocumentReturnSheetForm(order);
+    content.innerHTML = shippingDocumentReturnSheetForm(order, true);
   } else if (mode === "return") {
     title.textContent = "返送方法設定";
     description.textContent = order.order_number || ("注文 " + order.id);
@@ -22313,14 +22442,28 @@ function drawBrowserReturnSheet(doc, layout, data) {
   return svg;
 }
 
-async function openBrowserReturnSheet(order, sheet, tracking) {
-  if (!sheet || !tracking || !canManageSalesOrders() || !currentUser || !order.return_waybill || order.return_waybill.carrier_code !== "sagawa_collect") return;
-  if (browserReturnWindow && !browserReturnWindow.closed) { browserReturnWindow.focus(); return; }
+function openBrowserReturnTestSheet() {
+  return openBrowserReturnSheet(null, null, null, true);
+}
+
+async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
+  if (!canManageSalesOrders() || !currentUser) return;
+  if (!testPrint && (!order || !sheet || !tracking || !order.return_waybill || order.return_waybill.carrier_code !== "sagawa_collect")) return;
+  var key = testPrint ? [currentUser.id, "test"] : [currentUser.id, order.id, order.version, sheet.unit.id, tracking];
+  var previewKey = JSON.stringify(key);
+  if (browserReturnWindow && browserReturnWindow.key === previewKey && !browserReturnWindow.win.closed) {
+    browserReturnWindow.win.focus();
+    return;
+  }
   var win = window.open("", "_blank");
-  if (!win) { setShippingDocumentMessage(t("browser_sheet_popup"),true); return; }
-  browserReturnWindow = win;
+  if (!win) {
+    setShippingDocumentMessage(t("browser_sheet_popup"), true);
+    if (testPrint) setShippingDocumentLookupMessage(t("browser_sheet_popup"), true);
+    return;
+  }
+  browserReturnWindow = { key: previewKey, win: win };
   var doc = win.document, actor = currentUser.id;
-  doc.title = t("browser_sheet_open");
+  doc.title = t(testPrint ? "browser_sheet_test" : "browser_sheet_open");
   doc.documentElement.lang = document.documentElement.lang || "ja";
   var viewport = doc.createElement("meta");
   viewport.name = "viewport"; viewport.content = "width=device-width,initial-scale=1";
@@ -22330,7 +22473,7 @@ async function openBrowserReturnSheet(order, sheet, tracking) {
   toolbar.appendChild(note);
   note.setAttribute("role","status");
   note.textContent = t("browser_sheet_loading");
-  var params = { target_order_id:order.id, target_expected_version:order.version, target_unit_id:sheet.unit.id,
+  var params = testPrint ? null : { target_order_id:order.id, target_expected_version:order.version, target_unit_id:sheet.unit.id,
     target_tracking_number:tracking, target_previous_job_id:sheet.job && sheet.job.return_unit_id ? sheet.job.id : null,
     target_carrier_code:"sagawa_collect", target_layout_version:null, target_confirm:false };
   function active() { return !win.closed && currentUser && currentUser.id === actor; }
@@ -22342,22 +22485,38 @@ async function openBrowserReturnSheet(order, sheet, tracking) {
       if (!response.ok) throw Error(t("browser_sheet_layout_error"));
       return response.text();
     });
-    var results = await Promise.all([sb.rpc("browser_sales_order_return_sheet",params),styleRequest]);
+    var layoutRequest = testPrint ? sb.rpc("get_sales_order_waybill_layouts") : sb.rpc("browser_sales_order_return_sheet", params);
+    var results = await Promise.all([layoutRequest, styleRequest]);
     if (!active()) return;
     var reply = results[0];
     if (reply.error) throw Error(reply.error.message);
-    var layout = reply.data && reply.data.layout;
-    if (!layout || layout.carrier_code !== params.target_carrier_code) throw Error(t("browser_sheet_layout_error"));
-    var data = shippingWaybillPreviewData(layout,order,sheet.unit);
-    data.order_number = [order.order_number,sheet.unit.return_code].filter(Boolean).join(" / ");
+    var result = Array.isArray(reply.data) ? reply.data[0] : reply.data;
+    var layout = testPrint
+      ? result && Array.isArray(result.layouts) && result.layouts.find(function(item) { return item.document_type === "return_waybill" && item.carrier_code === "sagawa_collect"; })
+      : result && result.layout;
+    if (!layout || layout.carrier_code !== "sagawa_collect") throw Error(t("browser_sheet_layout_error"));
+    var data;
+    if (testPrint) {
+      data = { recipient_postal: "000-0000", recipient_phone: "000-0000-0000", recipient_address: "住所欄　試し刷り",
+        recipient_name: "宛名欄　試し刷り", contents: "印字位置確認用 TEST", order_number: "TEST", package_count: "1" };
+    } else {
+      data = shippingWaybillPreviewData(layout, order, sheet.unit);
+      data.order_number = [order.order_number, sheet.unit.return_code].filter(Boolean).join(" / ");
+    }
     drawBrowserReturnSheet(doc,layout,data);
     var paperStyles = new win.CSSStyleSheet();
     paperStyles.replaceSync(results[1]);
     paperStyles.insertRule("@page {size:"+Number(layout.paper_width_mm)+"mm "+Number(layout.paper_height_mm)+"mm;margin:0}",0);
     doc.adoptedStyleSheets = [paperStyles];
-    var hint = t("browser_sheet_hint").replace("{size}",layout.paper_width_mm+" × "+layout.paper_height_mm+" mm");
-    note.textContent = tracking+" · "+hint;
-    var print = button("browser_sheet_print",function(){ if(active()) win.print(); });
+    var hint = t(testPrint ? "browser_sheet_test_hint" : "browser_sheet_hint")
+      .replace("{size}", layout.paper_width_mm + " × " + layout.paper_height_mm + " mm")
+      .replace("{printer}", function() { return browserReturnPrinterName() || "PLQ-50S"; });
+    note.textContent = testPrint ? hint : tracking + " · " + hint;
+    var print = button("browser_sheet_print", function() { if (active()) win.print(); });
+    if (testPrint) {
+      button("browser_sheet_close", function() { win.close(); });
+      return;
+    }
     var busy = false;
     var confirm = button("browser_sheet_confirm",async function(){
       if (!active() || confirm.disabled || busy) return;
@@ -22384,18 +22543,42 @@ async function openBrowserReturnSheet(order, sheet, tracking) {
   }
 }
 
-function shippingDocumentReturnSheetForm(order) {
+function shippingReturnHandwrittenComplete(waybill) {
+  return !!waybill && waybill.handling_method === "handwritten" && (waybill.status === "printed" || !!waybill.handwritten_completed_at);
+}
+
+function shippingReturnIssueNotice(order, sheets) {
+  var waybill = order.return_waybill;
+  var dispatch = salesOrderDispatch(order);
+  var closed = { shipped: "browser_sheet_shipped", completed: "browser_sheet_closed", cancelled: "browser_sheet_cancelled" }[order.status];
+  if (!closed && dispatch && dispatch.status === "shipped") closed = "browser_sheet_shipped";
+  var notes = [];
+  if (closed) notes.push(t(closed));
+  if (shippingReturnHandwrittenComplete(waybill)) notes.push(t("browser_sheet_hand_done"));
+  if (notes.length) return notes.join(" ");
+  if (!dispatch || dispatch.status === "cancelled") return t("browser_sheet_dispatch");
+  if (!waybill || waybill.handling_method !== "dot_matrix") return t("browser_sheet_method");
+  if (!sheets.length) return t("browser_sheet_no_units");
+  return "";
+}
+
+function shippingDocumentReturnSheetForm(order, showAgentStatus, collapsible) {
   var sheets = shippingDocumentReturnSheets(order);
+  var notice = shippingReturnIssueNotice(order, sheets);
+  if (notice) return "<p class='return-issue-notice'>" + esc(notice) + "</p>";
   var next = sheets.find(function(sheet) { return !sheet.job; }) || sheets[0];
   var options = sheets.map(function(sheet, index) {
     var unit = sheet.unit;
     var label = [index + 1 + "/" + sheets.length, unit.return_code].filter(Boolean).join(" · ");
     return "<option value='" + esc(unit.id) + "'" + (sheet === next ? " selected" : "") + ">" + esc(label) + "</option>";
   }).join("");
-  return "<form class='shipping-return-sheet-form' id='shipping-return-sheet-form'><label>" + esc(t("shipping_sheet_unit")) + "<select name='unit'>" + options + "</select></label><p class='shipping-return-sheet-item' data-sheet-item></p>" +
+  return (collapsible ? "<details class='return-printer-issue'><summary>" + esc(t("browser_printer_issue")) + "</summary>" : "") +
+    (showAgentStatus ? returnPrinterSetupHtml() : "") + "<form class='shipping-return-sheet-form' id='shipping-return-sheet-form'><label>" + esc(t("shipping_sheet_unit")) + "<select name='unit'>" + options + "</select></label><p class='shipping-return-sheet-item' data-sheet-item></p>" +
     "<label>" + esc(t("shipping_sheet_number")) + "<input name='tracking' type='text' inputmode='numeric' autocomplete='off' placeholder='000-0000-0000'></label>" +
-    "<p data-sheet-review hidden>" + esc(t("shipping_sheet_review")) + "</p><div class='return-print-actions'><button type='submit' class='btn-primary' disabled>" + esc(t("shipping_sheet_submit")) + "</button>" +
-    (order.return_waybill && order.return_waybill.carrier_code === "sagawa_collect" && order.return_waybill.handling_method === "dot_matrix" ? "<button class='btn-primary' type='button' data-browser-sheet disabled>" + esc(t("browser_sheet_open")) + "</button>" : "") + "</div></form>";
+    "<p data-sheet-review hidden>" + esc(t("shipping_sheet_review")) + "</p>" +
+    (order.return_waybill.carrier_code === "yamato_collect" ? "<p>" + esc(t("browser_sheet_yamato")) + "</p>" : "") +
+    "<div class='return-print-actions'>" + (order.return_waybill.carrier_code === "sagawa_collect" ? "<button class='btn-primary' type='button' data-browser-sheet disabled>" + esc(t("browser_sheet_open")) + "</button>" : "") +
+    "<button type='submit' class='btn-primary' disabled>" + esc(t("shipping_sheet_submit")) + "</button></div></form>" + (collapsible ? "</details>" : "");
 }
 
 function bindShippingDocumentReturnSheet(form, order) {
@@ -63181,6 +63364,7 @@ document.getElementById("shipping-document-tools-open").addEventListener("click"
 shippingDocumentTools.addEventListener("click", function(event) {
   if (event.target.closest(".shipping-document-tools-list :is(a, button)")) shippingDocumentTools.close();
 }, true);
+document.getElementById("shipping-document-return-printer").addEventListener("click", function() { openShippingDocumentSettings("return_printer"); });
 document.getElementById("shipping-document-printer-settings-open").addEventListener("click", function() {
   setShippingDocumentLookupMessage("Windowsの帳票・プリンター設定を開きます。変更後は帳票を再表示すると最新設定が反映されます。", false);
 });

@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=24#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=25#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=24#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=25#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -414,7 +414,7 @@ function fixtureFiles(){
 }
 async function verifyBrowserReturnSheet(browser, output) {
   const source=fs.readFileSync(path.join(root,"app.js"),"utf8");
-  const names=new Set(["drawBrowserReturnSheet","openBrowserReturnSheet","shippingDocumentReturnSheetForm","bindShippingDocumentReturnSheet","shippingDocumentReturnSheetNumber"]);
+  const names=new Set(["browserReturnPrinterKey","browserReturnPrinterName","browserReturnPrinterRegistrationHtml","bindBrowserReturnPrinterRegistration","openShippingDocumentSettings","renderShippingDocumentSettingsOverlay","drawBrowserReturnSheet","openBrowserReturnSheet","openBrowserReturnTestSheet","shippingReturnIssueNotice","shippingReturnHandwrittenComplete","shippingDocumentReturnSheetForm","bindShippingDocumentReturnSheet","shippingDocumentReturnSheetNumber"]);
   const selected=acorn.parse(source,{ecmaVersion:"latest"}).body.filter(n=>n.type==="FunctionDeclaration"&&names.has(n.id.name));
   assert.equal(selected.length,names.size);
   const context=await browser.newContext({viewport:{width:1024,height:600}});
@@ -425,22 +425,35 @@ async function verifyBrowserReturnSheet(browser, output) {
     const page=await context.newPage();
     await page.goto("https://print.test/");
     await page.addScriptTag({content:`
-      var browserReturnWindow=null,currentUser={id:"sales"},shippingDocumentSaving=false,shippingDocumentSelectedId="1",writes=0;
+      var shippingDocumentDetail=null,shippingDocumentOverlayMode="",browserReturnWindow=null,currentUser={id:"sales"},shippingDocumentSaving=false,shippingDocumentSelectedId="1",writes=0;
       var order={id:1,version:5,order_number:"TEST-123",return_waybill:{carrier_code:"sagawa_collect",handling_method:"dot_matrix"}};
       var sheet={unit:{id:2,return_code:"UNIT-01",order_item:{gltek_part_number:"PART"}}};
-      function t(k){return k;} function esc(x){return x;} function canManageSalesOrders(){return true;}
-      function returnPrinterSetupState(){return "no_response";} function shippingDocumentReturnSheets(){return [sheet];}
+      function t(k){return ({browser_sheet_test_hint:"Choose {printer}, {size}",browser_sheet_hint:"Choose {printer}, {size}",browser_printer_saved:"登録済み（{printer}）"})[k] || k;} function esc(x){return x;} function canManageSalesOrders(){return true;}
+      function salesOrderDispatch(){return {id:3,status:"ready"};} function returnPrinterSetupState(){return "no_response";} function shippingDocumentReturnSheets(){return [sheet];}
       function shippingWaybillPreviewData(){return {contents:"LONG-PART-NUMBER-001234567890123 コア返却分",sender_name:"OMITTED",tracking_number:"OMITTED"};}
       function closeShippingDocumentSettings(){} function loadShippingDocumentDetail(){} function setShippingDocumentMessage(){}
-      var sb={rpc:async(n,p)=>{if(p.target_confirm){writes++;return {data:{recorded:true}};}return {data:{layout:{carrier_code:"sagawa_collect",version:2,paper_width_mm:190,paper_height_mm:101,
-      fields:["contents","sender_name","tracking_number"].map(key=>({key,visible:true,x_mm:5,y_mm:4,width_mm:65,height_mm:11,max_lines:2,font_size_pt:11}))}}};}};
+      var requests=[];
+      var layout={carrier_code:"sagawa_collect",document_type:"return_waybill",version:2,paper_width_mm:190,paper_height_mm:101,
+        fields:["contents","sender_name","tracking_number"].map(key=>({key,visible:true,x_mm:5,y_mm:4,width_mm:65,height_mm:11,max_lines:2,font_size_pt:11}))};
+      var sb={rpc:async(n,p)=>{
+        requests.push([n,p||null]);
+        if(n==="get_sales_order_waybill_layouts") return {data:{layouts:[{carrier_code:"yamato_collect"},layout]}};
+        if(n!=="browser_sales_order_return_sheet") throw Error("Unexpected RPC");
+        if(p.target_confirm){writes++;return {data:{recorded:true}};}
+        return {data:{layout}};
+      }};
     `+selected.map(n=>source.slice(n.start,n.end)).join("\n")+
       "\ndocument.body.innerHTML=shippingDocumentReturnSheetForm(order); bindShippingDocumentReturnSheet(document.querySelector('form'),order);"});
+    const testMenu=fs.readFileSync(path.join(root,"index.html"),"utf8").match(/<button[^>]+id="shipping-document-return-printer"[^>]*>[\s\S]*?<\/button>/)[0];
+    const binding=source.split("\n").find(line=>line.includes('getElementById("shipping-document-return-printer").addEventListener'));
+    const overlay=fs.readFileSync(path.join(root,"index.html"),"utf8").match(/<div class="form-overlay" id="shipping-document-settings-overlay"[\s\S]*?\n<\/div>/)[0];
+    await page.evaluate(html=>document.body.insertAdjacentHTML("afterbegin",html),testMenu+overlay);
+    await page.addScriptTag({content:binding});
     const button=page.locator("[data-browser-sheet]");
     assert(await button.isDisabled());
     await page.locator("input[name=tracking]").fill("12345678901");
     assert(await button.isEnabled());
-    assert(await page.locator("button[type=submit]").isDisabled());
+    assert(await page.locator(".shipping-return-sheet-form button[type=submit]").isDisabled());
     async function openPreview(){
       const popup=context.waitForEvent("page");
       await button.click();
@@ -448,11 +461,47 @@ async function verifyBrowserReturnSheet(browser, output) {
       try { await win.locator("svg tspan").first().waitFor({timeout:9000}); } catch(e) { throw Error("Browser print did not render: "+await win.locator("body").innerText()+" URL "+win.url()); }
       return win;
     }
+    const openSettings=page.getByRole("button",{name:"このPCのプリンター登録"});
+    await openSettings.click();
+    const printerName=page.locator("input[name=printer]");
+    assert.equal(await printerName.inputValue(),"EPSON PLQ-50S");
+    const queue="EPSON PLQ-50S ($& USB-02)";
+    await printerName.fill(queue);
+    await page.locator("[data-register-printer]").click();
+    assert.equal(await page.locator("[data-browser-registration-status]").textContent(),"登録済み（"+queue+"）");
+    assert.deepEqual(await page.evaluate(()=>requests),[]);
+    const peer=await context.newPage();
+    await peer.goto("https://print.test/");
+    await peer.addScriptTag({content:'var currentUser={id:"sales"};function canManageSalesOrders(){return true;}'+selected.filter(n=>["browserReturnPrinterKey","browserReturnPrinterName"].includes(n.id.name)).map(n=>source.slice(n.start,n.end)).join("\n")});
+    assert.equal(await peer.evaluate(()=>browserReturnPrinterName()),queue);
+    assert.equal(await peer.evaluate(()=>{currentUser={id:"other-sales"};return browserReturnPrinterName();}),"");
+    await peer.close();
+    await page.evaluate(()=>{currentUser={id:"other-sales"};});
+    await openSettings.click();
+    assert.equal(await page.locator("[data-browser-registration-status]").textContent(),"");
+    await page.evaluate(()=>{currentUser={id:"sales"};});
+    await openSettings.click();
+    const sampleReady=context.waitForEvent("page");
+    await page.locator("[data-browser-test]").click();
+    const sample=await sampleReady;
+    await sample.locator("svg tspan").first().waitFor();
+    assert((await sample.locator("[role=status]").innerText()).includes(queue));
+    assert.equal(await sample.locator("svg").textContent(),"印字位置確認用 TEST");
+    assert.deepEqual(await page.evaluate(()=>requests),[["get_sales_order_waybill_layouts",null]]);
+    await sample.evaluate(()=>window.dispatchEvent(new Event("afterprint")));
+    assert.equal(await sample.getByText("browser_sheet_confirm").count(),0);
+    const samplePdf=await sample.pdf({path:path.join(output,"sagawa-browser-test.pdf"),preferCSSPageSize:true,displayHeaderFooter:false});
+    assert.equal((samplePdf.toString("latin1").match(/\/Type\s*\/Page\b/g)||[]).length,1);
+    await page.locator("#shipping-document-settings-overlay").evaluate(el=>el.remove());
     const cancelled=await openPreview();
+    assert.notEqual(sample,cancelled);
+    assert.equal(await page.evaluate(()=>writes),0);
+    await sample.close();
     assert(await cancelled.getByText("browser_sheet_confirm").isDisabled());
     await cancelled.close();
     assert.equal(await page.evaluate(()=>writes),0);
     const win=await openPreview();
+    assert((await win.locator("[role=status]").innerText()).includes(queue));
     assert.equal(await win.locator("svg").textContent(),"LONG-PART-NUMBER-001234567890123 コア返却分");
     await win.emulateMedia({media:"print"});
     assert(await win.locator("main").isHidden());
@@ -473,7 +522,7 @@ async function verifyReturnPrinterSetup(browser, output) {
   const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const overlay = html.match(/<div class="form-overlay" id="shipping-document-settings-overlay"[\s\S]*?\n<\/div>/)[0];
-  const functions = new Set(["returnLocalCheckCurrent", "returnPrinterSetupState", "refreshReturnPrinterSetup", "returnPrinterSetupHtml",
+  const functions = new Set(["browserReturnPrinterKey","browserReturnPrinterName","browserReturnPrinterRegistrationHtml","bindBrowserReturnPrinterRegistration","returnLocalCheckCurrent", "returnPrinterSetupState", "shippingReturnIssueNotice", "shippingReturnHandwrittenComplete", "refreshReturnPrinterSetup", "returnPrinterSetupHtml",
     "shippingDocumentReturnSheetNumber", "shippingDocumentReturnSheetForm", "bindShippingDocumentReturnSheet", "returnPrinterEditorHtml", "bindReturnPrinterEditor", "refreshReturnPrinterEditor", "shippingDocumentReturnWaybillHtml"]);
   const statements = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && functions.has(n.id.name));
   assert.equal(statements.length, functions.size);
@@ -482,10 +531,10 @@ async function verifyReturnPrinterSetup(browser, output) {
     var shippingDocumentSaving = false, writes = 0;
     var currentUser={id:"sales"}, shippingDocumentDetail={id:1}, shippingDocumentOverlayMode="return_print";
     var returnLocalCheck={actor:"sales",order:"1",station:"販売PC",state:"unpaired"};
-    function canManageSharedSettings(){return false;}
+    function canManageSharedSettings(){return false;} function canManageSalesOrders(){return true;}
     function shippingDocumentManualPrintProblem(){return "";}
     function esc(v){return String(v);}
-    function t(k){return ({shipping_sheet_submit:"登録して1枚印刷",shipping_sheet_unit:"対象商品",shipping_sheet_number:"送り状番号"})[k] || k;}
+    function t(k){return ({"shipping_sheet_submit":"登録して1枚印刷","shipping_sheet_unit":"対象商品","shipping_sheet_number":"送り状番号","printer_return_method":"返送方法","printer_pc_settings":"このPCのプリンター設定","browser_sheet_open":"このPCで印刷","browser_sheet_test":"このPCで試し刷り","browser_sheet_test_menu":"佐川返送伝票の試し刷り","browser_sheet_test_info":"見本を使って、販売PCのPLQ-50Sで印字位置を確認できます。","browser_sheet_test_hint":"試し刷り用の見本です。印刷先にPLQ-50S、用紙 {size}、倍率100％、余白なしを選んでください。","browser_sheet_agent":"端末アプリを使う場合の設定","browser_sheet_hand_done":"返送伝票は手書きで発行済みです。","browser_sheet_shipped":"この受注は出荷済みです。","browser_sheet_closed":"この受注は完了しています。","browser_sheet_cancelled":"この受注は取り消されています。","browser_sheet_method":"佐川の伝票をこのPCで発行するには、［返送方法］で［佐川急便着払い］と［ドットプリンタ］を選び、設定を保存してください。","browser_sheet_dispatch":"出荷指示書を発行すると、商品の返送伝票を印刷できます。","browser_sheet_no_units":"印刷対象のコア返却商品がありません。","browser_sheet_yamato":"ヤマト着払いは端末アプリで印刷します。","browser_printer_title":"このPCのプリンター登録","browser_printer_name":"Windowsのプリンター名","browser_printer_register":"このPCにプリンターを登録","browser_printer_update":"登録名を更新","browser_printer_note":"このユーザー用に登録します。印刷時に同じ名前を選んでください。","browser_printer_saved":"登録済み（{printer}）","browser_printer_save_error":"保存できませんでした。このブラウザーのサイトデータの保存設定を確認してください。","browser_printer_windows":"Windowsでプリンターを確認","browser_printer_issue":"この受注の返送伝票を発行"})[k] || k;}
     function shippingDocumentReturnSheets(){return [{unit:{id:1,return_code:"TEST-001",order_item:{gltek_part_number:"QA-PLQ50S"}}}];}
     function queueShippingDocumentReturnWaybillPrint(){writes++;}
     function salesOrderDispatch(){return {};}
@@ -494,21 +543,26 @@ async function verifyReturnPrinterSetup(browser, output) {
     function shippingDocumentReturnPrintGuidance(){return "";}
     function shippingDocumentWaybillNumberFormat(v){return v;}
     function shippingCarrierBrandHtml(){return "";}
-    var saved=[];
+    var testPreviews=0, saved=[];
+    var testOrder={core_return_required:true, status:"shipping_ready", return_waybill:{carrier_code:"sagawa_collect",handling_method:"dot_matrix"}};
+    function openBrowserReturnTestSheet(){testPreviews++;}
+    function prepareReturnLocalCheck(){throw Error("Unexpected local agent check");}
     var sb={rpc:async function(n,a){saved.push([n,a]);return {data:{preferred_queue:a.target_queue,state:"ready"}};}};
 
   `;
   for (const [width, height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
     const page = await browser.newPage({viewport:{width,height}});
     try {
+      await page.route("https://sales.test/**",route=>route.fulfill({contentType:"text/html",body:"<html></html>"}));
+      await page.goto("https://sales.test/");
       await page.setContent('<!doctype html><html lang="ja"><meta name="viewport" content="width=device-width,initial-scale=1"><body>'+overlay+'</body></html>');
       await page.addStyleTag({path:path.join(root,"styles.css")});
       await page.addScriptTag({content:fixture + statements.map(n=>app.slice(n.start,n.end)).join("\n")});
       await page.evaluate(()=>{
         document.querySelector(".form-overlay").classList.add("show");
         document.querySelector("#shipping-document-settings-title").textContent="コア返却用伝票";
-        document.querySelector("#shipping-document-settings-content").innerHTML=returnPrinterSetupHtml()+shippingDocumentReturnSheetForm({});
-        bindShippingDocumentReturnSheet(document.querySelector("form"),{});
+        document.querySelector("#shipping-document-settings-content").innerHTML=shippingDocumentReturnSheetForm(testOrder, true);
+        bindShippingDocumentReturnSheet(document.querySelector("form"),testOrder);
         refreshReturnPrinterSetup();
       });
       const input=page.locator("input[name=tracking]"), submit=page.locator("button[type=submit]");
@@ -535,8 +589,9 @@ async function verifyReturnPrinterSetup(browser, output) {
       assert.equal(await page.evaluate(()=>writes),1);
       await page.evaluate(()=>{
         shippingDocumentOverlayMode="return";
-        document.getElementById("shipping-document-settings-content").innerHTML=shippingDocumentReturnWaybillHtml({core_return_required:true,return_waybill_method:"dot_matrix"});
+        document.getElementById("shipping-document-settings-content").innerHTML=shippingDocumentReturnWaybillHtml(testOrder);
         bindReturnPrinterEditor();
+        bindShippingDocumentReturnSheet(document.getElementById("shipping-return-sheet-form"),testOrder);
         returnLocalCheck.state="unpaired";
         returnLocalCheck.id="fixture-check";
         refreshReturnPrinterSetup();
@@ -544,6 +599,29 @@ async function verifyReturnPrinterSetup(browser, output) {
       const tracking=page.locator("#shipping-document-return-tracking");
       await tracking.fill("12345678901");
       await page.locator("#return-printer-view").click();
+      const editor=page.locator("#return-printer-editor");
+      async function assertFit() {
+        const issues=await editor.evaluate(el=>[el,el.closest(".form-card"),el.parentElement].flatMap(part=>{
+          const rect=part.getBoundingClientRect();
+          return rect.left < -1 || rect.right > innerWidth+1 || rect.bottom > innerHeight+1 || rect.top < -1 ||
+            part.scrollWidth>part.clientWidth+1 || part.scrollHeight>part.clientHeight+1 ? [part.className || part.id] : [];
+        }));
+        assert.deepEqual(issues,[], "Printer tab must fit "+width+"x"+height);
+      }
+      await assertFit();
+      const register=editor.getByRole("button",{name:"このPCにプリンターを登録"});
+      assert(await register.isEnabled());
+      await register.click();
+      assert.equal(await editor.locator("[data-browser-registration-status]").innerText(),"登録済み（EPSON PLQ-50S）");
+      assert.deepEqual(await page.evaluate(()=>saved),[]);
+      await editor.getByRole("button",{name:"このPCで試し刷り"}).click();
+      assert.equal(await page.evaluate(()=>testPreviews),1);
+      await editor.locator(".return-printer-issue summary").click();
+      assert(await editor.locator("[data-plq-note]").isHidden());
+      await editor.locator("input[name=tracking]").fill("12345678901");
+      assert(await editor.getByRole("button",{name:"このPCで印刷"}).isEnabled());
+      await assertFit();
+      await editor.locator(".return-printer-agent summary").click();
       const save=page.locator("#return-printer-save");
       assert(await save.isDisabled());
       await page.evaluate(()=>{Object.assign(returnLocalCheck,{state:"select_queue",queues:["USB-A","USB-B"],configured:"USB-A"});refreshReturnPrinterSetup();});
@@ -552,10 +630,28 @@ async function verifyReturnPrinterSetup(browser, output) {
       assert.deepEqual(await page.evaluate(()=>saved),[["save_local_return_printer_queue",{target_check:"fixture-check",target_queue:"USB-B",expected_queue:null}]]);
       assert.equal(await page.evaluate(()=>writes),1);
       assert(await page.locator("#return-printer-download").isVisible());
+      await assertFit();
       assert(await page.locator("#return-printer-editor").evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().bottom <= innerHeight));
       await page.screenshot({path:path.join(output,"return-printer-dialog-"+width+".png")});
       await page.locator("#return-method-view").click();
       assert.equal(await tracking.inputValue(),"12345678901");
+      await page.evaluate(()=>{
+        var shipped={core_return_required:true,status:"shipped",return_waybill:{carrier_code:"sagawa_collect",handling_method:"handwritten",status:"printed"}};
+        document.getElementById("shipping-document-settings-content").innerHTML=shippingDocumentReturnWaybillHtml(shipped);
+        bindReturnPrinterEditor();
+      });
+      await page.locator("#return-printer-view").click();
+      assert.match(await editor.innerText(),/出荷済み.*手書きで発行済み/s);
+      assert.equal(await editor.locator(".shipping-return-sheet-form").count(),0);
+      assert.equal(await editor.locator("[data-browser-registration-status]").innerText(),"登録済み（EPSON PLQ-50S）");
+      assert(await editor.locator("[data-plq-note]").isHidden());
+      await editor.getByRole("button",{name:"このPCで試し刷り"}).click();
+      assert.equal(await page.evaluate(()=>testPreviews),2);
+      await assertFit();
+      await page.screenshot({path:path.join(output,"return-printer-shipped-"+width+".png")});
+      const handwritten=await page.evaluate(()=>shippingDocumentReturnSheetForm({status:"accepted",return_waybill:{handling_method:"handwritten"}}));
+      assert.match(handwritten,/ドットプリンタ/);
+      assert.doesNotMatch(handwritten,/<form/);
 
     } finally { await page.close(); }
   }
