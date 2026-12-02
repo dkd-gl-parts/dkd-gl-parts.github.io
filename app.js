@@ -21251,7 +21251,7 @@ function shippingDocumentReturnWaybillHtml(order) {
     "<button type='button' id='shipping-document-return-save'" + (shippingDocumentSaving ? " disabled" : "") + ">設定を保存</button></div>" +
     "<div class='shipping-document-waybill-print-row'><div><span>複写伝票の印刷状態</span><strong class='" + esc(printJob ? printJob.status : "") + "'>" + esc(printState) + "</strong></div>" +
     "</div>" +
-    "<p id='shipping-document-return-guidance' class='shipping-document-form-note'>" + esc(printGuidance) + "</p>" + "</div>" + returnPrinterEditorHtml();
+    "<p id='shipping-document-return-guidance' class='shipping-document-form-note'>" + esc(printGuidance) + "</p>" + "</div>" + returnPrinterEditorHtml(order);
 }
 
 var returnLocalCheck = null;
@@ -21366,11 +21366,12 @@ function refreshReturnPrinterSetup() {
   if (form) form.dispatchEvent(new Event("plq-readiness"));
 }
 
-function returnPrinterEditorHtml() {
+function returnPrinterEditorHtml(order) {
   return "<div class='return-printer-editor' id='return-printer-editor' hidden>" + returnPrinterSetupHtml(true) +
     "<label><span>" + esc(t("printer_pc_device")) + "</span><select id='return-printer-queue' disabled></select></label>" +
     "<button type='button' id='return-printer-save' disabled>" + esc(t("printer_pc_save")) + "</button>" +
-    "<button type='button' id='return-printer-download'>" + esc(t("printer_pc_download")) + "</button><span role='status' id='return-printer-result'></span></div>";
+    "<button type='button' id='return-printer-download'>" + esc(t("printer_pc_download")) + "</button><span role='status' id='return-printer-result'></span>" +
+    (order ? shippingDocumentReturnSheetForm(order) : "") + "</div>";
 }
 
 function refreshReturnPrinterEditor(check, state) {
