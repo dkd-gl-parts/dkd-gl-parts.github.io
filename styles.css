@@ -6139,15 +6139,15 @@ body.finished-label-setup-guide-open { overflow: hidden; }
 .finished-label-layout-height::after { bottom: 0; }
 .finished-label-layout-height span { position: absolute; top: 50%; left: 1px; padding: 4px 0; background: #eef1f5; font-size: 10px; font-weight: 800; line-height: 1; writing-mode: vertical-rl; transform: translateY(-50%); }
 .finished-label-layout-preview { grid-column: 2; grid-row: 2; width: 450px; height: 200px; box-shadow: 0 5px 16px rgba(20, 30, 46, .17); background: #fff; }
-.finished-label-layout-preview .serial-label { width: 450px; height: 200px; overflow: hidden; border: 2px solid #000; padding: 7px 8px; background: #fff; color: #000; font-family: Arial, "Noto Sans JP", sans-serif; }
+.finished-label-layout-preview .serial-label { width: 450px; height: 200px; overflow: hidden; border: 2px solid #000; padding: 7px 7.5px 7px 30px; background: #fff; color: #000; font-family: Arial, "Noto Sans JP", sans-serif; }
 .finished-label-layout-preview .serial-label-head { display: flex; align-items: center; justify-content: space-between; height: 31px; border-bottom: 2px solid #000; line-height: 1; }
 .finished-label-layout-preview .serial-label-head strong { font-size: 18px; font-weight: 900; letter-spacing: .11em; }
-.finished-label-layout-preview .serial-label-head span { font-size: 11px; font-weight: 900; letter-spacing: .08em; }
-.finished-label-layout-preview .serial-label-body { display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: 8px; align-items: center; height: 149px; }
-.finished-label-layout-preview .serial-label-qr { display: block; width: 130px; height: 130px; image-rendering: pixelated; }
+.finished-label-layout-preview .serial-label-head span { margin-right: -2.5px; font-size: 11px; font-weight: 900; letter-spacing: .08em; }
+.finished-label-layout-preview .serial-label-body { display: grid; grid-template-columns: 119px minmax(0, 1fr); gap: 25px; align-items: center; height: 149px; }
+.finished-label-layout-preview .serial-label-qr { display: block; width: 119px; height: 119px; image-rendering: pixelated; }
 .finished-label-layout-preview .serial-label-copy { min-width: 0; overflow: hidden; }
 .finished-label-layout-preview .serial-label-field-name { font-size: 9px; font-weight: 900; letter-spacing: .09em; line-height: 1; }
-.finished-label-layout-preview .serial-label-product { overflow: hidden; margin-top: 4px; font-size: 20px; font-weight: 900; line-height: 1.05; text-overflow: ellipsis; white-space: nowrap; }
+.finished-label-layout-preview .serial-label-product { overflow: hidden; margin-top: 4px; font-size: 20px; font-weight: 900; line-height: 1.05; text-overflow: ellipsis; white-space: normal; overflow-wrap: anywhere; }
 .finished-label-layout-preview .serial-label-product.compact { font-size: 17px; letter-spacing: -.02em; }
 .finished-label-layout-preview .serial-label-product.long { font-size: 14px; letter-spacing: -.035em; }
 .finished-label-layout-preview .serial-label-rule { margin: 8px 0 7px; border-top: 2px solid #000; }

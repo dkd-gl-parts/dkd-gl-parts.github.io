@@ -52,7 +52,7 @@ body {
   height: 18.5mm;
   overflow: hidden;
   border: 0;
-  padding: .9mm .75mm .25mm;
+  padding: .9mm .75mm .25mm 3mm;
   background: #fff;
   break-after: page;
   page-break-after: always;
@@ -79,6 +79,7 @@ body {
 }
 
 .serial-label-head span {
+  margin-right: -.25mm;
   font-size: 4.2pt;
   font-weight: 900;
   letter-spacing: .08em;
@@ -86,8 +87,8 @@ body {
 
 .serial-label-body {
   display: grid;
-  grid-template-columns: 12.5mm minmax(0, 1fr);
-  gap: .7mm;
+  grid-template-columns: 11.9mm minmax(0, 1fr);
+  gap: 2.5mm;
   align-items: center;
   height: 14mm;
 }
@@ -118,7 +119,8 @@ body {
   font-weight: 900;
   line-height: 1.05;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .serial-label-product.compact {

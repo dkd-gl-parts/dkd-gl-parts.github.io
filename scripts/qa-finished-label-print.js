@@ -24,7 +24,7 @@ function fixtureFiles() {
   const script = app.slice(translations.start, translations.end) + "\n" + [
     "saveFinishedLabelIssue", "readFinishedLabelRecord", "finishedLabelValue", "setFinishedLabelValue",
     "resetFinishedLabelForm", "setFinishedLabelPrintMode", "renderFinishedLabelStockOption", "finishedLabelSkipStock", "userCompanyCode", "renderFinishedLabelIssuedResult", "openFinishedLabelPrintPreview", "buildFinishedLabelPrintHtml",
-    "buildFinishedLabelMarkup", "finishedLabelOutputText"
+    "finishedProductSerialQrDataUrl", "buildFinishedLabelMarkup", "finishedLabelOutputText"
   ].map(fn).join("\n") + "\n" + String.raw`
 var qaLang = new URLSearchParams(location.search).get('lang') || 'ja';
 var qaCompany = new URLSearchParams(location.search).get('company') || 'daiko';
@@ -55,7 +55,6 @@ async function writeLog(...args) { qaLogs.push(args); }
 async function loadFinishedLabelHistory() { qaHistory++; }
 function showDcatsAutoNotice(message) { qaNotices.push(message); }
 function finishedLabelMobilePrintErrorText(e) { return e.message; }
-function finishedProductSerialQrDataUrl() { return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='; }
 function printFinishedLabelWindowWhenReady() { qaPrints++; }
 window.alert = message => qaAlerts.push(message);
 window.open = () => qaMode === 'blocked' ? null : ({closed:false,qaHtml:'',close(){this.closed=true;},document:{open(){},write(text){if(qaMode==='print-error' && text.includes("<main class='serial-labels'>"))throw new Error('synthetic print error');window.qaPrintedHtml=text;},close(){}}});
@@ -82,11 +81,44 @@ renderFinishedLabelStockOption(true);
 window.qaReady = true;
 `;
   return {
-    "/": { type: "text/html; charset=utf-8", body: '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body>' + screen + '<script src="/fixture.js"></script></body></html>' },
+    "/": { type: "text/html; charset=utf-8", body: '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body>' + screen + '<script src="/vendor/qrcode.min.js"></script><script src="/fixture.js"></script></body></html>' },
+    "/vendor/qrcode.min.js": { type: "application/javascript", body: fs.readFileSync(path.join(root, "vendor/qrcode.min.js")) },
     "/fixture.js": { type: "application/javascript; charset=utf-8", body: script },
     "/styles.css": { type: "text/css", body: fs.readFileSync(path.join(root, "styles.css")) },
     "/print.css": { type: "text/css", body: fs.readFileSync(path.join(root, "print.css")) }
   };
+}
+
+
+async function verifySerialLabelGeometry(browser, base, out) {
+  const page = await browser.newPage();
+  try {
+    await page.goto(base);
+    const labels = await page.evaluate(() => ["G0102-10056", "W".repeat(24)].map((part, i) =>
+      buildFinishedLabelMarkup("M2026-000000" + (i + 1), part)).join(""));
+    await page.setContent('<link rel="stylesheet" href="' + base + '/print.css"><main class="serial-labels">' + labels + '</main>');
+    await page.emulateMedia({ media: "print" });
+    const sizes = await page.locator(".serial-label").evaluateAll(nodes => nodes.map(node => {
+      const rect = selector => node.querySelector(selector).getBoundingClientRect();
+      const frame = node.getBoundingClientRect(), qr = rect(".serial-label-qr");
+      const copy = rect(".serial-label-copy"), id = rect(".serial-label-head span");
+      const product = node.querySelector(".serial-label-product");
+      return { left: qr.left - frame.left, gap: copy.left - qr.right, qr: qr.width,
+        right: frame.right - id.right, bottom: frame.bottom - copy.bottom,
+        fits: product.scrollWidth <= product.clientWidth + 1 };
+    }));
+    for (const size of sizes) {
+      const mm = 96 / 25.4;
+      assert(size.left >= 2.95 * mm && size.gap >= 2.45 * mm);
+      assert(Math.abs(size.qr - 11.9 * mm) < 0.1);
+      assert(size.right > 0 && size.bottom >= 0 && size.fits);
+    }
+    const pdf = await page.pdf({ path: path.join(out, "finished-serial-labels.pdf"), preferCSSPageSize: true });
+    assert.equal((pdf.toString("latin1").match(/\/Type\s*\/Page\b/g) || []).length, 2);
+    await page.screenshot({ path: path.join(out, "finished-serial-labels.png") });
+  } finally {
+    await page.close();
+  }
 }
 
 async function run() {
@@ -104,6 +136,7 @@ async function run() {
     await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
     browser = await chromium.launch({ headless: true });
     const base = "http://127.0.0.1:" + server.address().port;
+    await verifySerialLabelGeometry(browser, base, out);
     for (const [width, height] of [[1440,900],[1280,720],[1024,768],[390,844],[320,640]]) {
       for (const lang of ["ja", "en", "zh"]) {
        for (const company of ["daiko", "gltek"]) {
