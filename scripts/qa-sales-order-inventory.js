@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=21#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=22#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=21#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=22#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -559,7 +559,7 @@ async function verifyCancelledOrderVisibility(browser, output) {
   const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const screen = html.match(/<div id="screen-sales-order-mgmt"[\s\S]*?\n<\/div>/)[0];
-  const names = new Set(["loadSalesOrders", "salesOrderListStatus", "salesOrderDashboardStage", "salesOrderDashboardCounts", "renderSalesOrderDashboard", "renderSalesOrderList", "salesOrderListRowHtml", "clearSalesOrderDetailSelection", "salesOrderAccountingApplies", "salesOrderAccountingStatus", "selectSalesOrderDashboardStatus"]);
+  const names = new Set(["loadSalesOrders", "salesOrderListStatus", "salesOrderDashboardStage", "salesOrderDashboardCounts", "renderSalesOrderDashboard", "renderSalesOrderList", "salesOrderListRowHtml", "clearSalesOrderDetailSelection", "salesOrderAccountingApplies", "salesOrderAccountingStatus", "selectSalesOrderDashboardStatus", "refreshSalesOrderManagement", "loadSalesOrderDashboard", "fetchSalesOrderShipmentDay", "loadSalesOrderShipmentDay", "renderSalesOrderShipmentDay", "salesOrderTokyoToday"]);
   const source = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && names.has(n.id.name)).map(n => app.slice(n.start,n.end));
   assert.equal(source.length, names.size);
   for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
@@ -571,8 +571,14 @@ async function verifyCancelledOrderVisibility(browser, output) {
       await page.evaluate(() => {
         document.querySelector(".screen").classList.add("active");
         const rows = ["cancelled","cancelled","shipping_ready","shipping_ready","shipping_ready","completed"].map((status,i) => ({id:i+1, status, sales_management_status:"registered", customer_name:"QA"}));
-        Object.assign(window, {salesOrderDashboardRows:rows, salesOrderDashboardLoading:false, salesOrderDashboardError:"", salesOrderSelectedId:1, salesOrderDetail:{id:1}, salesOrderDetailSeq:0, salesOrderListSeq:0, salesOrderRows:[], salesOrderCheckedIdsState:new Set(),
-          sb:{rpc:async (_,q)=>({data:rows.filter(row=>(!q.target_status || q.target_status===row.status) && (!q.target_search || String(row.id)===q.target_search))})},
+        Object.assign(window, {salesOrderDashboardSeq:0, salesOrderShipmentDayStage:"all",salesOrderDashboardRows:rows, salesOrderDashboardLoading:false, salesOrderDashboardError:"", salesOrderSelectedId:1, salesOrderDetail:{id:1}, salesOrderDetailSeq:0, salesOrderListSeq:0, salesOrderRows:[], salesOrderCheckedIdsState:new Set(),
+          sb:{rpc:async (name,q)=>{
+            if (name==="get_sales_order_detail") return {data:{id:7,status:"shipped",customer_name:"QA"}};
+            if (name==="get_sales_order_accounting_status") return {data:{sales_management_status:"not_exported"}};
+            return {data:rows.filter(row=>(!q.target_status || q.target_status===row.status) && (!q.target_search || String(row.id)===q.target_search))};
+          },from:()=>{let start,end;return {select(){return this},eq(){return this},gte(k,v){start=v;return this},lt(k,v){end=v;return this},gt(){return this},order(){return this},limit(){
+            return {data:[{id:1,order_id:6,at:"2026-12-01T15:00:00.000Z"},{id:2,order_id:6,at:"2026-12-02T14:00:00.000Z"},{id:3,order_id:7,at:"2026-12-01T14:59:59.999Z"}].filter(r=>r.at>=start&&r.at<end)};
+          }}}},
           t:String, esc:String, customerOrderCurrency:()=>"¥0", customerOrderSourceBadgeHtml:()=>"", salesOrderNextOperationLabel:row=>row.status,
           canManageSalesOrders:()=>true, salesOrderCanStartClaim:()=>false, updateSalesOrderSelectionButtons:()=>{}, renderSalesOrderDetail:()=>{},
           salesOrderListSearch:()=>document.getElementById("sales-order-search").value});
@@ -580,6 +586,27 @@ async function verifyCancelledOrderVisibility(browser, output) {
       });
       const tile = key => page.locator('[data-sales-order-dashboard-status="'+key+'"]');
       const rowIds = () => page.locator("[data-sales-order-open]").evaluateAll(rows=>rows.map(row=>row.dataset.salesOrderOpen));
+      const date = page.locator("#sales-order-shipment-day");
+      assert.equal(await page.locator("#sales-order-status").inputValue(),"shipment_day");
+      assert.equal(await page.evaluate(()=>salesOrderTokyoToday(new Date("2026-12-01T15:00:00Z"))),"2026-12-02");
+      await date.fill("2026-12-02");
+      await page.evaluate(()=>refreshSalesOrderManagement());
+      assert.deepEqual(await rowIds(), ["6"]);
+      assert.equal(await tile("all").locator("[data-sales-order-dashboard-count]").innerText(),"1");
+      assert.equal(await tile("sales_registered").locator("[data-sales-order-dashboard-count]").innerText(),"1");
+      for (const id of ["sales-order-shipment-day","sales-order-status","sales-order-reload"]) {
+        const box = await page.locator("#"+id).boundingBox();
+        assert(box && box.width > 0 && box.x >= 0 && box.x + box.width <= width + 1, id+" fits "+width);
+      }
+      await page.screenshot({path:path.join(output,"shipment-day-"+width+".png")});
+      await date.fill("2026-12-01");
+      await page.evaluate(()=>refreshSalesOrderManagement());
+      assert.deepEqual(await rowIds(), ["7"]);
+      await date.fill("2026-12-03");
+      await page.evaluate(()=>refreshSalesOrderManagement());
+      assert.deepEqual(await rowIds(), []);
+      await page.locator("#sales-order-status").selectOption("all");
+      await page.evaluate(()=>refreshSalesOrderManagement());
       await tile("all").click();
       assert.deepEqual(await rowIds(), ["3","4","5","6"]);
       assert.equal(await tile("all").locator("[data-sales-order-dashboard-count]").innerText(), "4");

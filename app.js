@@ -518,6 +518,9 @@ var TRANSLATIONS = {
     sales_order_id_label: "受注ID",
     claim_case_mgmt_title: "受付管理",
     claim_case_mgmt_desc: "連絡メモ・問い合わせ・クレームを受け付け、必要に応じて代替対応へ進みます。",
+    sales_order_shipment_count: "出荷登録件数",
+    sales_order_workflow_heading: "業務状況",
+    sales_order_shipment_load_error: "出荷登録の一覧を読み込めませんでした。",
     sales_order_mgmt_title: "受注・出荷管理",
     fax_order_help_popup_blocked: "ヘルプの別ウィンドウを開けませんでした。ブラウザでこのサイトのポップアップを許可して、もう一度［ヘルプ］を押してください。",
     sales_order_internal_print_timing: "受注書（出荷指示書）は、保証書などと一緒に印刷時に発行します。",
@@ -3568,6 +3571,9 @@ var TRANSLATIONS = {
     sales_order_id_label: "Order ID",
     claim_case_mgmt_title: "Reception management",
     claim_case_mgmt_desc: "Record customer contacts and inquiries, then continue to replacement handling when needed.",
+    sales_order_shipment_count: "Registered shipments",
+    sales_order_workflow_heading: "Order status",
+    sales_order_shipment_load_error: "Could not load registered shipments.",
     sales_order_mgmt_title: "Orders / Shipping",
     fax_order_help_popup_blocked: "The help window could not be opened. Allow pop-ups for this site, then select Help again.",
     sales_order_internal_print_timing: "The order / shipment instruction is issued with the warranty and other documents when printing.",
@@ -6562,6 +6568,9 @@ var TRANSLATIONS = {
     sales_order_id_label: "订单ID",
     claim_case_mgmt_title: "受理管理",
     claim_case_mgmt_desc: "记录客户联系、咨询与投诉，并在需要时转入替换处理。",
+    sales_order_shipment_count: "已登记发货数",
+    sales_order_workflow_heading: "业务状态",
+    sales_order_shipment_load_error: "无法加载发货登记。",
     sales_order_mgmt_title: "订单・出货管理",
     fax_order_help_popup_blocked: "无法打开帮助窗口。请允许此网站弹出窗口，然后重新点击帮助。",
     sales_order_internal_print_timing: "订单（出货指示书）将在打印时与保修书等一起签发。",
@@ -9280,7 +9289,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1427";
+var APP_VERSION       = "v1.1.1428";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -9666,6 +9675,7 @@ var SHIPPING_CARRIER_BRANDS = {
 };
 var salesOrderRows = [];
 var salesOrderDashboardRows = [];
+var salesOrderShipmentDayStage = "all";
 var salesOrderDashboardSeq = 0;
 var salesOrderDashboardLoading = false;
 var salesOrderDashboardError = "";
@@ -16479,10 +16489,15 @@ function renderSalesOrderDashboard() {
   if (!dashboard || !summary) return;
   var counts = salesOrderDashboardCounts();
   var activeStatus = salesOrderListStatus();
+  var dayMode = activeStatus === "shipment_day";
+  if (dayMode) activeStatus = salesOrderShipmentDayStage;
+  var title = document.getElementById("sales-order-dashboard-title");
+  if (title) title.textContent = dayMode ? t("sales_order_shipment_count") : t("sales_order_workflow_heading");
   dashboard.classList.toggle("loading", salesOrderDashboardLoading);
   dashboard.classList.toggle("error", !!salesOrderDashboardError);
   if (salesOrderDashboardLoading) summary.textContent = "集計中";
   else if (salesOrderDashboardError) summary.textContent = "集計できませんでした";
+  else if (dayMode) summary.textContent = document.getElementById("sales-order-shipment-day").value + " / " + counts.all + "件";
   else summary.textContent = "当日業務 " + counts.work_queue + "件 / 売上未処理 " + counts.sales_pending + "件";
   dashboard.querySelectorAll("[data-sales-order-dashboard-status]").forEach(function(button) {
     var status = button.dataset.salesOrderDashboardStatus || "all";
@@ -16519,7 +16534,87 @@ async function loadSalesOrderDashboard() {
   renderSalesOrderDashboard();
 }
 
+function salesOrderTokyoToday(now) {
+  return new Date((now || new Date()).getTime() + 9 * 3600000).toISOString().slice(0, 10);
+}
+
+async function fetchSalesOrderShipmentDay(day, requestSeq) {
+  var start = new Date(day + "T00:00:00+09:00");
+  var end = new Date(start.getTime() + 86400000);
+  var ids = new Set();
+  var afterId = 0;
+  while (requestSeq === salesOrderListSeq) {
+    var page = await sb.from("customer_order_dispatches").select("id,order_id")
+      .eq("status", "shipped").gte("shipped_at", start.toISOString()).lt("shipped_at", end.toISOString())
+      .gt("id", afterId).order("id").limit(200);
+    if (page.error) throw page.error;
+    page.data.forEach(function(row) { ids.add(String(row.order_id)); });
+    if (page.data.length < 200) break;
+    afterId = page.data[page.data.length - 1].id;
+  }
+  if (!ids.size || requestSeq !== salesOrderListSeq) return [];
+  var recent = await sb.rpc("list_sales_orders", { target_status: null, target_search: null, target_limit: 300 });
+  if (recent.error) throw recent.error;
+  var data = recent.data || {};
+  var rows = (Array.isArray(data) ? data : data.orders || []).filter(function(row) { return ids.delete(String(row.id)); });
+  // An older order can ship today even when it is outside the recent order list.
+  var missing = Array.from(ids);
+  for (var i = 0; i < missing.length && requestSeq === salesOrderListSeq; i += 8) {
+    var older = await Promise.all(missing.slice(i, i + 8).map(async function(id) {
+      var results = await Promise.all(["get_sales_order_detail", "get_sales_order_accounting_status"].map(function(name) {
+        return sb.rpc(name, { target_order_id: id });
+      }));
+      if (results[0].error || results[1].error) throw results[0].error || results[1].error;
+      var order = Array.isArray(results[0].data) ? results[0].data[0] : results[0].data;
+      var accounting = Array.isArray(results[1].data) ? results[1].data[0] : results[1].data;
+      return order && Object.assign({}, order, { sales_management_status: accounting && accounting.sales_management_status });
+    }));
+    rows = rows.concat(older);
+  }
+  return rows.filter(salesOrderAccountingApplies);
+}
+
+function renderSalesOrderShipmentDay() {
+  salesOrderRows = salesOrderDashboardRows.filter(function(order) {
+    return salesOrderShipmentDayStage === "all" || salesOrderDashboardStage(order) === salesOrderShipmentDayStage;
+  });
+  salesOrderCheckedIdsState = new Set();
+  if (!salesOrderDashboardLoading && (salesOrderDetail || salesOrderSelectedId != null) && !salesOrderRows.some(function(row) { return String(row.id) === String(salesOrderSelectedId); })) clearSalesOrderDetailSelection();
+  renderSalesOrderDashboard();
+  renderSalesOrderList();
+}
+
+async function loadSalesOrderShipmentDay(input) {
+  var requestSeq = ++salesOrderListSeq;
+  salesOrderDashboardSeq += 1;
+  salesOrderDashboardLoading = true;
+  salesOrderDashboardError = "";
+  salesOrderDashboardRows = [];
+  renderSalesOrderShipmentDay();
+  if (!input.value) input.value = salesOrderTokyoToday();
+  try {
+    var rows = await fetchSalesOrderShipmentDay(input.value, requestSeq);
+    if (requestSeq !== salesOrderListSeq) return;
+    salesOrderDashboardRows = rows;
+  } catch (error) {
+    if (requestSeq !== salesOrderListSeq) return;
+    salesOrderDashboardError = t("sales_order_shipment_load_error");
+  }
+  salesOrderDashboardLoading = false;
+  renderSalesOrderShipmentDay();
+  if (salesOrderDashboardError) {
+    var list = document.getElementById("sales-order-list");
+    if (list) list.textContent = salesOrderDashboardError;
+  }
+}
+
 async function refreshSalesOrderManagement() {
+  var input = document.getElementById("sales-order-shipment-day");
+  var search = document.getElementById("sales-order-search");
+  var dayMode = salesOrderListStatus() === "shipment_day";
+  if (input) input.hidden = !dayMode;
+  if (search) search.hidden = dayMode;
+  if (dayMode) return loadSalesOrderShipmentDay(input);
   await Promise.all([loadSalesOrders(), loadSalesOrderDashboard()]);
 }
 
@@ -16527,6 +16622,11 @@ function selectSalesOrderDashboardStatus(status) {
   var select = document.getElementById("sales-order-status");
   var search = document.getElementById("sales-order-search");
   if (!select || !Array.from(select.options).some(function(option) { return option.value === status; })) return;
+  if (select.value === "shipment_day") {
+    salesOrderShipmentDayStage = status;
+    renderSalesOrderShipmentDay();
+    return;
+  }
   select.value = status;
   if (search) search.value = "";
   renderSalesOrderDashboard();
@@ -18074,7 +18174,13 @@ async function enterSalesOrderMgmt(options) {
       ? options.order.order_number
       : String(salesOrderSelectedId);
     if (orderStatus) orderStatus.value = "all";
-  } else if (orderStatus) orderStatus.value = "work_queue";
+  } else {
+    if (orderStatus) orderStatus.value = "shipment_day";
+    if (orderSearch) orderSearch.value = "";
+  }
+  salesOrderShipmentDayStage = "all";
+  var shipmentDay = document.getElementById("sales-order-shipment-day");
+  if (shipmentDay) shipmentDay.value = salesOrderTokyoToday();
   var slipReaderButton = document.getElementById("sales-order-slips-readonly");
   if (slipReaderButton) slipReaderButton.hidden = !canReadSalesSlips();
   var newOrderButton = document.getElementById("sales-order-new-internal-order");
@@ -62835,7 +62941,14 @@ document.getElementById("shipping-document-b2-reissue-overlay").addEventListener
 });
 document.getElementById("sales-order-reload").addEventListener("click", refreshSalesOrderManagement);
 document.getElementById("sales-order-search").addEventListener("keydown", function(e) { if (e.key === "Enter") refreshSalesOrderManagement(); });
-document.getElementById("sales-order-status").addEventListener("change", loadSalesOrders);
+document.getElementById("sales-order-status").addEventListener("change", function() {
+  salesOrderShipmentDayStage = "all";
+  refreshSalesOrderManagement();
+});
+document.getElementById("sales-order-shipment-day").addEventListener("change", function() {
+  salesOrderShipmentDayStage = "all";
+  refreshSalesOrderManagement();
+});
 document.querySelectorAll("[data-sales-order-dashboard-status]").forEach(function(button) {
   button.addEventListener("click", function() { selectSalesOrderDashboardStatus(button.dataset.salesOrderDashboardStatus || "all"); });
 });
