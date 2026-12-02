@@ -1422,7 +1422,7 @@ var TRANSLATIONS = {
     finished_shipping_ordered_part: "受注品番 {part}",
     finished_shipping_exact_assigned: " を割り当てました。",
     finished_shipping_compatible_assigned: " を互換品として割り当てました。",
-    finished_shipping_all_verified: "ピッキングが完了しました。送り状番号を登録して、最終の出荷確定へ進んでください。",
+    finished_shipping_all_verified: "ピッキング完了。続けるには次の出荷指示書を読み取ってください。",
     finished_shipping_unit_list: "割当済み製造シリアル",
     finished_shipping_no_units: "割り当て済みの製造シリアルはありません。",
     sales_order_dispatch_serials: "照合済みシリアル番号",
@@ -4472,7 +4472,7 @@ var TRANSLATIONS = {
     finished_shipping_ordered_part: "Ordered part {part}",
     finished_shipping_exact_assigned: " assigned.",
     finished_shipping_compatible_assigned: " assigned as a compatible product.",
-    finished_shipping_all_verified: "Picking is complete. Register the waybill numbers, then continue to final shipment confirmation.",
+    finished_shipping_all_verified: "Picking complete. Scan the next dispatch instruction to continue.",
     finished_shipping_unit_list: "Assigned Manufacturing Serials",
     finished_shipping_no_units: "No manufacturing serial has been assigned.",
     sales_order_dispatch_serials: "Verified Serial Numbers",
@@ -7533,7 +7533,7 @@ var TRANSLATIONS = {
     finished_shipping_ordered_part: "订单品号 {part}",
     finished_shipping_exact_assigned: " 已分配。",
     finished_shipping_compatible_assigned: " 已作为互换品分配。",
-    finished_shipping_all_verified: "拣货已完成。请登记运单编号后进行最终出货确认。",
+    finished_shipping_all_verified: "拣货完成。请扫描下一张出货指示单继续。",
     finished_shipping_unit_list: "已分配制造序列号",
     finished_shipping_no_units: "尚未分配制造序列号。",
     sales_order_dispatch_serials: "已核对序列号",
@@ -9280,7 +9280,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1424";
+var APP_VERSION       = "v1.1.1425";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -9500,6 +9500,8 @@ var finishedShipmentHistoryRows = [];
 var finishedShipmentPickingHistoryRows = [];
 var finishedShipmentHistoryError = "";
 var finishedShipmentSaving = false;
+var finishedShipmentLoadSequence = 0;
+var finishedShipmentLoading = false;
 var finishedShipmentPickingBlocked = false;
 var finishedShipmentOrderContext = null;
 var finishedShipmentOrderAssignments = [];
@@ -40931,7 +40933,9 @@ async function openFinishedShipmentCamera(target) {
 }
 
 async function loadFinishedShipmentDispatch() {
-  if (!canManageFinishedProductShipping() || !canManageSalesOrders()) return;
+  if (!canManageFinishedProductShipping() || !canManageSalesOrders() || finishedShipmentSaving) return;
+  var sequence = ++finishedShipmentLoadSequence;
+  finishedShipmentLoading = false;
   var input = document.getElementById("finished-shipment-dispatch-input");
   var dispatchNumber = String(input ? input.value : "").trim().toUpperCase();
   setFinishedShipmentMessage("finished-shipment-dispatch-message", "", false);
@@ -40943,7 +40947,15 @@ async function loadFinishedShipmentDispatch() {
     if (input) input.select();
     return;
   }
-  var result = await sb.rpc("get_sales_order_dispatch", { target_dispatch_number: dispatchNumber });
+  finishedShipmentLoading = true;
+  var result;
+  try {
+    result = await sb.rpc("get_sales_order_dispatch", { target_dispatch_number: dispatchNumber });
+  } catch (error) {
+    result = { error: error };
+  }
+  if (sequence !== finishedShipmentLoadSequence) return;
+  finishedShipmentLoading = false;
   if (result.error) {
     refreshFinishedShipmentContext(null);
     closeFinishedShipmentCandidates();
@@ -40952,6 +40964,14 @@ async function loadFinishedShipmentDispatch() {
     return;
   }
   var order = Array.isArray(result.data) ? (result.data[0] || null) : result.data;
+  var previous = finishedShipmentDispatch();
+  if (!previous || previous.dispatch_number !== dispatchNumber) {
+    var note = document.getElementById("finished-shipment-note");
+    if (note) note.value = "";
+    var shippedOn = document.getElementById("finished-shipment-shipped-on");
+    if (shippedOn) shippedOn.value = new Date().toISOString().slice(0, 10);
+    setFinishedShipmentSaveMessage("", false);
+  }
   setFinishedShipmentPickingBlocked(false);
   refreshFinishedShipmentContext(order);
   closeFinishedShipmentCandidates();
@@ -40969,7 +40989,8 @@ async function loadFinishedShipmentDispatch() {
     false
   );
   var serialInput = document.getElementById("finished-shipment-serial-input");
-  if (serialInput) { serialInput.value = ""; serialInput.focus(); }
+  if (serialInput) serialInput.value = "";
+  focusFinishedShipmentScanner();
   return true;
 }
 
@@ -40994,6 +41015,17 @@ function setFinishedShipmentDispatchLoadVisible(visible) {
   }
   panel.setAttribute("inert", "");
   panel.setAttribute("aria-hidden", "true");
+}
+
+function focusFinishedShipmentScanner() {
+  var dispatch = finishedShipmentDispatch();
+  var next = !dispatch || dispatch.status === "ready" || dispatch.status === "shipped";
+  if (next) setFinishedShipmentDispatchLoadVisible(true);
+  var input = document.getElementById(next ? "finished-shipment-dispatch-input" : "finished-shipment-serial-input");
+  if (input) {
+    input.focus();
+    if (next) input.select();
+  }
 }
 
 async function enterFinishedProductShipping(options) {
@@ -41029,8 +41061,7 @@ async function enterFinishedProductShipping(options) {
   var addButton = document.getElementById("btn-finished-shipment-add-serial");
   if (addButton) addButton.textContent = finishedShipmentOrderContext ? t("finished_shipping_add_serial") : t("btn_search");
   await loadFinishedShipmentHistory();
-  var focusTarget = finishedShipmentOrderContext ? document.getElementById("finished-shipment-serial-input") : dispatchInput;
-  if (focusTarget) focusTarget.focus();
+  focusFinishedShipmentScanner();
 }
 
 async function returnFromFinishedProductShipping() {
@@ -41186,7 +41217,8 @@ async function assignFinishedShipmentSerial(orderItemId, serial, unit) {
   setFinishedShipmentMessage("finished-shipment-scan-message", serial + t(assignedKey) + readyMessage, false);
   if (finishedShipmentCandidateOrderItemId) await loadFinishedShipmentCandidates();
   var input = document.getElementById("finished-shipment-serial-input");
-  if (input) { input.value = ""; input.focus(); }
+  if (input) input.value = "";
+  focusFinishedShipmentScanner();
   return true;
 }
 
@@ -41287,7 +41319,8 @@ async function renderFinishedShipmentLookup(unit, pickingResult) {
 }
 
 async function addFinishedShipmentSerial() {
-  if (!canManageFinishedProductShipping()) return;
+  if (!canManageFinishedProductShipping() || finishedShipmentLoading || finishedShipmentSaving) return;
+  var sequence = finishedShipmentLoadSequence;
   var input = document.getElementById("finished-shipment-serial-input");
   var serial = normalizeFinishedShipmentSerial(input ? input.value : "");
   var dispatch = finishedShipmentDispatch();
@@ -41311,6 +41344,7 @@ async function addFinishedShipmentSerial() {
     .select("id,manufacturing_serial,dkd_shohin_id,product_variant_id,product_kind,product_category,product_no,gltek_part_number,genuine_part_number,manufacturer_part_number,manufacturer,status,manufactured_at")
     .eq("manufacturing_serial", serial)
     .maybeSingle();
+  if (sequence !== finishedShipmentLoadSequence) return;
   if (r.error || !r.data) {
     if (dispatch) setFinishedShipmentPickingBlocked(true);
     setFinishedShipmentMessage("finished-shipment-scan-message", t("finished_shipping_serial_not_found"), true);
@@ -41397,6 +41431,7 @@ async function saveFinishedProductShipment() {
     refreshFinishedShipmentContext(result);
     closeFinishedShipmentCandidates();
     setFinishedShipmentSaveMessage(t("finished_shipping_saved"), false);
+    focusFinishedShipmentScanner();
     await loadFinishedShipmentHistory();
   } catch (e) {
     console.warn("finished-product shipment save failed", e);
