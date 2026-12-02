@@ -1394,7 +1394,7 @@ var TRANSLATIONS = {
     finished_shipping_dispatch_scan_title: "出荷指示書を読取",
     finished_shipping_dispatch_scan_ph: "QRを読取、または出荷指示番号を入力",
     finished_shipping_load_dispatch: "読込",
-    finished_shipping_dispatch_scan_hint: "スマホでは「カメラ」を押して読み取れます。出荷指示番号の手入力も可能です。",
+    finished_shipping_dispatch_scan_hint: "出荷指示書と商品シリアルは［連続スキャン］で順に読み取れます。",
     finished_shipping_dispatch_required: "出荷指示書を読み取るか、出荷指示番号を入力してください。",
     finished_shipping_dispatch_loaded: "出荷指示を読み込みました。商品の製造シリアルを照合してください。",
     finished_shipping_dispatch_resumed: "出荷指示を再読込し、照合済みの製造シリアルを復元しました。",
@@ -1403,6 +1403,13 @@ var TRANSLATIONS = {
     finished_shipping_scan_ph: "QRを読取、または MYYYY-NNNNNNN を入力",
     finished_shipping_add_serial: "追加",
     finished_shipping_scan_hint: "出荷指示の読込後に製造シリアルを照合します。指示未読込時は保証情報を照会できます。",
+    finished_shipping_instruction_missing: "この番号の出荷指示書が見つかりません。",
+    finished_shipping_pick_again: "出荷指示書をもう一度読み取ってください。",
+    finished_shipping_pick_partial: "続きの商品は同じ出荷指示書から照合してください。",
+    finished_shipping_pick_unknown: "登録結果を確認できません。指示書を再読込して割当済みシリアルを確認してください。",
+    finished_shipping_pick_camera: "連続スキャン",
+    finished_shipping_lookup_camera: "保証照会のみ",
+    finished_shipping_lookup_error: "商品情報を取得できません。",
     finished_shipping_camera_button: "カメラ",
     finished_shipping_camera_title: "カメラでコードを読取",
     finished_shipping_camera_dispatch_prompt: "読み取るQRコードだけが枠内に入るように合わせてください。",
@@ -4447,7 +4454,7 @@ var TRANSLATIONS = {
     finished_shipping_dispatch_scan_title: "Scan Shipment Instruction",
     finished_shipping_dispatch_scan_ph: "Scan QR or enter dispatch number",
     finished_shipping_load_dispatch: "Load",
-    finished_shipping_dispatch_scan_hint: "On a phone, select Camera to scan. You can also enter the dispatch number manually.",
+    finished_shipping_dispatch_scan_hint: "Use Continuous scan for the instruction and product serial.",
     finished_shipping_dispatch_required: "Scan a shipment instruction or enter its dispatch number.",
     finished_shipping_dispatch_loaded: "Shipment instruction loaded. Verify each manufacturing serial.",
     finished_shipping_dispatch_resumed: "Shipment instruction reloaded and verified manufacturing serials restored.",
@@ -4456,6 +4463,13 @@ var TRANSLATIONS = {
     finished_shipping_scan_ph: "Scan QR or enter MYYYY-NNNNNNN",
     finished_shipping_add_serial: "Add",
     finished_shipping_scan_hint: "After loading a shipment instruction, verify manufacturing serials. Without one, the field looks up warranty information.",
+    finished_shipping_instruction_missing: "Shipment instruction not found.",
+    finished_shipping_pick_again: "Scan the shipment instruction again.",
+    finished_shipping_pick_partial: "Scan the same instruction for the remaining items.",
+    finished_shipping_pick_unknown: "Assignment result unknown. Reload the instruction and check its assigned serials.",
+    finished_shipping_pick_camera: "Continuous scan",
+    finished_shipping_lookup_camera: "Warranty lookup only",
+    finished_shipping_lookup_error: "Could not retrieve the product record.",
     finished_shipping_camera_button: "Camera",
     finished_shipping_camera_title: "Scan with Camera",
     finished_shipping_camera_dispatch_prompt: "Keep only the shipment instruction QR code inside the frame.",
@@ -7511,7 +7525,7 @@ var TRANSLATIONS = {
     finished_shipping_dispatch_scan_title: "扫描出货指示书",
     finished_shipping_dispatch_scan_ph: "扫描QR或输入出货指示编号",
     finished_shipping_load_dispatch: "读取",
-    finished_shipping_dispatch_scan_hint: "使用手机时可点击“相机”扫描，也可以手动输入出货指示编号。",
+    finished_shipping_dispatch_scan_hint: "使用连续扫描依次读取指示单和产品序列号。",
     finished_shipping_dispatch_required: "请扫描出货指示书或输入出货指示编号。",
     finished_shipping_dispatch_loaded: "已读取出货指示，请核对商品制造序列号。",
     finished_shipping_dispatch_resumed: "已重新读取出货指示，并恢复已核对的制造序列号。",
@@ -7520,6 +7534,13 @@ var TRANSLATIONS = {
     finished_shipping_scan_ph: "扫描QR或输入 MYYYY-NNNNNNN",
     finished_shipping_add_serial: "添加",
     finished_shipping_scan_hint: "读取出货指示后核对制造序列号。未读取指示时用于查询保修信息。",
+    finished_shipping_instruction_missing: "找不到此出货指示单。",
+    finished_shipping_pick_again: "请重新扫描出货指示单。",
+    finished_shipping_pick_partial: "请重新扫描同一指示单，核对剩余商品。",
+    finished_shipping_pick_unknown: "登记结果未知。请重新读取指示单并确认已分配的序列号。",
+    finished_shipping_pick_camera: "连续扫描",
+    finished_shipping_lookup_camera: "仅查询保修",
+    finished_shipping_lookup_error: "无法获取商品资料。",
     finished_shipping_camera_button: "相机",
     finished_shipping_camera_title: "使用相机扫描",
     finished_shipping_camera_dispatch_prompt: "请确保框内只有一个出货指示书QR码。",
@@ -9289,7 +9310,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1428";
+var APP_VERSION       = "v1.1.1429";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -9511,6 +9532,7 @@ var finishedShipmentHistoryError = "";
 var finishedShipmentSaving = false;
 var finishedShipmentLoadSequence = 0;
 var finishedShipmentLoading = false;
+var finishedShipmentAwaitingInstruction = false;
 var finishedShipmentPickingBlocked = false;
 var finishedShipmentOrderContext = null;
 var finishedShipmentOrderAssignments = [];
@@ -40892,31 +40914,26 @@ function finishedShipmentCameraErrorKey(error) {
   return "finished_shipping_camera_unavailable";
 }
 
-function applyFinishedShipmentCameraResult(rawValue, target, controls) {
-  var value = String(rawValue || "").trim().toUpperCase();
-  var input;
-  if (target === "dispatch") {
-    if (!/^D[0-9]{10}$/.test(value)) {
-      setFinishedShipmentCameraStatus("finished_shipping_camera_invalid_dispatch");
-      return false;
-    }
-    input = document.getElementById("finished-shipment-dispatch-input");
+async function applyFinishedShipmentCameraResult(rawValue, target, session) {
+  var value = normalizeFinishedShipmentSerial(rawValue);
+  var dispatchMode = target === "dispatch";
+  var input = document.getElementById(dispatchMode ? "finished-shipment-dispatch-input" : "finished-shipment-serial-input");
+  input.value = value;
+  if (dispatchMode) {
+    await loadFinishedShipmentDispatch();
   } else {
-    value = normalizeFinishedShipmentSerial(value);
-    if (!/^M[0-9]{4}-[0-9]{7}$/.test(value)) {
-      setFinishedShipmentCameraStatus("finished_shipping_camera_invalid_serial");
-      return false;
-    }
-    input = document.getElementById("finished-shipment-serial-input");
+    await addFinishedShipmentSerial();
   }
-  if (controls) {
-    try { controls.stop(); } catch (_) {}
+  if (session !== finishedShipmentCameraSession) return;
+  if (target === "warranty") {
+    closeFinishedShipmentCamera();
+    return;
   }
-  if (input) input.value = value;
-  closeFinishedShipmentCamera();
-  if (target === "dispatch") loadFinishedShipmentDispatch();
-  else addFinishedShipmentSerial();
-  return true;
+  var message = document.getElementById(dispatchMode ? "finished-shipment-dispatch-message" : "finished-shipment-scan-message");
+  var status = document.getElementById("finished-shipment-camera-status");
+  status.removeAttribute("data-i18n");
+  status.textContent = message.textContent;
+  setFinishedShipmentCameraTarget(finishedShipmentAwaitingInstruction || !finishedShipmentDispatch() ? "dispatch" : "serial");
 }
 
 function finishedShipmentCameraCropRect(video) {
@@ -40949,7 +40966,7 @@ function finishedShipmentCameraCropRect(video) {
   };
 }
 
-function startFinishedShipmentCameraCropScan(reader, video, target, session) {
+function startFinishedShipmentCameraCropScan(readers, video, session) {
   var canvas = document.createElement("canvas");
   var context;
   try {
@@ -40967,8 +40984,10 @@ function startFinishedShipmentCameraCropScan(reader, video, target, session) {
       if (timer) clearTimeout(timer);
     }
   };
-  var scan = function() {
-    if (stopped || session !== finishedShipmentCameraSession || finishedShipmentCameraTarget !== target) return;
+  var lastCode = "";
+  var lastSeen = 0;
+  var scan = async function() {
+    if (stopped || session !== finishedShipmentCameraSession) return;
     var delay = 200;
     try {
       var crop = finishedShipmentCameraCropRect(video);
@@ -40979,12 +40998,19 @@ function startFinishedShipmentCameraCropScan(reader, video, target, session) {
       if (canvas.width !== crop.width) canvas.width = crop.width;
       if (canvas.height !== crop.height) canvas.height = crop.height;
       context.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height);
+      var target = finishedShipmentCameraTarget;
+      var reader = target === "dispatch" ? readers.dispatch : readers.serial;
       var result = reader.decodeFromCanvas(canvas);
       var resultText = typeof result.getText === "function" ? result.getText() : result.text;
-      if (applyFinishedShipmentCameraResult(resultText, target, controls)) return;
+      lastSeen = Date.now();
+      if (resultText && resultText !== lastCode) {
+        lastCode = resultText;
+        await applyFinishedShipmentCameraResult(resultText, target, session);
+      }
       delay = 800;
     } catch (error) {
       var errorName = error && error.name || "";
+      if (errorName === "NotFoundException" && Date.now() - lastSeen > 1200) lastCode = "";
       if (["NotFoundException", "ChecksumException", "FormatException"].indexOf(errorName) < 0) {
         console.warn("Camera scanner decode error", error);
       }
@@ -41008,24 +41034,28 @@ async function improveFinishedShipmentCameraFocus(stream) {
   }
 }
 
+function setFinishedShipmentCameraTarget(target) {
+  finishedShipmentCameraTarget = target;
+  var overlay = document.getElementById("finished-shipment-camera-overlay");
+  var prompt = document.getElementById("finished-shipment-camera-prompt");
+  var key = target === "dispatch" ? "finished_shipping_camera_dispatch_prompt" : "finished_shipping_camera_serial_prompt";
+  prompt.setAttribute("data-i18n", key);
+  prompt.textContent = t(key);
+  overlay.classList.toggle("serial-qr-mode", target !== "dispatch");
+  document.getElementById("finished-shipment-camera-warranty").hidden =
+    target !== "dispatch" || !!finishedShipmentDispatch() || finishedShipmentAwaitingInstruction;
+}
+
 async function openFinishedShipmentCamera(target) {
   if (target !== "dispatch" && target !== "serial") return;
   closeFinishedShipmentCamera();
   finishedShipmentCameraTarget = target;
   var session = ++finishedShipmentCameraSession;
   var overlay = document.getElementById("finished-shipment-camera-overlay");
-  var prompt = document.getElementById("finished-shipment-camera-prompt");
   var video = document.getElementById("finished-shipment-camera-video");
-  var promptKey = target === "dispatch" ? "finished_shipping_camera_dispatch_prompt" : "finished_shipping_camera_serial_prompt";
-  if (prompt) {
-    prompt.setAttribute("data-i18n", promptKey);
-    prompt.textContent = t(promptKey);
-  }
+  setFinishedShipmentCameraTarget(target);
   setFinishedShipmentCameraStatus("finished_shipping_camera_starting");
-  if (overlay) {
-    overlay.classList.toggle("serial-qr-mode", target === "serial");
-    overlay.classList.add("show");
-  }
+  overlay.classList.add("show");
   if (!window.isSecureContext) {
     setFinishedShipmentCameraStatus("finished_shipping_camera_secure_required");
     return;
@@ -41036,16 +41066,17 @@ async function openFinishedShipmentCamera(target) {
   }
   try {
     var zxing = await loadFinishedShipmentCameraLibrary();
-    if (session !== finishedShipmentCameraSession || finishedShipmentCameraTarget !== target) return;
+    if (session !== finishedShipmentCameraSession) return;
     var readerOptions = {
       delayBetweenScanAttempts: 200,
       delayBetweenScanSuccess: 800,
       tryPlayVideoTimeout: 5000
     };
-    var reader = target === "serial"
-      ? new zxing.BrowserQRCodeReader(undefined, readerOptions)
-      : new zxing.BrowserMultiFormatReader(undefined, readerOptions);
-    finishedShipmentCameraReader = reader;
+    var readers = {
+      serial: new zxing.BrowserQRCodeReader(undefined, readerOptions),
+      dispatch: new zxing.BrowserMultiFormatReader(undefined, readerOptions)
+    };
+    finishedShipmentCameraReader = readers.serial;
     var constraints = {
       audio: false,
       video: {
@@ -41055,22 +41086,22 @@ async function openFinishedShipmentCamera(target) {
       }
     };
     var stream = await navigator.mediaDevices.getUserMedia(constraints);
-    if (session !== finishedShipmentCameraSession || finishedShipmentCameraTarget !== target) {
+    if (session !== finishedShipmentCameraSession) {
       stream.getTracks().forEach(function(track) { track.stop(); });
       return;
     }
     video.srcObject = stream;
     await video.play();
-    if (session !== finishedShipmentCameraSession || finishedShipmentCameraTarget !== target) {
+    if (session !== finishedShipmentCameraSession) {
       stream.getTracks().forEach(function(track) { track.stop(); });
       return;
     }
     await improveFinishedShipmentCameraFocus(stream);
-    var controls = startFinishedShipmentCameraCropScan(reader, video, target, session);
+    var controls = startFinishedShipmentCameraCropScan(readers, video, session);
     finishedShipmentCameraControls = controls;
     setFinishedShipmentCameraStatus("finished_shipping_camera_scanning");
   } catch (error) {
-    if (session !== finishedShipmentCameraSession || finishedShipmentCameraTarget !== target) return;
+    if (session !== finishedShipmentCameraSession) return;
     stopFinishedShipmentCameraStream();
     setFinishedShipmentCameraStatus(finishedShipmentCameraErrorKey(error));
   }
@@ -41079,6 +41110,7 @@ async function openFinishedShipmentCamera(target) {
 async function loadFinishedShipmentDispatch() {
   if (!canManageFinishedProductShipping() || !canManageSalesOrders() || finishedShipmentSaving) return;
   var sequence = ++finishedShipmentLoadSequence;
+  finishedShipmentAwaitingInstruction = true;
   finishedShipmentLoading = false;
   var input = document.getElementById("finished-shipment-dispatch-input");
   var dispatchNumber = String(input ? input.value : "").trim().toUpperCase();
@@ -41087,7 +41119,7 @@ async function loadFinishedShipmentDispatch() {
   if (!/^D[0-9]{10}$/.test(dispatchNumber)) {
     refreshFinishedShipmentContext(null);
     closeFinishedShipmentCandidates();
-    setFinishedShipmentMessage("finished-shipment-dispatch-message", t("finished_shipping_dispatch_required"), true);
+    setFinishedShipmentMessage("finished-shipment-dispatch-message", t("finished_shipping_camera_invalid_dispatch"), true);
     if (input) input.select();
     return;
   }
@@ -41100,10 +41132,10 @@ async function loadFinishedShipmentDispatch() {
   }
   if (sequence !== finishedShipmentLoadSequence) return;
   finishedShipmentLoading = false;
-  if (result.error) {
+  if (result.error || !result.data || (Array.isArray(result.data) && !result.data.length)) {
     refreshFinishedShipmentContext(null);
     closeFinishedShipmentCandidates();
-    setFinishedShipmentMessage("finished-shipment-dispatch-message", result.error.message || t("msg_part_err"), true);
+    setFinishedShipmentMessage("finished-shipment-dispatch-message", (result.error && result.error.message) || t("finished_shipping_instruction_missing"), true);
     if (input) input.select();
     return;
   }
@@ -41118,6 +41150,7 @@ async function loadFinishedShipmentDispatch() {
   }
   setFinishedShipmentPickingBlocked(false);
   refreshFinishedShipmentContext(order);
+  finishedShipmentAwaitingInstruction = !finishedShipmentDispatch() || finishedShipmentDispatch().status !== "preparing";
   closeFinishedShipmentCandidates();
   setFinishedShipmentMessage("finished-shipment-scan-message", "", false);
   var lookup = document.getElementById("finished-shipment-lookup");
@@ -41163,7 +41196,7 @@ function setFinishedShipmentDispatchLoadVisible(visible) {
 
 function focusFinishedShipmentScanner() {
   var dispatch = finishedShipmentDispatch();
-  var next = !dispatch || dispatch.status === "ready" || dispatch.status === "shipped";
+  var next = finishedShipmentAwaitingInstruction || !dispatch || dispatch.status === "ready" || dispatch.status === "shipped";
   if (next) setFinishedShipmentDispatchLoadVisible(true);
   var input = document.getElementById(next ? "finished-shipment-dispatch-input" : "finished-shipment-serial-input");
   if (input) {
@@ -41177,6 +41210,7 @@ async function enterFinishedProductShipping(options) {
   if (window.DcatsNineTabs && window.DcatsNineTabs.beforeEnter("finished-product-shipping", options && options.order)) return;
   options = options || {};
   closeFinishedShipmentCamera();
+  finishedShipmentAwaitingInstruction = false;
   finishedShipmentOrderContext = options.order || null;
   finishedShipmentOrderAssignments = [];
   finishedShipmentUnits = [];
@@ -41324,23 +41358,33 @@ function renderFinishedShipmentCandidates() {
 
 async function assignFinishedShipmentSerial(orderItemId, serial, unit) {
   var dispatch = finishedShipmentDispatch();
-  if (!dispatch || !serial || finishedShipmentSaving) return;
+  if (!dispatch || !serial || finishedShipmentSaving || finishedShipmentLoading) return;
+  if (finishedShipmentAwaitingInstruction) return rejectFinishedShipmentPick(serial, t("finished_shipping_dispatch_required"));
   finishedShipmentSaving = true;
   updateFinishedShipmentSaveButtonState();
   setFinishedShipmentMessage("finished-shipment-scan-message", t("loading"), false);
-  var result = await sb.rpc("assign_sales_order_dispatch_serial", {
-    target_dispatch_id: dispatch.id,
-    target_order_item_id: orderItemId || null,
-    target_manufacturing_serial: serial
-  });
-  finishedShipmentSaving = false;
+  var result;
+  try {
+    result = await sb.rpc("assign_sales_order_dispatch_serial", {
+      target_dispatch_id: dispatch.id,
+      target_order_item_id: orderItemId || null,
+      target_manufacturing_serial: serial
+    });
+  } catch (error) {
+    return rejectFinishedShipmentPick(serial, t("finished_shipping_pick_unknown"));
+  } finally {
+    finishedShipmentSaving = false;
+    updateFinishedShipmentSaveButtonState();
+  }
   if (result.error) {
-    setFinishedShipmentPickingBlocked(true);
-    setFinishedShipmentMessage("finished-shipment-scan-message", result.error.message || t("msg_part_err"), true);
+    var reason = result.error.code ? result.error.message : t("finished_shipping_pick_unknown");
+    rejectFinishedShipmentPick(serial, reason || t("msg_part_err"));
     if (unit) await renderFinishedShipmentLookup(unit, { status: "ng" });
     return false;
   }
   var order = Array.isArray(result.data) ? (result.data[0] || null) : result.data;
+  if (!order) return rejectFinishedShipmentPick(serial, t("finished_shipping_pick_unknown"));
+  finishedShipmentAwaitingInstruction = true;
   setFinishedShipmentPickingBlocked(false);
   refreshFinishedShipmentContext(order);
   var assignedRow = finishedShipmentFlattenAssignments().find(function(row) {
@@ -41355,10 +41399,12 @@ async function assignFinishedShipmentSerial(orderItemId, serial, unit) {
       matchType: assignedRow && assignedRow.match_type === "compatible" ? "compatible" : "exact"
     });
   }
-  var readyMessage = finishedShipmentDispatch() && finishedShipmentDispatch().status === "ready"
+  var readyMessage = finishedShipmentDispatch() && ["ready", "shipped"].includes(finishedShipmentDispatch().status)
     ? " " + t("finished_shipping_all_verified")
-    : "";
-  setFinishedShipmentMessage("finished-shipment-scan-message", serial + t(assignedKey) + readyMessage, false);
+    : " " + t("finished_shipping_pick_partial");
+  var message = "OK · " + serial + t(assignedKey) + readyMessage;
+  setFinishedShipmentMessage("finished-shipment-dispatch-message", message, false);
+  setFinishedShipmentMessage("finished-shipment-scan-message", message, false);
   if (finishedShipmentCandidateOrderItemId) await loadFinishedShipmentCandidates();
   var input = document.getElementById("finished-shipment-serial-input");
   if (input) input.value = "";
@@ -41436,7 +41482,9 @@ async function renderFinishedShipmentLookup(unit, pickingResult) {
     wrap.className = "finished-shipment-lookup";
     return;
   }
+  var sequence = finishedShipmentLoadSequence;
   var shipment = await loadFinishedShipmentForUnit(unit.id);
+  if (sequence !== finishedShipmentLoadSequence) return;
   var productNo = unit.gltek_part_number || unit.product_no || unit.manufacturer_part_number || unit.genuine_part_number || "-";
   var picking = finishedShipmentPickingPresentation(pickingResult);
   var statusClass = picking ? picking.className : (unit.status || "");
@@ -41462,6 +41510,19 @@ async function renderFinishedShipmentLookup(unit, pickingResult) {
   wrap.innerHTML = html;
 }
 
+function rejectFinishedShipmentPick(serial, reason) {
+  finishedShipmentAwaitingInstruction = true;
+  setFinishedShipmentPickingBlocked(true);
+  closeFinishedShipmentCandidates();
+  var lookup = document.getElementById("finished-shipment-lookup");
+  if (lookup) lookup.textContent = "";
+  var message = "NG · " + (serial ? serial + " · " : "") + reason + " " + t("finished_shipping_pick_again");
+  setFinishedShipmentMessage("finished-shipment-dispatch-message", message, true);
+  setFinishedShipmentMessage("finished-shipment-scan-message", message, true);
+  focusFinishedShipmentScanner();
+  return false;
+}
+
 async function addFinishedShipmentSerial() {
   if (!canManageFinishedProductShipping() || finishedShipmentLoading || finishedShipmentSaving) return;
   var sequence = finishedShipmentLoadSequence;
@@ -41469,8 +41530,9 @@ async function addFinishedShipmentSerial() {
   var serial = normalizeFinishedShipmentSerial(input ? input.value : "");
   var dispatch = finishedShipmentDispatch();
   setFinishedShipmentMessage("finished-shipment-scan-message", "", false);
+  if (finishedShipmentAwaitingInstruction) return rejectFinishedShipmentPick(serial, t("finished_shipping_dispatch_required"));
   if (!/^M[0-9]{4}-[0-9]{7}$/.test(serial)) {
-    if (dispatch) setFinishedShipmentPickingBlocked(true);
+    if (dispatch) return rejectFinishedShipmentPick(serial, t("finished_shipping_serial_invalid"));
     setFinishedShipmentMessage("finished-shipment-scan-message", t("finished_shipping_serial_invalid"), true);
     if (input) input.select();
     return;
@@ -41478,20 +41540,21 @@ async function addFinishedShipmentSerial() {
   var existingAssignment = finishedShipmentFlattenAssignments().find(function(unit) {
     return unit.manufacturing_serial === serial;
   });
-  if (existingAssignment) {
-    setFinishedShipmentPickingBlocked(false);
-    setFinishedShipmentMessage("finished-shipment-scan-message", t("finished_shipping_serial_duplicate"), false);
-    if (input) { input.value = ""; input.focus(); }
-    return;
+  if (existingAssignment) return rejectFinishedShipmentPick(serial, t("finished_shipping_serial_duplicate"));
+  var r;
+  try {
+    r = await sb.from("finished_product_units")
+      .select("id,manufacturing_serial,dkd_shohin_id,product_variant_id,product_kind,product_category,product_no,gltek_part_number,genuine_part_number,manufacturer_part_number,manufacturer,status,manufactured_at")
+      .eq("manufacturing_serial", serial)
+      .maybeSingle();
+  } catch (error) {
+    r = {error: error};
   }
-  var r = await sb.from("finished_product_units")
-    .select("id,manufacturing_serial,dkd_shohin_id,product_variant_id,product_kind,product_category,product_no,gltek_part_number,genuine_part_number,manufacturer_part_number,manufacturer,status,manufactured_at")
-    .eq("manufacturing_serial", serial)
-    .maybeSingle();
   if (sequence !== finishedShipmentLoadSequence) return;
   if (r.error || !r.data) {
-    if (dispatch) setFinishedShipmentPickingBlocked(true);
-    setFinishedShipmentMessage("finished-shipment-scan-message", t("finished_shipping_serial_not_found"), true);
+    var reason = r.error ? t("finished_shipping_lookup_error") + " " + (r.error.message || "") : t("finished_shipping_serial_not_found");
+    if (dispatch) return rejectFinishedShipmentPick(serial, reason);
+    setFinishedShipmentMessage("finished-shipment-scan-message", reason, true);
     if (input) input.select();
     return;
   }
@@ -41503,7 +41566,7 @@ async function addFinishedShipmentSerial() {
   }
   // The assignment RPC is idempotent for a serial already assigned to this
   // dispatch and remains authoritative for reserved or unavailable units.
-  await assignFinishedShipmentSerial(null, serial, r.data);
+  return await assignFinishedShipmentSerial(null, serial, r.data);
 }
 
 async function clearFinishedShipmentUnits() {
@@ -63880,11 +63943,12 @@ document.getElementById("finished-label-variant-kind").addEventListener("change"
   else el.addEventListener("click", clearFinishedShipmentUnits);
 });
 document.getElementById("btn-finished-shipment-load-dispatch").addEventListener("click", loadFinishedShipmentDispatch);
-document.getElementById("btn-finished-shipment-camera-dispatch").addEventListener("click", function() {
-  openFinishedShipmentCamera("dispatch");
+document.getElementById("btn-finished-shipment-camera-scan").addEventListener("click", function() {
+  var dispatch = finishedShipmentDispatch();
+  openFinishedShipmentCamera(dispatch && dispatch.status === "preparing" && !finishedShipmentAwaitingInstruction ? "serial" : "dispatch");
 });
-document.getElementById("btn-finished-shipment-camera-serial").addEventListener("click", function() {
-  openFinishedShipmentCamera("serial");
+document.getElementById("finished-shipment-camera-warranty").addEventListener("click", function() {
+  if (!finishedShipmentDispatch() && !finishedShipmentAwaitingInstruction) setFinishedShipmentCameraTarget("warranty");
 });
 document.getElementById("finished-shipment-camera-close").addEventListener("click", closeFinishedShipmentCamera);
 document.getElementById("finished-shipment-camera-cancel").addEventListener("click", closeFinishedShipmentCamera);
