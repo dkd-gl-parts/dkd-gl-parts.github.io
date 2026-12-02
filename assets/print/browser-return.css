@@ -1,0 +1,8 @@
+body { margin:0; color:#142d25; background:#eef2f0; font:16px/1.45 system-ui,sans-serif; }
+main { padding:12px; background:white; }
+p { margin:0 0 8px; }
+button { margin:0 .4rem .35rem 0; padding:.55rem .85rem; border:1px solid #397656; border-radius:.3rem; color:#16492e; background:white; font:inherit; }
+button:first-of-type { background:#29684f; color:white; }
+button:disabled { opacity:.5; }
+svg { display:block; max-width:100%; height:auto; background:white; margin:12px auto; }
+@media print { main { display:none; } body { margin:0; background:white; } svg { margin:0; max-width:none; height:revert; } }

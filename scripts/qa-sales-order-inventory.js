@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=23#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=24#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=23#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=24#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -412,6 +412,63 @@ function fixtureFiles(){
  "/shipment-instruction-print.css":{type:"text/css",body:fs.readFileSync(path.join(root,"shipment-instruction-print.css"),"utf8")},
  "/qa.css":{type:"text/css",body:'body:not(.document-dispatch){background:#f5f7fb;padding:24px;}body:not(.document-dispatch) #root{max-width:960px;margin:auto;padding:20px;background:white;border:1px solid #dce4ec;border-radius:12px;}.sales-order-inventory{margin-top:0;border-top:0;padding-top:0;}@media(max-width:600px){body:not(.document-dispatch){padding:12px;}body:not(.document-dispatch) #root{padding:12px;}}'}};
 }
+async function verifyBrowserReturnSheet(browser, output) {
+  const source=fs.readFileSync(path.join(root,"app.js"),"utf8");
+  const names=new Set(["drawBrowserReturnSheet","openBrowserReturnSheet","shippingDocumentReturnSheetForm","bindShippingDocumentReturnSheet","shippingDocumentReturnSheetNumber"]);
+  const selected=acorn.parse(source,{ecmaVersion:"latest"}).body.filter(n=>n.type==="FunctionDeclaration"&&names.has(n.id.name));
+  assert.equal(selected.length,names.size);
+  const context=await browser.newContext({viewport:{width:1024,height:600}});
+  try {
+    await context.route("https://print.test/**",route=>route.fulfill(route.request().url().includes("browser-return.css")?
+      {contentType:"text/css",body:fs.readFileSync(path.join(root,"assets/print/browser-return.css"),"utf8")}:
+      {contentType:"text/html",body:"<!doctype html><html lang='ja'><body></body></html>"}));
+    const page=await context.newPage();
+    await page.goto("https://print.test/");
+    await page.addScriptTag({content:`
+      var browserReturnWindow=null,currentUser={id:"sales"},shippingDocumentSaving=false,shippingDocumentSelectedId="1",writes=0;
+      var order={id:1,version:5,order_number:"TEST-123",return_waybill:{carrier_code:"sagawa_collect",handling_method:"dot_matrix"}};
+      var sheet={unit:{id:2,return_code:"UNIT-01",order_item:{gltek_part_number:"PART"}}};
+      function t(k){return k;} function esc(x){return x;} function canManageSalesOrders(){return true;}
+      function returnPrinterSetupState(){return "no_response";} function shippingDocumentReturnSheets(){return [sheet];}
+      function shippingWaybillPreviewData(){return {contents:"LONG-PART-NUMBER-001234567890123 コア返却分",sender_name:"OMITTED",tracking_number:"OMITTED"};}
+      function closeShippingDocumentSettings(){} function loadShippingDocumentDetail(){} function setShippingDocumentMessage(){}
+      var sb={rpc:async(n,p)=>{if(p.target_confirm){writes++;return {data:{recorded:true}};}return {data:{layout:{carrier_code:"sagawa_collect",version:2,paper_width_mm:190,paper_height_mm:101,
+      fields:["contents","sender_name","tracking_number"].map(key=>({key,visible:true,x_mm:5,y_mm:4,width_mm:65,height_mm:11,max_lines:2,font_size_pt:11}))}}};}};
+    `+selected.map(n=>source.slice(n.start,n.end)).join("\n")+
+      "\ndocument.body.innerHTML=shippingDocumentReturnSheetForm(order); bindShippingDocumentReturnSheet(document.querySelector('form'),order);"});
+    const button=page.locator("[data-browser-sheet]");
+    assert(await button.isDisabled());
+    await page.locator("input[name=tracking]").fill("12345678901");
+    assert(await button.isEnabled());
+    assert(await page.locator("button[type=submit]").isDisabled());
+    async function openPreview(){
+      const popup=context.waitForEvent("page");
+      await button.click();
+      const win=await popup;
+      try { await win.locator("svg tspan").first().waitFor({timeout:9000}); } catch(e) { throw Error("Browser print did not render: "+await win.locator("body").innerText()+" URL "+win.url()); }
+      return win;
+    }
+    const cancelled=await openPreview();
+    assert(await cancelled.getByText("browser_sheet_confirm").isDisabled());
+    await cancelled.close();
+    assert.equal(await page.evaluate(()=>writes),0);
+    const win=await openPreview();
+    assert.equal(await win.locator("svg").textContent(),"LONG-PART-NUMBER-001234567890123 コア返却分");
+    await win.emulateMedia({media:"print"});
+    assert(await win.locator("main").isHidden());
+    const pdf=await win.pdf({path:path.join(output,"sagawa-browser-return.pdf"),preferCSSPageSize:true,displayHeaderFooter:false});
+    const raw=pdf.toString("latin1");
+    assert.equal((raw.match(/\/Type\s*\/Page\b/g)||[]).length,1);
+    const media=raw.match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/);
+    assert(media && Math.abs(Number(media[1])-190*72/25.4)<1.5 && Math.abs(Number(media[2])-101*72/25.4)<1.5);
+    await win.emulateMedia({media:"screen"});
+    await win.evaluate(()=>window.dispatchEvent(new Event("afterprint")));
+    assert.equal(await page.evaluate(()=>writes),0);
+    await win.getByText("browser_sheet_confirm").click();
+    assert.equal(await page.evaluate(()=>writes),1);
+  } finally { await context.close(); }
+}
+
 async function verifyReturnPrinterSetup(browser, output) {
   const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
@@ -753,7 +810,7 @@ async function run(){
  await verifyShippingDocumentCancelledOrders(browser,output);
  await verifyCancelledOrderVisibility(browser,output);
  await verifyContinuousPicking(browser,output);
- await verifyReturnPrinterSetup(browser,output);
+ await verifyBrowserReturnSheet(browser,output);await verifyReturnPrinterSetup(browser,output);
  await verifyB2PermissionGuide(browser,base,output);
  await verifyFaxHelpWindow(browser,base);
  await verifyFaxPractice(browser,base,output);
