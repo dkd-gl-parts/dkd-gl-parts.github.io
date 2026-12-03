@@ -14,7 +14,7 @@ const otherQueue = "EPSON PLQ-50S（第2端末）";
 
 function fixtures() {
   const app = read("app.js");
-  const names = new Set(["browserReturnPrinterKey","returnPrinterEditorHtml","returnPrinterSetupHtml","browserReturnPrinterRegistrationHtml",
+  const names = new Set(["browserReturnPrinterKey","browserReturnPrinterName","dismissShippingDocumentSettings","returnPrinterEditorHtml","returnPrinterSetupHtml","browserReturnPrinterRegistrationHtml",
     "returnSheetPrintMethod","shippingDocumentReturnPrintHtml","bindReturnPrinterEditor","bindBrowserReturnPrinterRegistration","returnLocalCheckCurrent","refreshReturnPrinterSetup","refreshReturnPrinterEditor","bindShippingDocumentSettingsActions","bindBrowserReturnOrientation","shippingDocumentReturnSheetForm","bindShippingDocumentReturnSheet","shippingDocumentReturnSheetNumber",
     "drawBrowserReturnSheet","openBrowserReturnSheet","salesOrderPrintJobStatusLabel","shippingReturnIssueNotice","shippingReturnHandwrittenComplete"]);
   const functions = acorn.parse(app,{ecmaVersion:"latest"}).body.filter(n => n.type==="FunctionDeclaration" && names.has(n.id.name));
@@ -39,7 +39,6 @@ function fixtures() {
     var shippingDocumentOverlayMode="return_print";
     function prepareReturnLocalCheck(){} function openBrowserReturnTestSheet(){} function syncShippingDocumentOutboundWaybillFields(){}
     function canManageSharedSettings(){return false;}
-    function browserReturnPrinterName(){return "";}
     function closeShippingDocumentSettings(){} function loadShippingDocumentDetail(){} function setShippingDocumentMessage(){}
     function shippingWaybillPreviewData(){return {contents:"架空の長い品番 QA-012345678901234567890123456789",recipient_name:"検証用販売会社"};}
     const layout={version:3,carrier_code:"sagawa_collect",paper_width_mm:190,paper_height_mm:101,
@@ -72,6 +71,7 @@ function fixtures() {
       content.innerHTML=shippingDocumentReturnPrintHtml(order);
       bindShippingDocumentSettingsActions();
     }
+    document.getElementById("shipping-document-settings-cancel").addEventListener("click",dismissShippingDocumentSettings);
     mountSetup();
   `;
   return { html:'<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"><body>'+body+'<script src="/assets/print/qz-return.js"></script><script src="/fixture.js"></script></body></html>', boot };
@@ -146,6 +146,18 @@ module.exports = async function verifyQz(browser, output) {
     await page.reload();
     assert((await page.locator("[data-qz-status]").innerText()).includes(actualQueue));
     assert.equal(await page.evaluate(()=>{currentUser.id="another";const name=DcatsQzReturn.selected();currentUser.id="sales-A";return name;}),"");
+    const isolated=await page.evaluate(()=>{
+      const key=browserReturnPrinterKey();
+      localStorage.setItem(key,"Prior Windows printer");
+      const existing=returnSheetPrintMethod("sagawa_collect");
+      localStorage.setItem(key+".method","browser");
+      const saved=returnSheetPrintMethod("sagawa_collect"),yamato=returnSheetPrintMethod("yamato_collect");
+      currentUser.id="other-sales";
+      const other=returnSheetPrintMethod("sagawa_collect");
+      currentUser.id="sales-A";localStorage.removeItem(key+".method");
+      return {existing,saved,yamato,other};
+    });
+    assert.deepEqual(isolated,{existing:"direct",saved:"browser",yamato:"direct",other:"direct"});
     // A browser-driver rotation must not rotate the registered PLQ job.
     await page.evaluate(()=>{localStorage.setItem(browserReturnPrinterKey()+".orientation","90");mountOrder();});
     const tracking=page.locator("input[name=tracking]"), submit=page.locator("#shipping-return-sheet-form button[type=submit]");
@@ -158,10 +170,20 @@ module.exports = async function verifyQz(browser, output) {
     await settings.click();
     assert(await entry.isHidden() && await editor.isVisible());
     assert.equal(await method.inputValue(),"direct");
+    await page.evaluate(()=>{
+      window.restoreMethodWrite=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(){throw Error("storage unavailable");};
+    });
+    await method.selectOption("browser");
+    assert.equal(await method.inputValue(),"direct");
+    assert(await editor.locator("[data-print-method-error]").isVisible());
+    await page.evaluate(()=>{Storage.prototype.setItem=window.restoreMethodWrite;});
     await method.selectOption("browser");
     assert(await editor.locator(".return-printer-browser").isVisible());
     assert(await editor.locator(".qz-return-setup").isHidden());
-    await settings.click();
+    assert.equal(await page.locator("#shipping-document-settings-title").innerText(),"印刷設定");
+    await page.locator("#shipping-document-settings-cancel").click();
+    assert(await editor.isHidden() && await entry.isVisible());
     assert.equal(await tracking.inputValue(),"A12345678901A");
     assert.equal(await submit.innerText(),"印刷画面から印刷");
     const manualDialog=page.waitForEvent("popup");

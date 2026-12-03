@@ -12904,6 +12904,9 @@ html[data-product-3d-paused] :is(
 .return-sheet-tools { display: flex; justify-content: flex-end; margin-bottom: .4rem; }
 .return-sheet-tools button { padding: .35rem .75rem; border: 1px solid #77998a; border-radius: 5px; color: #245c46; background: white; cursor: pointer; }
 .return-sheet-method { grid-template-columns: max-content minmax(0, 1fr); align-items: center; }
+@media (max-width:480px) {
+  .return-sheet-method { grid-template-columns: 1fr; }
+}
 .return-printer-editor [data-print-method-error] { margin: 0; color: #a1281d; }
 .return-printer-editor[data-print-method="browser"] > :is(.qz-return-setup, .qz-agent-option, .return-printer-agent),
 .return-printer-editor[data-print-method="direct"] > .return-printer-browser { display: none; }
@@ -12925,7 +12928,7 @@ html[data-product-3d-paused] :is(
 .return-printer-issue, .return-printer-browser { border-top:1px solid #d6dfdb; padding-top:.35rem; }
 .return-printer-issue summary { cursor:pointer; color:#245c46; }
 .return-printer-issue[open] > form { margin-top:.4rem; }
-.return-printer-editor:has(.return-printer-issue[open]) .return-printer-agent > :not(.shipping-plq-setup) { display:none; }
+.return-printer-editor:has(> .return-printer-issue[open]) > :is(.return-printer-agent, .return-printer-browser, .qz-return-setup, .qz-agent-option) { display:none; }
 @media (max-height:680px), (max-width:480px) {
   .return-printer-editor, .return-printer-agent, .browser-printer-registration { gap:.35rem; }
 }

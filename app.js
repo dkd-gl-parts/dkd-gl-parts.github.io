@@ -21855,6 +21855,9 @@ function bindReturnPrinterEditor() {
   var mode = editor.querySelector("[data-return-print-method]");
   var key = browserReturnPrinterKey();
   var settings = document.querySelector("[data-sheet-settings]");
+  var heading = document.getElementById("shipping-document-settings-title");
+  var description = document.getElementById("shipping-document-settings-description");
+  var printDescription = description ? description.textContent : "";
   function checkAgentIfNeeded() {
     if (editor.dataset.printMethod === "direct" && (!legacy || legacy.open) &&
         (!returnLocalCheck || returnPrinterSetupState() === "expired")) prepareReturnLocalCheck();
@@ -21884,6 +21887,8 @@ function bindReturnPrinterEditor() {
     if (returnLocalCheck) returnLocalCheck.onPrintReady = null;
     editor.hidden = !opening;
     document.getElementById("return-sheet-entry").hidden = opening;
+    heading.textContent = t(opening ? "printer_pc_print_settings" : "shipping_sheet_title");
+    description.textContent = opening ? "" : printDescription;
     settings.setAttribute("aria-expanded", String(opening));
     settings.textContent = t(opening ? "printer_pc_back_to_print" : "printer_pc_print_settings");
     if (opening) {
@@ -22076,6 +22081,15 @@ function closeShippingDocumentSettings() {
   if (overlay) overlay.classList.remove("show");
   var message = document.getElementById("shipping-document-settings-message");
   if (message) message.textContent = "";
+}
+
+function dismissShippingDocumentSettings() {
+  var settings = document.querySelector("[data-sheet-settings][aria-expanded='true']");
+  if (settings && shippingDocumentOverlayMode === "return_print") {
+    settings.click();
+    return;
+  }
+  closeShippingDocumentSettings();
 }
 
 function renderShippingDocumentSettingsOverlay() {
@@ -63665,10 +63679,10 @@ document.getElementById("shipping-handwritten-waybill-complete").addEventListene
 document.getElementById("shipping-handwritten-waybill-overlay").addEventListener("click", function(e) {
   if (e.target === this) closeShippingHandwrittenWaybillFlow();
 });
-document.getElementById("shipping-document-settings-close").addEventListener("click", closeShippingDocumentSettings);
-document.getElementById("shipping-document-settings-cancel").addEventListener("click", closeShippingDocumentSettings);
+document.getElementById("shipping-document-settings-close").addEventListener("click", dismissShippingDocumentSettings);
+document.getElementById("shipping-document-settings-cancel").addEventListener("click", dismissShippingDocumentSettings);
 document.getElementById("shipping-document-settings-overlay").addEventListener("click", function(e) {
-  if (e.target === this) closeShippingDocumentSettings();
+  if (e.target === this) dismissShippingDocumentSettings();
 });
 document.querySelectorAll("[data-shipping-document-b2-reissue-reason]").forEach(function(button) {
   button.addEventListener("click", function() { selectShippingDocumentB2ReissueReason(button.dataset.shippingDocumentB2ReissueReason); });
