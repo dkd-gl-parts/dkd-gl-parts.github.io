@@ -10,8 +10,8 @@ function faxHelpFixtures(fn) {
   "/feature-screens":{type:"text/html",body:read("index.html").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"")},
   "/assets/help/features.html":{type:"text/html",body:read("assets/help/features.html")},
   "/assets/help/features.css":{type:"text/css",body:read("assets/help/features.css")},
-  ...Object.fromEntries(fs.readdirSync(path.join(root,"assets/help/screens")).filter(name=>name.endsWith(".jpg")).map(name=>[
-    "/assets/help/screens/"+name, {type:"image/jpeg",body:fs.readFileSync(path.join(root,"assets/help/screens",name))}
+  ...Object.fromEntries(fs.readdirSync(path.join(root,"assets/help/screens")).filter(name=>/\.(?:jpg|png)$/.test(name)).map(name=>[
+    "/assets/help/screens/"+name, {type:name.endsWith(".png")?"image/png":"image/jpeg",body:fs.readFileSync(path.join(root,"assets/help/screens",name))}
   ])),
   "/fax-help-test":{type:"text/html",body:'<!doctype html><meta charset="utf-8">'+link[0]+read("index.html").match(/<a [^>]*data-feature-help[^>]*#search"[^>]*>[^<]*<\/a>/)[0]+'<input id="draft" aria-label="Draft"><div id="sales-order-detail"><nav class="sales-order-detail-nav"><button aria-selected="false" data-sales-order-detail-view="accounting">Accounting</button></nav></div><script src="/fax-help-test.js"></script>'},
   "/fax-help-test.js":{type:"application/javascript",body:[
@@ -416,13 +416,14 @@ async function returnPdfInk(page, pdf) {
   return page.evaluate(async encoded=>{
     const lib=await import("/vendor/pdfjs-6.3.289-legacy.min.mjs");
     lib.GlobalWorkerOptions.workerSrc="/vendor/pdfjs-6.3.289-legacy.worker.min.mjs";
-    const file=await lib.getDocument({data:Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))}).promise;
+    const loading=lib.getDocument({data:Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))});
+    const file=await loading.promise;
     try {
       const first=await file.getPage(1), viewport=first.getViewport({scale:1.5});
       const canvas=document.createElement("canvas");
       canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
       const ctx=canvas.getContext("2d");
-      await first.render({canvasContext:ctx,viewport,background:"white"}).promise;
+      await first.render({canvas,canvasContext:ctx,viewport,background:"white"}).promise;
       const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
       let left=canvas.width,top=canvas.height,right=-1,bottom=-1,count=0;
       for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
@@ -431,7 +432,7 @@ async function returnPdfInk(page, pdf) {
       }
       const mm=25.4/(72*viewport.scale);
       return {pages:file.numPages,size:[viewport.width*mm,viewport.height*mm],ink:[left,top,right,bottom].map(v=>v*mm),count};
-    } finally { await file.destroy(); }
+    } finally { await loading.destroy(); }
   },pdf.toString("base64"));
 }
 
@@ -544,7 +545,14 @@ async function verifyBrowserReturnSheet(browser, output) {
         return root.scrollWidth<=innerWidth+1 && root.scrollHeight<=innerHeight+1 && art.height>0 && art.bottom<=innerHeight+1;
       }),"Rotated preview fits "+width+"x"+height);
       await sample.screenshot({path:path.join(output,"return-orientation-"+width+".png")});
-      if(width===1024)await sample.locator("main").screenshot({path:path.join(output,"return-orientation-help.png")});
+      if(width===1024){
+        const label=await rotation.locator("..").boundingBox();
+        const print=await sample.getByRole("button",{name:"印刷画面を開く"}).boundingBox();
+        await sample.screenshot({path:path.join(output,"return-orientation-help.png"),clip:{
+          x:Math.floor(label.x)-2,y:Math.floor(Math.min(label.y,print.y))-2,
+          width:Math.ceil(print.x+print.width-label.x)+4,height:Math.ceil(Math.max(label.y+label.height,print.y+print.height)-Math.min(label.y,print.y))+4
+        }});
+      }
     }
     await page.locator("#shipping-document-settings-overlay").evaluate(el=>el.remove());
     const cancelled=await openPreview();
