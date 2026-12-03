@@ -16,7 +16,7 @@ function fixtures() {
   const app = read("app.js");
   const names = new Set(["returnPrinterEditorHtml","returnPrinterSetupHtml","browserReturnPrinterRegistrationHtml",
     "shippingDocumentReturnSheetForm","bindShippingDocumentReturnSheet","shippingDocumentReturnSheetNumber",
-    "drawBrowserReturnSheet","openBrowserReturnSheet","shippingReturnIssueNotice","shippingReturnHandwrittenComplete"]);
+    "drawBrowserReturnSheet","openBrowserReturnSheet","salesOrderPrintJobStatusLabel","shippingReturnIssueNotice","shippingReturnHandwrittenComplete"]);
   const functions = acorn.parse(app,{ecmaVersion:"latest"}).body.filter(n => n.type==="FunctionDeclaration" && names.has(n.id.name));
   assert.equal(functions.length,names.size);
   const strings = {};
@@ -54,7 +54,7 @@ function fixtures() {
       }
       if(p.target_attempt!==hold || !hold)throw Error("Unknown attempt");
       if(p.target_action==="release"){hold=null;return {data:{state:"released"}};}
-      if(p.target_action==="confirm"){hold=null;confirmations++;return {data:{recorded:true}};}
+      if(p.target_action==="confirm"){hold=null;confirmations++;sheet.job={id:7,return_unit_id:18,status:"printed",return_sheet_tracking:p.target_tracking_number};return {data:{recorded:true}};}
       throw Error("Unexpected action");
     }};
     ${functions.map(n=>app.slice(n.start,n.end)).join("\n")}
@@ -65,6 +65,7 @@ function fixtures() {
       content.innerHTML=returnPrinterEditorHtml(null);DcatsQzReturn.bind(content);
     }
     function mountOrder(){
+      document.getElementById("shipping-document-settings-title").textContent="コア返却用複写伝票の印刷";
       const content=document.getElementById("shipping-document-settings-content");
       content.innerHTML=shippingDocumentReturnSheetForm(order,true,false);
       bindShippingDocumentReturnSheet(content.querySelector("form"),order);
@@ -176,6 +177,34 @@ module.exports = async function verifyQz(browser, output) {
     await printed.close();
     const recovered=await popup();await recovered.getByRole("button",{name:"印刷できた（番号を登録）"}).click();
     assert.equal(prints.length,1);assert.equal(await page.evaluate(()=>confirmations),1);
+    await page.evaluate(()=>mountOrder());
+    const feedback=page.locator("#shipping-sheet-feedback");
+    const backup=page.locator("[data-browser-sheet]");
+    assert.equal(await backup.innerText(),"印刷画面から印刷（予備）");
+    for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
+      await page.setViewportSize({width,height});
+      await tracking.fill("Ａ１２３-４５６７-８９０１Ａ");
+      assert.equal(await tracking.getAttribute("aria-invalid"),"true");
+      assert.equal(await tracking.getAttribute("aria-describedby"),await feedback.getAttribute("id"));
+      assert.match(await feedback.innerText(),/この送り状番号は印刷済みです。.*新しい用紙/);
+      assert(await feedback.isVisible() && await submit.isDisabled() && await backup.isDisabled());
+      assert(await page.locator(".form-card").evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        return r.bottom<=innerHeight+1 && r.right<=innerWidth+1 && el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1;
+      }),"Duplicate feedback fits "+width+"x"+height);
+      await page.screenshot({path:path.join(output,"return-duplicate-"+width+".png")});
+      await tracking.press("Enter");
+      await page.locator("#shipping-return-sheet-form").evaluate(f=>f.requestSubmit());
+      await tracking.fill("12345678902");
+      assert(await feedback.isHidden() && await submit.isEnabled() && await backup.isEnabled());
+      assert.equal(await tracking.getAttribute("aria-invalid"),"false");
+    }
+    await page.evaluate(()=>{sheet.job.status="queued";});
+    await tracking.fill("12345678901");
+    assert.match(await feedback.innerText(),/受付済み/);
+    assert.doesNotMatch(await feedback.innerText(),/印刷済み/);
+    await page.evaluate(()=>{sheet.job.status="printed";});
+    assert.equal(prints.length,1);
     queues=[{name:otherQueue,driver:"EPSON PLQ-50S"}];await tracking.fill("12345678902");
     const missing=await popup();await missing.getByRole("status").filter({hasText:"見つかりません"}).waitFor();
     assert.equal(prints.length,1);await missing.close();

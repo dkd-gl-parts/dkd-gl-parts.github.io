@@ -8817,6 +8817,9 @@ body.finished-label-setup-guide-open { overflow: hidden; }
 .shipping-return-sheet-form button { justify-self: end; }
 .shipping-return-sheet-form p { margin: 0; overflow-wrap: anywhere; }
 .shipping-return-sheet-item { color: #425467; }
+.shipping-return-sheet-form input[aria-invalid="true"] { border-color: #b42318; background: #fff5f4; }
+.shipping-return-sheet-form:has(input[aria-invalid="true"]) [data-sheet-review] { padding-inline-start: .55rem; border-inline-start: 3px solid #b42318; color: #a1281d; font-weight: 700; }
+.shipping-return-sheet-form .return-print-actions button:disabled { background: #e9edf0; border-color: #bdc7d0; color: #4c5864; cursor: not-allowed; }
 .shipping-document-settings-card:has(.shipping-return-sheet-form) .sales-order-detail-message:empty { min-height: 0; }
 .shipping-document-settings-card .shipping-document-waybill-form { grid-template-columns: 1fr 1fr; }
 .shipping-document-settings-card .shipping-document-waybill-form > label:last-of-type { grid-column: 1 / -1; }

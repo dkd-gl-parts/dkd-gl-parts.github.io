@@ -417,6 +417,14 @@ var TRANSLATIONS = {
     shipping_sheet_done: "{done}/{total}枚 印刷済み",
     shipping_sheet_queued: "送り状番号を登録し、複写伝票1枚を印刷待ちにしました。",
     shipping_sheet_existing: "この用紙は登録済みです。印刷ジョブの追加はありません。",
+    shipping_sheet_already_printed: "この送り状番号は印刷済みです。再発行するには、新しい用紙の番号を読み取ってください。",
+    shipping_sheet_already_used: "この送り状番号は受付済みです。用紙と印刷履歴で結果を確認してください。",
+    browser_sheet_fallback: "印刷画面から印刷（予備）",
+    browser_rotation_label: "印字の向き",
+    browser_rotation_original: "回転なし",
+    browser_rotation_right: "右へ90°",
+    browser_rotation_left: "左へ90°",
+    browser_rotation_reverse: "上下を反転（180°）",
     shipping_sheet_review: "用紙と印刷端末の結果を確認してください。再発行する場合は、新しい用紙の番号を読み取ってください。",
     shipping_sheet_unknown: "受付結果を確認できませんでした。受注の印刷状態と用紙を確認してください。",
     shipping_sheet_legacy: "旧方式で一括印刷済み",
@@ -3535,6 +3543,14 @@ var TRANSLATIONS = {
     shipping_sheet_done: "{done}/{total} printed",
     shipping_sheet_queued: "Waybill number registered. One slip is queued.",
     shipping_sheet_existing: "This slip is already registered. No additional job was queued.",
+    shipping_sheet_already_printed: "This waybill number has already been printed. To reissue the slip, scan the number on a new sheet.",
+    shipping_sheet_already_used: "This waybill number has already been submitted. Check the paper and print history.",
+    browser_sheet_fallback: "Use print dialog (backup)",
+    browser_rotation_label: "Print orientation",
+    browser_rotation_original: "No rotation",
+    browser_rotation_right: "90° clockwise",
+    browser_rotation_left: "90° counterclockwise",
+    browser_rotation_reverse: "Upside down (180°)",
     shipping_sheet_review: "Check the slip and printer result. To reissue, scan a new slip.",
     shipping_sheet_unknown: "Receipt could not be confirmed. Check the order status and the printed slip.",
     shipping_sheet_legacy: "Printed in an earlier batch",
@@ -6597,6 +6613,14 @@ var TRANSLATIONS = {
     shipping_sheet_done: "已打印 {done}/{total} 张",
     shipping_sheet_queued: "已登记运单号，1张运单已进入打印队列。",
     shipping_sheet_existing: "该运单已登记，未添加新的打印任务。",
+    shipping_sheet_already_printed: "此运单号已打印。如需重新开具，请扫描新单据上的运单号。",
+    shipping_sheet_already_used: "此运单号已受理。请查看纸张和打印记录。",
+    browser_sheet_fallback: "从打印对话框打印（备用）",
+    browser_rotation_label: "打印方向",
+    browser_rotation_original: "不旋转",
+    browser_rotation_right: "向右旋转90°",
+    browser_rotation_left: "向左旋转90°",
+    browser_rotation_reverse: "上下翻转（180°）",
     shipping_sheet_review: "请核对运单和打印机结果。如需重打，请扫描新运单。",
     shipping_sheet_unknown: "无法确认受理结果。请核对订单的打印状态和纸质运单。",
     shipping_sheet_legacy: "已通过原方式批量打印",
@@ -9484,7 +9508,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1434";
+var APP_VERSION       = "v1.1.1435";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -22553,6 +22577,57 @@ function openBrowserReturnTestSheet() {
   return openBrowserReturnSheet(null, null, null, true);
 }
 
+function bindBrowserReturnOrientation(win, toolbar, artwork, layout, pageRule, showSize) {
+  var doc = win.document;
+  var width = Number(layout.paper_width_mm), height = Number(layout.paper_height_mm);
+  var choices = [
+    ["0", "browser_rotation_original"], ["90", "browser_rotation_right"],
+    ["-90", "browser_rotation_left"], ["180", "browser_rotation_reverse"]
+  ];
+  var label = doc.createElement("label");
+  var select = doc.createElement("select");
+  label.className = "browser-return-orientation";
+  label.appendChild(doc.createTextNode(t("browser_rotation_label")));
+  label.appendChild(select);
+  toolbar.appendChild(label);
+  choices.forEach(function(choice) {
+    select.add(new win.Option(t(choice[1]), choice[0]));
+  });
+  var accountKey = browserReturnPrinterKey();
+  var storageKey = accountKey + ".orientation";
+  try {
+    var saved = accountKey && localStorage.getItem(storageKey);
+    if (choices.some(function(choice) { return choice[0] === saved; })) select.value = saved;
+  } catch (_) { /* The preview also works when browser storage is unavailable. */ }
+
+  var ink = doc.createElementNS(artwork.namespaceURI, "g");
+  while (artwork.firstChild) ink.appendChild(artwork.firstChild);
+  artwork.appendChild(ink);
+  doc.body.classList.add("browser-return-preview");
+  function apply() {
+    var angle = Number(select.value);
+    var quarterTurn = Math.abs(angle) === 90;
+    var paperWidth = quarterTurn ? height : width;
+    var paperHeight = quarterTurn ? width : height;
+    var x = angle === 90 ? height : angle === 180 ? width : 0;
+    var y = angle === -90 ? width : angle === 180 ? height : 0;
+    ink.setAttribute("transform", "translate(" + x + " " + y + ") rotate(" + angle + ")");
+    artwork.setAttribute("viewBox", "0 0 " + paperWidth + " " + paperHeight);
+    artwork.setAttribute("width", paperWidth + "mm");
+    artwork.setAttribute("height", paperHeight + "mm");
+    pageRule.style.setProperty("size", paperWidth + "mm " + paperHeight + "mm");
+    showSize(paperWidth, paperHeight);
+  }
+  select.addEventListener("change", function() {
+    apply();
+    if (accountKey && browserReturnPrinterKey() === accountKey) {
+      try { localStorage.setItem(storageKey, select.value); }
+      catch (_) { /* Keep the selected orientation for this preview. */ }
+    }
+  });
+  apply();
+}
+
 async function openBrowserReturnSheet(order, sheet, tracking, testPrint, qzRequest) {
   if (!canManageSalesOrders() || !currentUser) return;
   if (!testPrint && (!order || !sheet || !tracking || !order.return_waybill || order.return_waybill.carrier_code !== "sagawa_collect")) return;
@@ -22589,7 +22664,7 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint, qzReque
     var b = doc.createElement("button"); b.type="button"; b.textContent=t(label); b.onclick=fn; toolbar.appendChild(b); return b;
   }
   try {
-    var styleRequest = fetch(new URL("assets/print/browser-return.css?v=1",document.baseURI), {credentials:"same-origin"}).then(function(response) {
+    var styleRequest = fetch(new URL("assets/print/browser-return.css?v=2",document.baseURI), {credentials:"same-origin"}).then(function(response) {
       if (!response.ok) throw Error(t("browser_sheet_layout_error"));
       return response.text();
     });
@@ -22627,10 +22702,12 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint, qzReque
         }});
       return;
     }
-    var hint = t(testPrint ? "browser_sheet_test_hint" : "browser_sheet_hint")
-      .replace("{size}", layout.paper_width_mm + " × " + layout.paper_height_mm + " mm")
-      .replace("{printer}", function() { return printerName; });
-    note.textContent = testPrint ? hint : tracking + " · " + hint;
+    bindBrowserReturnOrientation(win, toolbar, artwork, layout, paperStyles.cssRules[0], function(width, height) {
+      var hint = t(testPrint ? "browser_sheet_test_hint" : "browser_sheet_hint")
+        .replace("{size}", width + " × " + height + " mm")
+        .replace("{printer}", function() { return printerName; });
+      note.textContent = testPrint ? hint : tracking + " · " + hint;
+    });
     var print = button("browser_sheet_print", function() { if (active()) win.print(); });
     if (testPrint) {
       button("browser_sheet_close", function() { win.close(); });
@@ -22693,8 +22770,8 @@ function shippingDocumentReturnSheetForm(order, showAgentStatus, collapsible) {
   }).join("");
   return (collapsible ? "<details class='return-printer-issue' name='return-printer-panel'><summary>" + esc(t("browser_printer_issue")) + "</summary>" : "") +
     (showAgentStatus ? returnPrinterSetupHtml() : "") + "<form class='shipping-return-sheet-form' id='shipping-return-sheet-form'><label>" + esc(t("shipping_sheet_unit")) + "<select name='unit'>" + options + "</select></label><p class='shipping-return-sheet-item' data-sheet-item></p>" +
-    "<label>" + esc(t("shipping_sheet_number")) + "<input name='tracking' type='text' inputmode='numeric' autocomplete='off' placeholder='000-0000-0000'></label>" +
-    "<p data-sheet-review hidden>" + esc(t("shipping_sheet_review")) + "</p>" +
+    "<label>" + esc(t("shipping_sheet_number")) + "<input name='tracking' type='text' inputmode='numeric' autocomplete='off' placeholder='000-0000-0000' aria-describedby='shipping-sheet-feedback'></label>" +
+    "<p data-sheet-review id='shipping-sheet-feedback' role='status' aria-atomic='true' hidden></p>" +
     (order.return_waybill.carrier_code === "yamato_collect" ? "<p>" + esc(t("browser_sheet_yamato")) + "</p>" : "") +
     "<div class='return-print-actions'><button type='submit' class='btn-primary' disabled>" + esc(t("shipping_sheet_submit")) + "</button>" +
     (order.return_waybill.carrier_code === "sagawa_collect" ? "<button type='button' data-browser-sheet disabled>" + esc(t("browser_sheet_open")) + "</button>" : "") + "</div></form>" + (collapsible ? "</details>" : "");
@@ -22703,6 +22780,7 @@ function shippingDocumentReturnSheetForm(order, showAgentStatus, collapsible) {
 function bindShippingDocumentReturnSheet(form, order) {
   var unit = form.elements.unit;
   var tracking = form.elements.tracking;
+  var review = form.querySelector("[data-sheet-review]");
   var submit = form.querySelector("button[type=submit]");
   var browserButton = form.querySelector("[data-browser-sheet]");
   if (browserButton) browserButton.onclick = function() { if (!browserButton.disabled) openBrowserReturnSheet(order,selected(),shippingDocumentReturnSheetNumber(tracking.value)); };
@@ -22715,11 +22793,27 @@ function bindShippingDocumentReturnSheet(form, order) {
     var item = sheet && sheet.unit.order_item;
     form.querySelector("[data-sheet-item]").textContent = item ? [item.gltek_part_number || item.genuine_part_number || item.manufacturer_part_number,
       sheet.job ? (sheet.job.return_unit_id ? salesOrderPrintJobStatusLabel(sheet.job.status) : t("shipping_sheet_legacy")) : t("shipping_sheet_pending")].filter(Boolean).join(" · ") : "";
-    form.querySelector("[data-sheet-review]").hidden = !(sheet && sheet.job);
-    if (browserButton) browserButton.disabled = !!(returnLocalCheck && returnLocalCheck.onPrintReady) || !sheet || !number || shippingDocumentSaving || sheets.some(function(s){return s.job && ["queued","claimed"].includes(s.job.status);}) || !!(sheet.job && sheet.job.return_sheet_tracking === number);
+    var job = sheet && sheet.job;
+    var sameNumber = !!(job && number && shippingDocumentReturnSheetNumber(job.return_sheet_tracking) === number);
+    var message = "";
+    if (sameNumber) {
+      message = t(job.status === "printed" ? "shipping_sheet_already_printed" : "shipping_sheet_already_used");
+    } else if (job && (!number || job.status !== "printed")) {
+      message = t("shipping_sheet_review");
+    }
+    review.hidden = !message;
+    if (review.textContent !== message) review.textContent = message;
+    tracking.setAttribute("aria-invalid", String(sameNumber));
+    var printer = qzPrinter();
+    if (browserButton) {
+      var browserLabel = t(printer ? "browser_sheet_fallback" : "browser_sheet_open");
+      if (browserButton.textContent !== browserLabel) browserButton.textContent = browserLabel;
+      browserButton.disabled = !!(returnLocalCheck && returnLocalCheck.onPrintReady) || !sheet || !number ||
+        shippingDocumentSaving || sheets.some(function(s) { return s.job && ["queued", "claimed"].includes(s.job.status); }) || sameNumber;
+    }
     var state = returnPrinterSetupState();
     var canCheck = state === "unpaired" && returnLocalCheckCurrent(returnLocalCheck) && !!returnLocalCheck.id;
-    submit.disabled = (qzPrinter() ? !!browserButton.disabled : state !== "ready" && !canCheck) || !sheet || !number || shippingDocumentSaving || !!(sheet.job && sheet.job.return_sheet_tracking === number);
+    submit.disabled = (printer ? browserButton.disabled : state !== "ready" && !canCheck) || !sheet || !number || shippingDocumentSaving || sameNumber;
   }
   function selectionChanged() {
     if (returnLocalCheck) returnLocalCheck.onPrintReady = null;
