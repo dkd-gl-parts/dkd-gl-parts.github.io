@@ -428,7 +428,7 @@ async function verifyBrowserReturnSheet(browser, output) {
       var shippingDocumentDetail=null,shippingDocumentOverlayMode="",browserReturnWindow=null,currentUser={id:"sales"},shippingDocumentSaving=false,shippingDocumentSelectedId="1",writes=0;
       var order={id:1,version:5,order_number:"TEST-123",return_waybill:{carrier_code:"sagawa_collect",handling_method:"dot_matrix"}};
       var sheet={unit:{id:2,return_code:"UNIT-01",order_item:{gltek_part_number:"PART"}}};
-      function t(k){return ({browser_sheet_test_hint:"Choose {printer}, {size}",browser_sheet_hint:"Choose {printer}, {size}",browser_printer_saved:"登録済み（{printer}）"})[k] || k;} function esc(x){return x;} function canManageSalesOrders(){return true;}
+      function t(k){return ({browser_test_contents:"印字位置確認用 TEST",browser_sheet_test_hint:"Choose {printer}, {size}",browser_sheet_hint:"Choose {printer}, {size}",browser_printer_saved:"登録済み（{printer}）"})[k] || k;} function esc(x){return x;} function canManageSalesOrders(){return true;}
       function salesOrderDispatch(){return {id:3,status:"ready"};} function returnPrinterSetupState(){return "no_response";} function shippingDocumentReturnSheets(){return [sheet];}
       function shippingWaybillPreviewData(){return {contents:"LONG-PART-NUMBER-001234567890123 コア返却分",sender_name:"OMITTED",tracking_number:"OMITTED"};}
       function closeShippingDocumentSettings(){} function loadShippingDocumentDetail(){} function setShippingDocumentMessage(){}
@@ -480,6 +480,13 @@ async function verifyBrowserReturnSheet(browser, output) {
     await openSettings.click();
     assert.equal(await page.locator("[data-browser-registration-status]").textContent(),"");
     await page.evaluate(()=>{currentUser={id:"sales"};});
+    await openSettings.click();
+    await page.evaluate(()=>{window.originalPrinterStorageSet=Storage.prototype.setItem;Storage.prototype.setItem=function(){throw Error("storage disabled");};});
+    await printerName.fill("OTHER");
+    await page.locator("[data-register-printer]").click();
+    assert.equal(await page.locator("[data-browser-registration-status]").textContent(),"browser_printer_save_error");
+    assert.equal(await page.evaluate(()=>browserReturnPrinterName()),queue);
+    await page.evaluate(()=>{Storage.prototype.setItem=window.originalPrinterStorageSet;});
     await openSettings.click();
     const sampleReady=context.waitForEvent("page");
     await page.locator("[data-browser-test]").click();

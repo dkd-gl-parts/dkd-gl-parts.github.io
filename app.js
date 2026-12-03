@@ -354,6 +354,9 @@ var TRANSLATIONS = {
     printer_pc_download_error: "端末アプリを取得できませんでした。もう一度お試しください。",
     printer_pc_driver: "ドライバー設定",
     browser_sheet_open: "このPCで印刷",
+    browser_test_address: "住所欄　試し刷り",
+    browser_test_recipient: "宛名欄　試し刷り",
+    browser_test_contents: "印字位置確認用 TEST",
     browser_printer_title: "このPCのプリンター登録",
     browser_printer_name: "Windowsのプリンター名",
     browser_printer_register: "このPCにプリンターを登録",
@@ -3443,6 +3446,9 @@ var TRANSLATIONS = {
     printer_pc_download_error: "Could not download the app. Try again.",
     printer_pc_driver: "Driver setup",
     browser_sheet_open: "Print from this PC",
+    browser_test_address: "Test address",
+    browser_test_recipient: "Test recipient",
+    browser_test_contents: "Alignment TEST",
     browser_printer_title: "Register a printer on this PC",
     browser_printer_name: "Windows printer name",
     browser_printer_register: "Register printer on this PC",
@@ -6476,6 +6482,9 @@ var TRANSLATIONS = {
     printer_pc_download_error: "下载失败，请重试。",
     printer_pc_driver: "驱动程序设置",
     browser_sheet_open: "在此电脑打印",
+    browser_test_address: "试打地址",
+    browser_test_recipient: "试打收件人",
+    browser_test_contents: "打印位置 TEST",
     browser_printer_title: "登记此电脑的打印机",
     browser_printer_name: "Windows 打印机名称",
     browser_printer_register: "在此电脑登记打印机",
@@ -22449,7 +22458,8 @@ function openBrowserReturnTestSheet() {
 async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
   if (!canManageSalesOrders() || !currentUser) return;
   if (!testPrint && (!order || !sheet || !tracking || !order.return_waybill || order.return_waybill.carrier_code !== "sagawa_collect")) return;
-  var key = testPrint ? [currentUser.id, "test"] : [currentUser.id, order.id, order.version, sheet.unit.id, tracking];
+  var printerName = browserReturnPrinterName() || "PLQ-50S";
+  var key = testPrint ? [currentUser.id, printerName, "test"] : [currentUser.id, printerName, order.id, order.version, sheet.unit.id, tracking];
   var previewKey = JSON.stringify(key);
   if (browserReturnWindow && browserReturnWindow.key === previewKey && !browserReturnWindow.win.closed) {
     browserReturnWindow.win.focus();
@@ -22497,8 +22507,8 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
     if (!layout || layout.carrier_code !== "sagawa_collect") throw Error(t("browser_sheet_layout_error"));
     var data;
     if (testPrint) {
-      data = { recipient_postal: "000-0000", recipient_phone: "000-0000-0000", recipient_address: "住所欄　試し刷り",
-        recipient_name: "宛名欄　試し刷り", contents: "印字位置確認用 TEST", order_number: "TEST", package_count: "1" };
+      data = { recipient_postal: "000-0000", recipient_phone: "000-0000-0000", recipient_address: t("browser_test_address"),
+        recipient_name: t("browser_test_recipient"), contents: t("browser_test_contents"), order_number: "TEST", package_count: "1" };
     } else {
       data = shippingWaybillPreviewData(layout, order, sheet.unit);
       data.order_number = [order.order_number, sheet.unit.return_code].filter(Boolean).join(" / ");
@@ -22510,7 +22520,7 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
     doc.adoptedStyleSheets = [paperStyles];
     var hint = t(testPrint ? "browser_sheet_test_hint" : "browser_sheet_hint")
       .replace("{size}", layout.paper_width_mm + " × " + layout.paper_height_mm + " mm")
-      .replace("{printer}", function() { return browserReturnPrinterName() || "PLQ-50S"; });
+      .replace("{printer}", function() { return printerName; });
     note.textContent = testPrint ? hint : tracking + " · " + hint;
     var print = button("browser_sheet_print", function() { if (active()) win.print(); });
     if (testPrint) {
