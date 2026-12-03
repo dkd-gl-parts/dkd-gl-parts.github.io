@@ -21654,7 +21654,7 @@ function returnPrinterEditorHtml(order) {
     "<div class='return-printer-buttons'><button type='button' id='return-printer-save' disabled>" + esc(t("printer_pc_save")) + "</button>" +
     "<button type='button' id='return-printer-download'>" + esc(t("printer_pc_download")) + "</button></div><span role='status' id='return-printer-result'></span></section>" +
     (order ? shippingDocumentReturnSheetForm(order, false, true) : "") +
-    "<details class='return-printer-browser'><summary>" + esc(t("browser_printer_manual")) + "</summary>" +
+    "<details class='return-printer-browser' name='return-printer-panel'><summary>" + esc(t("browser_printer_manual")) + "</summary>" +
     browserReturnPrinterRegistrationHtml() + "</details></div>";
 }
 
@@ -21702,10 +21702,6 @@ function bindReturnPrinterEditor() {
   var methodButton = document.getElementById("return-method-view");
   var printerButton = document.getElementById("return-printer-view");
   bindBrowserReturnPrinterRegistration();
-  var manual = editor.querySelector(".return-printer-browser");
-  var issue = editor.querySelector(".return-printer-issue");
-  manual.addEventListener("toggle", function() { if (manual.open && issue) issue.open = false; });
-  if (issue) issue.addEventListener("toggle", function() { if (issue.open) manual.open = false; });
   function showPrinter(show) {
     editor.hidden = !show;
     methodPanel.hidden = show;
@@ -21865,7 +21861,7 @@ function openShippingDocumentSettings(mode) {
   if (mode === "return_printer") {
     if (!browserReturnPrinterKey()) return;
   } else if (!shippingDocumentDetail || ["outbound", "return", "return_print", "dispatch", "warranty", "core_return"].indexOf(mode) < 0) return;
-  clearReturnLocalCheck();
+  if (["return_print", "return", "return_printer"].includes(shippingDocumentOverlayMode)) clearReturnLocalCheck();
   shippingDocumentOverlayMode = mode;
   var overlay = document.getElementById("shipping-document-settings-overlay");
   if (overlay) overlay.classList.add("show");
@@ -21875,7 +21871,7 @@ function openShippingDocumentSettings(mode) {
 
 function closeShippingDocumentSettings() {
   if (shippingDocumentOverlayMode === "return_print" && shippingDocumentSaving) return;
-  clearReturnLocalCheck();
+  if (["return_print", "return", "return_printer"].includes(shippingDocumentOverlayMode)) clearReturnLocalCheck();
   shippingDocumentOverlayMode = "";
   var overlay = document.getElementById("shipping-document-settings-overlay");
   if (overlay) overlay.classList.remove("show");
@@ -22593,7 +22589,7 @@ function shippingDocumentReturnSheetForm(order, showAgentStatus, collapsible) {
     var label = [index + 1 + "/" + sheets.length, unit.return_code].filter(Boolean).join(" · ");
     return "<option value='" + esc(unit.id) + "'" + (sheet === next ? " selected" : "") + ">" + esc(label) + "</option>";
   }).join("");
-  return (collapsible ? "<details class='return-printer-issue'><summary>" + esc(t("browser_printer_issue")) + "</summary>" : "") +
+  return (collapsible ? "<details class='return-printer-issue' name='return-printer-panel'><summary>" + esc(t("browser_printer_issue")) + "</summary>" : "") +
     (showAgentStatus ? returnPrinterSetupHtml() : "") + "<form class='shipping-return-sheet-form' id='shipping-return-sheet-form'><label>" + esc(t("shipping_sheet_unit")) + "<select name='unit'>" + options + "</select></label><p class='shipping-return-sheet-item' data-sheet-item></p>" +
     "<label>" + esc(t("shipping_sheet_number")) + "<input name='tracking' type='text' inputmode='numeric' autocomplete='off' placeholder='000-0000-0000'></label>" +
     "<p data-sheet-review hidden>" + esc(t("shipping_sheet_review")) + "</p>" +
