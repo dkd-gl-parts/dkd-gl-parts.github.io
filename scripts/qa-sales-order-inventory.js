@@ -9,6 +9,7 @@ function faxHelpFixtures(fn) {
  return {
   "/feature-screens":{type:"text/html",body:read("index.html").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"")},
   "/assets/help/features.html":{type:"text/html",body:read("assets/help/features.html")},
+  "/assets/help/screens/fax-bundle-size.png":{type:"image/png",body:fs.readFileSync(path.join(root,"assets/help/screens/fax-bundle-size.png"))},
   "/assets/help/features.css":{type:"text/css",body:read("assets/help/features.css")},
   ...Object.fromEntries(fs.readdirSync(path.join(root,"assets/help/screens")).filter(name=>name.endsWith(".jpg")).map(name=>[
     "/assets/help/screens/"+name, {type:"image/jpeg",body:fs.readFileSync(path.join(root,"assets/help/screens",name))}
