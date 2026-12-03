@@ -34,11 +34,10 @@ if (!app.includes("ピッキングが記録されています。対象商品と�
     || !app.includes("運送会社へ渡した後は、受注取消ではなく返品処理")) {
   throw new Error("The UI must explain when a shipped order may be cancelled");
 }
-if (!app.includes("sales-order-secondary-actions") || !app.includes("その他の操作")) {
-  throw new Error("Cancellation must be separated from routine order actions");
-}
-if (!app.includes("<summary><span>その他の操作</span></summary>")) {
-  throw new Error("The secondary-action label must be independently measurable from its disclosure marker");
+if (app.includes("<summary><span>その他の操作</span></summary>") ||
+    !/data-sales-order-detail-panel='accounting' hidden>" \+ salesOrderAccountingPanelHtml\(order, accountingOrderActions\)/.test(app) ||
+    !app.includes('class=\'sales-order-accounting-actions\'>" + action + (orderActions || "")')) {
+  throw new Error("Order cancellation belongs at the end of the accounting panel");
 }
 if (app.includes('action === "cancel" && !confirm(')) {
   throw new Error("Cancellation must not use the one-click browser confirmation flow");
@@ -69,13 +68,7 @@ if (!css.includes(".sales-order-action.cancel")) {
 if (!css.includes(".sales-order-in-house-cancel-card")) {
   throw new Error("The confirmation dialog styling is missing");
 }
-if (!css.includes(".sales-order-secondary-actions") || !css.includes(".sales-order-in-house-cancel-summary")) {
-  throw new Error("The safer cancellation action and order summary styling are missing");
-}
-if (!/#screen-sales-order-mgmt \.sales-order-secondary-actions > summary\s*\{[^}]*position:\s*relative;[^}]*padding:\s*7px 32px 7px 11px;/s.test(css)
-    || !/#screen-sales-order-mgmt \.sales-order-secondary-actions > summary::after\s*\{[^}]*top:\s*50%;[^}]*right:\s*11px;[^}]*translateY\(-50%\);/s.test(css)) {
-  throw new Error("The secondary-action label and disclosure marker must have separate layout space");
-}
+if (!css.includes(".sales-order-in-house-cancel-summary")) throw new Error("Missing cancellation summary styling");
 
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
