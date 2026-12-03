@@ -12921,3 +12921,11 @@ html[data-product-3d-paused] :is(
 @media (max-height:680px), (max-width:480px) {
   .return-printer-editor, .return-printer-agent, .browser-printer-registration { gap:.35rem; }
 }
+
+.qz-return-setup summary, .qz-agent-option summary { cursor:pointer; color:#245c46; font-weight:600; }
+.qz-return-controls { display:grid; min-width:0; gap:.4rem; padding:.4rem 0; }
+.qz-return-controls p { margin:0; overflow-wrap:anywhere; }
+.qz-return-controls [hidden] { display:none; }
+.qz-return-controls button.btn-primary { background:#29684f; color:white; }
+.qz-return-controls a { padding:.3rem 0; }
+.qz-agent-option .return-printer-agent { margin-top:.4rem; }

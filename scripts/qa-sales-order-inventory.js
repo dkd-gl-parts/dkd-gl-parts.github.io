@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=27#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=28#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=27#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=28#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -1010,6 +1010,7 @@ async function run(){
  await verifyCancellationTab(browser,output);
  await verifyContinuousPicking(browser,output);
  await verifyBrowserReturnSheet(browser,output);await verifyReturnPrinterSetup(browser,output);
+ await require("./qa-qz-return-printer.js")(browser,output);
  await verifyB2PermissionGuide(browser,base,output);
  await verifyFaxHelpWindow(browser,base);
  await verifyFaxPractice(browser,base,output);
