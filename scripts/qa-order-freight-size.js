@@ -38,6 +38,19 @@ async function verifyOrderFreightSize(browser) {
         if (folder) {fs.mkdirSync(folder,{recursive:true});await page.screenshot({path:path.join(folder,"order-freight-"+width+".png")});}
         await action.click();
         assert.match(await page.locator("#recycle-items-heading").innerText(),/1/);
+        await page.locator("#recycle-quantity-0").fill("2");
+        await page.locator("#recycle-packed-together").check();
+        const bundle = page.locator("#recycle-bundle-size");
+        await bundle.selectOption("100");
+        assert.equal(await bundle.inputValue(),"100");
+        const header = await bundle.evaluate(el=>{
+          const head=el.closest(".recycle-cart-head"), dialog=el.closest("dialog");
+          return [head.scrollWidth-head.clientWidth,dialog.scrollWidth-dialog.clientWidth,dialog.scrollHeight-dialog.clientHeight];
+        });
+        assert.ok(header.every(value=>value<=1),JSON.stringify({width,height,header}));
+        if (folder) await page.screenshot({path:path.join(folder,"order-bundle-"+width+".png")});
+        await page.locator("#recycle-packed-together").uncheck();
+        assert.equal(await bundle.isVisible(), false);
       } finally {await page.close();}
     }
 }

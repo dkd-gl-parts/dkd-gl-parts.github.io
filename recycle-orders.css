@@ -367,3 +367,5 @@ dialog.recycle-entry-dialog[open], .recycle-entry-dialog #recycle-body,
 .recycle-entry-panel .recycle-product { font-size: 17px; padding-block: 6px; }
 .recycle-entry-panel .recycle-product small { font-size: 15px; }
 .recycle-entry-panel .recycle-product button { min-height: 40px; font-size: 16px; }
+
+.recycle-cart-head:has(#recycle-bundle-size) { flex-wrap: wrap; }
