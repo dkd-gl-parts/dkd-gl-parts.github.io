@@ -541,8 +541,9 @@ async function verifyBrowserReturnSheet(browser, output) {
     for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
       await sample.setViewportSize({width,height});
       assert(await sample.evaluate(()=>{
-        const root=document.documentElement,art=document.querySelector("svg").getBoundingClientRect();
-        return root.scrollWidth<=innerWidth+1 && root.scrollHeight<=innerHeight+1 && art.height>0 && art.bottom<=innerHeight+1;
+        const root=document.documentElement,paper=document.querySelector(".browser-return-paper").getBoundingClientRect();
+        return root.scrollWidth<=innerWidth+1 && root.scrollHeight<=innerHeight+1 && paper.height>0 && paper.bottom<=innerHeight+1 &&
+          Math.abs(paper.width/paper.height-101/190)<0.002;
       }),"Rotated preview fits "+width+"x"+height);
       await sample.screenshot({path:path.join(output,"return-orientation-"+width+".png")});
       if(width===1024){

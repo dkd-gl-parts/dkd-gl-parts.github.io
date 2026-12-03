@@ -22608,13 +22608,18 @@ function bindBrowserReturnOrientation(win, toolbar, artwork, layout, pageRule, s
   };
   var ink = doc.createElementNS(artwork.namespaceURI, "g");
   while (artwork.firstChild) ink.appendChild(artwork.firstChild);
-  artwork.appendChild(ink);
+  var paper = doc.createElementNS(artwork.namespaceURI, "rect");
+  paper.setAttribute("class", "browser-return-paper");
+  paper.setAttribute("fill", "white");
+  artwork.append(paper, ink);
   doc.body.classList.add("browser-return-preview");
   function apply() {
     var angle = Number(select.value);
     var quarterTurn = Math.abs(angle) === 90;
     var paperWidth = quarterTurn ? height : width;
     var paperHeight = quarterTurn ? width : height;
+    paper.setAttribute("width", paperWidth);
+    paper.setAttribute("height", paperHeight);
     ink.setAttribute("transform", transforms[select.value]);
     artwork.setAttribute("viewBox", "0 0 " + paperWidth + " " + paperHeight);
     artwork.setAttribute("width", paperWidth + "mm");

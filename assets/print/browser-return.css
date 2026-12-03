@@ -20,9 +20,11 @@ svg { display:block; max-width:100%; height:auto; background:white; margin:12px 
   .browser-return-orientation { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
   .browser-return-orientation select { padding: .4rem; font: inherit; }
   .browser-return-preview > svg {
+    background: transparent;
     place-self: center;
     max-width: calc(100% - 16px);
     max-height: calc(100% - 16px);
     margin: 0;
   }
 }
+@media print { .browser-return-paper { display: none; } }

@@ -14,7 +14,7 @@ const otherQueue = "EPSON PLQ-50S（第2端末）";
 
 function fixtures() {
   const app = read("app.js");
-  const names = new Set(["returnPrinterEditorHtml","returnPrinterSetupHtml","browserReturnPrinterRegistrationHtml",
+  const names = new Set(["browserReturnPrinterKey","returnPrinterEditorHtml","returnPrinterSetupHtml","browserReturnPrinterRegistrationHtml",
     "shippingDocumentReturnSheetForm","bindShippingDocumentReturnSheet","shippingDocumentReturnSheetNumber",
     "drawBrowserReturnSheet","openBrowserReturnSheet","salesOrderPrintJobStatusLabel","shippingReturnIssueNotice","shippingReturnHandwrittenComplete"]);
   const functions = acorn.parse(app,{ecmaVersion:"latest"}).body.filter(n => n.type==="FunctionDeclaration" && names.has(n.id.name));
@@ -144,7 +144,8 @@ module.exports = async function verifyQz(browser, output) {
     await page.reload();
     assert((await page.locator("[data-qz-status]").innerText()).includes(actualQueue));
     assert.equal(await page.evaluate(()=>{currentUser.id="another";const name=DcatsQzReturn.selected();currentUser.id="sales-A";return name;}),"");
-    await page.evaluate(()=>mountOrder());
+    // A browser-driver rotation must not rotate the registered PLQ job.
+    await page.evaluate(()=>{localStorage.setItem(browserReturnPrinterKey()+".orientation","90");mountOrder();});
     const tracking=page.locator("input[name=tracking]"), submit=page.locator("button[type=submit]");
     await tracking.fill("A12345678901A");
     const popup=async()=>{const opened=page.waitForEvent("popup");await submit.click();return opened;};
