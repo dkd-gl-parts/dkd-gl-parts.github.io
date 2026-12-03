@@ -9406,7 +9406,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1432";
+var APP_VERSION       = "v1.1.1433";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -23435,7 +23435,7 @@ function salesOrderDispatchHtml(order) {
   "</section>";
 }
 
-function salesOrderAccountingPanelHtml(order) {
+function salesOrderAccountingPanelHtml(order, orderActions) {
   var accountingStarted = salesOrderAccountingApplies(order);
   var status = accountingStarted ? salesOrderAccountingStatus(order) : "waiting";
   var statusLabel = accountingStarted
@@ -23463,7 +23463,7 @@ function salesOrderAccountingPanelHtml(order) {
       "<div><dt>" + esc(t("sales_order_accounting_item_quantity")) + "</dt><dd>" + esc(itemCount) + "</dd></div>" +
       "<div><dt>" + esc(t("sales_order_accounting_total")) + "</dt><dd>" + esc(customerOrderCurrency(order.total_jpy)) + "</dd></div>" +
     "</dl>" +
-    "<div class='sales-order-accounting-actions'>" + action + "</div>" +
+    "<div class='sales-order-accounting-actions'>" + action + (orderActions || "") + "</div>" +
   "</section>";
 }
 
@@ -23677,18 +23677,15 @@ function renderSalesOrderDetail() {
   actions += "<button type='button' data-sales-order-claim-open>クレーム案件を開く</button>";
   var purgeStatus = order.development_test_order_purge || {};
   var cancellationAction = salesOrderCancellationAction(order);
-  var secondaryButtons = cancellationAction
+  var accountingOrderActions = cancellationAction
     ? "<button type='button' class='sales-order-action cancel' data-sales-order-action='" + cancellationAction + "'>" + esc(actionLabels[cancellationAction]) + "</button>"
     : "";
   if (isSystemAdmin() && purgeStatus.is_development_test_order) {
     var purgeUnavailableTitle = "取消済み・未出荷・販売管理未登録のテスト受注だけ削除できます。";
-    secondaryButtons += "<button type='button' class='sales-order-action cancel development-test-order-purge-open' data-development-test-order-purge-open" +
+    accountingOrderActions += "<button type='button' class='sales-order-action cancel development-test-order-purge-open' data-development-test-order-purge-open" +
       (purgeStatus.eligible ? "" : " disabled title='" + esc(purgeUnavailableTitle) + "'") +
       ">テスト受注を完全削除</button>";
   }
-  var cancelAction = secondaryButtons
-    ? "<details class='sales-order-secondary-actions'><summary><span>その他の操作</span></summary><div>" + secondaryButtons + "</div></details>"
-    : "";
   var outboundService = salesOrderWaybillCarrierLabel(order, "outbound");
   var outboundWaybillDetail = salesOrderWaybillDetailLabel(order, "outbound");
   var coreReturnSummary = salesOrderCoreReturnSummary(order);
@@ -23702,8 +23699,8 @@ function renderSalesOrderDetail() {
   var orderAdjustments = Array.isArray(order.order_adjustments) ? order.order_adjustments : [];
   var pricingButton = typeof salesOrderCanRevise === "function" && salesOrderCanRevise(order)
     ? "<button type='button' class='sales-order-pricing-open' id='sales-order-revision-open'>受注修正</button>" : "";
-  var nextActions = actions || cancelAction
-    ? "<div class='sales-order-detail-next-actions'><span>次の操作</span><div>" + actions + cancelAction + "</div></div>"
+  var nextActions = actions
+    ? "<div class='sales-order-detail-next-actions'><span>次の操作</span><div>" + actions + "</div></div>"
     : "";
   var lifecycle = salesOrderLifecycleHtml(order);
   var compactTotal = "<div class='sales-order-detail-total'><span>請求合計</span><strong>" + esc(customerOrderCurrency(order.total_jpy)) + "</strong></div>";
@@ -23725,7 +23722,7 @@ function renderSalesOrderDetail() {
         "<section class='sales-order-detail-section sales-order-address' id='sales-order-detail-delivery'><div class='sales-order-section-heading'><div><h3>お届け先・運送便</h3></div></div>" + salesOrderDestinationHtml(address) + "<dl>" + deliveryFacts + "</dl>" + salesOrderShippingScheduleHtml(order) + customerOrderVehicleInformationHtml(order.vehicle_information, "sales-order-vehicle-information") + "</section>" +
       "</div></section>" +
       "<div class='sales-order-detail-panel' id='sales-order-detail-panel-fulfillment' role='tabpanel' aria-labelledby='sales-order-detail-tab-fulfillment' data-sales-order-detail-panel='fulfillment' hidden>" + salesOrderDispatchHtml(order) + "</div>" +
-      "<div class='sales-order-detail-panel' id='sales-order-detail-panel-accounting' role='tabpanel' aria-labelledby='sales-order-detail-tab-accounting' data-sales-order-detail-panel='accounting' hidden>" + salesOrderAccountingPanelHtml(order) + "</div>" +
+      "<div class='sales-order-detail-panel' id='sales-order-detail-panel-accounting' role='tabpanel' aria-labelledby='sales-order-detail-tab-accounting' data-sales-order-detail-panel='accounting' hidden>" + salesOrderAccountingPanelHtml(order, accountingOrderActions) + "</div>" +
 "<section class='sales-order-detail-panel sales-order-detail-section sales-order-history' id='sales-order-detail-history' role='tabpanel' aria-labelledby='sales-order-detail-tab-history' data-sales-order-detail-panel='history' hidden><div class='sales-order-section-heading'><div><h3>処理履歴</h3></div></div><div class='sales-order-history-groups'><section class='sales-order-history-group'><h4>発送履歴</h4>" + salesOrderShipmentHistoryHtml(order.shipment_history) + "</section>" + (salesOrderPricingHistoryHtml(order.pricing_adjustments) || "<section class='sales-order-history-group sales-order-history-empty'><h4>金額修正履歴</h4><span>履歴はありません。</span></section>") + salesOrderRevisionHistoryHtml(order.revision_history, order) + "</div></section>" +
     "</div>" +
     "<div id='sales-order-detail-message' class='sales-order-detail-message' aria-live='polite'></div>";

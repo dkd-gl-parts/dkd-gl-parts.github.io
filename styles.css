@@ -9048,7 +9048,7 @@ body.finished-label-setup-guide-open { overflow: hidden; }
 .sales-order-accounting-facts > div { min-width: 0; border-right: 1px solid #d8dfe5; border-bottom: 1px solid #d8dfe5; padding: 11px 12px; background: #fff; }
 .sales-order-accounting-facts dt { color: #77828c; font-size: 9px; font-weight: 700; }
 .sales-order-accounting-facts dd { margin: 4px 0 0; overflow-wrap: anywhere; color: #23332c; font-size: 11px; font-weight: 800; line-height: 1.45; }
-.sales-order-accounting-actions { display: flex; justify-content: flex-end; min-height: 38px; }
+.sales-order-accounting-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; min-height: 38px; }
 .sales-order-accounting-open { min-height: 38px; border: 1px solid #287356; border-radius: 4px; padding: 0 16px; background: #287356; color: #fff; font-size: 10px; font-weight: 900; cursor: pointer; }
 .sales-order-accounting-open:hover { border-color: #1f6248; background: #1f6248; }
 .sales-order-accounting-open:focus-visible { outline: 2px solid #287356; outline-offset: 2px; }

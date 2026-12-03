@@ -70,7 +70,7 @@ const detail = functionSource("renderSalesOrderDetail");
 for (const fragment of [
   '{ key: "accounting", label: "売上処理" }',
   "sales-order-detail-panel-accounting",
-  "salesOrderAccountingPanelHtml(order)",
+  "salesOrderAccountingPanelHtml(order, accountingOrderActions)",
   'openSalesAccountingExport({ order: order })',
 ]) requireFragment(detail, fragment);
 for (const obsolete of ["salesOrderStatusSummaryHtml(order)", "salesOrderOperationTracksHtml(order)"]) {

@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=26#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=27#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=26#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=27#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -843,6 +843,41 @@ async function verifyContinuousPicking(browser, output) {
   }
 }
 
+async function verifyCancellationTab(browser, output) {
+  const app=fs.readFileSync(path.join(root,"app.js"),"utf8");
+  const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
+  const screen=html.match(/<div id="screen-sales-order-mgmt"[\s\S]*?\n<\/div>/)[0];
+  const names=new Set(["renderSalesOrderDetail","salesOrderAccountingPanelHtml","setSalesOrderDetailView","salesOrderCancellationAction"]);
+  const nodes=acorn.parse(app,{ecmaVersion:"latest"}).body.filter(n=>n.type==="FunctionDeclaration" && names.has(n.id.name));
+  const source=nodes.map(n=>app.slice(n.start,n.end)).join("\n");
+  for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
+    const page=await browser.newPage({viewport:{width,height}});
+    try {
+      await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1">'+screen);
+      await page.addStyleTag({path:path.join(root,"styles.css")});
+      await page.addScriptTag({content:source});
+      await page.evaluate(()=>{
+        document.querySelector(".screen").classList.add("active");
+        for (const name of ["salesOrderWaybillCarrierLabel","salesOrderWaybillDetailLabel","salesOrderDeliveryPreferenceLabel","salesOrderWaybillSummaryHtml","salesOrderLifecycleHtml","customerOrderDateTimeText","customerOrderSourceBadgeHtml","salesOrderWorkspaceNavigationHtml","salesOrderBillingDetailsHtml","salesOrderDestinationHtml","salesOrderShippingScheduleHtml","customerOrderVehicleInformationHtml","salesOrderDispatchHtml","salesOrderShipmentHistoryHtml","salesOrderPricingHistoryHtml","salesOrderRevisionHistoryHtml","salesOrderWarrantyStartDate"]) window[name]=()=>"";
+        Object.assign(window,{salesOrderDetailView:"overview",salesOrderDetail:{id:5,order_number:"QA-5",status:"accepted",allowed_actions:["cancel"],cancellation_flow:"before_picking"},salesOrderSaving:false,canManageSalesOrders:()=>true,salesOrderCanStartClaim:()=>false,isSystemAdmin:()=>false,salesOrderCoreReturnSummary:()=>({}),salesOrderAccountingApplies:()=>false,customerOrderCurrency:()=>"0円",esc:String,t:k=>({sales_order_operation_sales:"売上処理",sales_order_accounting_target:"対象",business_workspace_hanbaiou_title:"連携先",business_workspace_hanbaiou_path:"販売王",sales_order_accounting_order_number:"受注番号",sales_order_accounting_shipped_on:"出荷日",sales_order_accounting_item_quantity:"数量",sales_order_accounting_total:"合計",sales_order_accounting_after_shipping:"出荷後"}[k]||k), updateSalesOrderStatus:action=>{window.clickedAction=action;}});
+        renderSalesOrderDetail();
+      });
+      const cancel=page.locator('[data-sales-order-action="cancel"]');
+      assert.equal(await cancel.count(),1);
+      assert.equal(await cancel.isVisible(),false);
+      await page.locator('#sales-order-detail-tab-accounting').evaluate(el=>el.click());
+      assert.equal(await cancel.isVisible(),true);
+      assert.equal(await cancel.evaluate(el=>el.closest('[role=tabpanel]').id),'sales-order-detail-panel-accounting');
+      assert.equal(await cancel.evaluate(el=>el.parentElement.lastElementChild===el),true);
+      await cancel.click();
+      assert.equal(await page.evaluate(()=>window.clickedAction),"cancel");
+      await page.screenshot({path:path.join(output,"order-cancel-tab-"+width+".png")});
+      await page.evaluate(()=>{salesOrderDetail.allowed_actions=[];renderSalesOrderDetail();});
+      assert.equal(await cancel.count(),0);
+    } finally {await page.close();}
+  }
+}
+
 async function verifyCancelledOrderVisibility(browser, output) {
   const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
@@ -972,6 +1007,7 @@ async function run(){
  assert.deepEqual(errors,[]);results.push({width,lang,states:8,passed:true});await p.close();}
  await verifyShippingDocumentCancelledOrders(browser,output);
  await verifyCancelledOrderVisibility(browser,output);
+ await verifyCancellationTab(browser,output);
  await verifyContinuousPicking(browser,output);
  await verifyBrowserReturnSheet(browser,output);await verifyReturnPrinterSetup(browser,output);
  await verifyB2PermissionGuide(browser,base,output);
