@@ -9523,7 +9523,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1436";
+var APP_VERSION       = "v1.1.1437";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -32799,6 +32799,71 @@ function renderPartsMgmt() {
     btn.addEventListener("click", function() { deletePart(parseInt(btn.dataset.pdel,10)); });
   });
 }
+
+// The add form shares its dialog with edit mode. Moving it must keep the live inputs in place.
+function enableProductFormDrag() {
+  var overlay = document.getElementById("part-form-overlay");
+  var card = overlay.querySelector(".product-form-card");
+  var handle = card.querySelector(".product-form-header");
+  var drag = null;
+  var offsetX = 0, offsetY = 0;
+  var position = null;
+
+  function moveTo(x, y) {
+    var rect = card.getBoundingClientRect();
+    var bounds = overlay.getBoundingClientRect();
+    var left = rect.left - offsetX;
+    var top = rect.top - offsetY;
+    offsetX = Math.max(bounds.left - left, Math.min(bounds.right - left - rect.width, x));
+    offsetY = Math.max(bounds.top - top, Math.min(bounds.bottom - top - rect.height, y));
+    var frame = { transform: "translate(" + offsetX + "px," + offsetY + "px)" };
+    if (position) {
+      position.effect.setKeyframes([frame, frame]);
+    } else {
+      position = card.animate([frame, frame], { duration: 1, fill: "both" });
+      position.pause();
+    }
+  }
+  function stopDrag() {
+    if (!drag) return;
+    var id = drag.id;
+    drag = null;
+    handle.classList.remove("is-dragging");
+    if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id);
+  }
+  function syncMode() {
+    stopDrag();
+    if (position) position.cancel();
+    position = null;
+    offsetX = offsetY = 0;
+    handle.classList.toggle("can-drag", overlay.classList.contains("show") && partFormMode === "add");
+  }
+  new MutationObserver(syncMode).observe(overlay, { attributes: true, attributeFilter: ["class"] });
+  handle.addEventListener("pointerdown", function(event) {
+    if (!handle.classList.contains("can-drag") || !event.isPrimary || event.button !== 0 ||
+        event.target.closest("button, input, select, textarea, a, [role=alert]")) return;
+    var rect = card.getBoundingClientRect();
+    if (rect.width >= overlay.clientWidth && rect.height >= overlay.clientHeight) return;
+    drag = { id: event.pointerId, x: event.clientX - offsetX, y: event.clientY - offsetY };
+    handle.setPointerCapture(event.pointerId);
+    handle.classList.add("is-dragging");
+    event.preventDefault();
+  });
+  handle.addEventListener("pointermove", function(event) {
+    if (drag && event.pointerId === drag.id) moveTo(event.clientX - drag.x, event.clientY - drag.y);
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(function(type) {
+    handle.addEventListener(type, function(event) {
+      if (drag && event.pointerId === drag.id) stopDrag();
+    });
+  });
+  var observer = new ResizeObserver(function() {
+    if (position && overlay.classList.contains("show")) moveTo(offsetX, offsetY);
+  });
+  observer.observe(card);
+  observer.observe(overlay);
+}
+enableProductFormDrag();
 
 async function openPartForm(mode, partId) {
   resetUnusedProductDeletion();
