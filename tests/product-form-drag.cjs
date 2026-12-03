@@ -37,7 +37,14 @@ module.exports = async function checkProductFormDrag(browser, output) {
       assert(after.x>=-1 && after.y>=-1 && after.x+after.width<=width+1 && after.y+after.height<=height+1);
       if(width>640) assert(after.x>before.x+1,"desktop form should move horizontally");
       assert.equal(await input.inputValue(),"TEST-384-DRAG-0123456789");
-      assert(await page.locator("#btn-part-form-cancel").count());
+      for (const id of ["btn-part-form-cancel","btn-part-form-save"]) {
+        const box = await page.locator("#"+id).boundingBox();
+        assert(box && box.x>=-1 && box.y>=-1 && box.x+box.width<=width+1 && box.y+box.height<=height+1,
+          id+" must remain inside "+width+"x"+height);
+      }
+      const pinned = await card.boundingBox();
+      await page.mouse.move(1,1);
+      assert.deepEqual(await card.boundingBox(),pinned,"movement ends on release");
       await page.screenshot({path:path.join(output,"product-add-drag-"+width+".png")});
       await overlay.evaluate(el=>el.classList.remove("show"));
       await overlay.evaluate(el=>el.classList.add("show"));
