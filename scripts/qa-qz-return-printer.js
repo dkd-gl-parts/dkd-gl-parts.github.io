@@ -118,6 +118,7 @@ module.exports = async function verifyQz(browser, output) {
   try {
     await listen(local,8181); await listen(site,0);
     const page=await context.newPage(), url="https://127.0.0.1:"+site.address().port+"/";
+    const helpName="EPSON PLQ-50S";
     // Playwright on Linux retains Linux UA client hints unless explicitly supplied.
     await context.addInitScript(()=>Object.defineProperty(navigator,"userAgentData",{value:{platform:"Windows"}}));
     await page.goto(url);
@@ -130,6 +131,13 @@ module.exports = async function verifyQz(browser, output) {
       const fits=await page.locator("#shipping-document-settings-content").evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1 && el.getBoundingClientRect().bottom<=innerHeight);
       assert(fits,"QZ registration fits "+width+"x"+height);
       await page.screenshot({path:path.join(output,"qz-register-"+width+".png")});
+      if(width===1366){
+        queues=[{name:helpName,driver:"EPSON PLQ-50S"}];
+        await page.locator("[data-qz-scan]").click();
+        await page.locator("[data-qz-queue] option").filter({hasText:helpName}).waitFor({state:"attached"});
+        await page.locator(".qz-return-setup").screenshot({path:path.join(output,"qz-sales-printer-help.png")});
+        queues=[{name:actualQueue,driver:"EPSON PLQ-50S"}];
+      }
     }
     await page.locator("[data-qz-save]").click();
     await page.reload();
@@ -147,6 +155,21 @@ module.exports = async function verifyQz(browser, output) {
     assert.equal(payload.options.units,"mm");assert.equal(payload.options.size.width,190);assert.equal(payload.options.size.height,101);
     const png=Buffer.from(payload.data[0].data,"base64");
     assert.equal(png.readUInt32BE(16),2280);assert.equal(png.readUInt32BE(20),1212);
+    const ink=await printed.evaluate(async (data)=>{
+      const image=new Image();image.src="data:image/png;base64,"+data;await image.decode();
+      const canvas=document.createElement("canvas");canvas.width=image.width;canvas.height=image.height;
+      const ctx=canvas.getContext("2d");ctx.drawImage(image,0,0);
+      const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data, counts=[0,0,0];
+      for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
+        if(pixels[(y*canvas.width+x)*4]>=100)continue;
+        const mmX=x/12,mmY=y/12;
+        if(mmX>=9.5 && mmX<=75.5 && mmY>=7.5 && mmY<=20.5)counts[0]++;
+        else if(mmX>=89.5 && mmX<=145.5 && mmY>=39.5 && mmY<=49.5)counts[1]++;
+        else counts[2]++;
+      }
+      return counts;
+    },payload.data[0].data);
+    assert(ink[0]>100 && ink[1]>100 && ink[2]===0,"All print marks stay inside the two physical boxes: "+ink);
     fs.writeFileSync(path.join(output,"qz-sagawa-sheet.png"),png);
     await printed.pdf({path:path.join(output,"qz-sagawa-sheet.pdf"),preferCSSPageSize:true,displayHeaderFooter:false});
     assert.equal(await page.evaluate(()=>confirmations),0);
