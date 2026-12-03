@@ -47,4 +47,4 @@ for(const lang of ['ja','en','zh']) {
  }
 }
 
-assert.deepEqual(errors,[]);await page.close();}await require('../tests/sales-karte-lookup.cjs')(browser,output);fs.writeFileSync(path.join(output,'ui-verification.json'),JSON.stringify({synthetic:true,productionAuth:false,evidence},null,2));console.log('Warranty browser QA: '+evidence.length+' PC/mobile views passed');}finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});
+assert.deepEqual(errors,[]);await page.close();}await require('../tests/sales-karte-lookup.cjs')(browser,output);await require('../tests/product-form-drag.cjs')(browser,output);fs.writeFileSync(path.join(output,'ui-verification.json'),JSON.stringify({synthetic:true,productionAuth:false,evidence},null,2));console.log('Warranty browser QA: '+evidence.length+' PC/mobile views passed');}finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});
