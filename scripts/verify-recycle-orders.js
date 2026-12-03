@@ -22,7 +22,7 @@ const timed = {carrier_name:'ヤマト運輸',service_name:'宅急便タイム�
 const coreCarrier = {carrier_name:'佐川急便',service_name:'飛脚宅配便'};
 const key = service => encodeURIComponent(service.carrier_name) + '|' + encodeURIComponent(service.service_name);
 const defaults = {default_outbound_carrier_name:'ヤマト運輸',default_outbound_service_name:'宅急便',default_core_return_carrier_name:'佐川急便',default_core_return_service_name:'飛脚宅配便'};
-const products = [{dkd_shohin_id:123,genuine_part_number:'PART-12345',manufacturer_part_number:'M-12345',manufacturer:'合成',product_kind:'rebuilt',available_qty:3,core_return_required:true,core_charge_jpy:null}];
+const products = [{shipping_size_cm:80,dkd_shohin_id:123,genuine_part_number:'PART-12345',manufacturer_part_number:'M-12345',manufacturer:'合成',product_kind:'rebuilt',available_qty:3,core_return_required:true,core_charge_jpy:null}];
 const savedCust = {id:1,code:'5855',name:'ブロードリーフ Recycle＋',billing_customer_code:'5855',closing_code:'31'};
 const nextCust = {id:2,code:'5856',name:'ブロードリーフ新集約先',billing_customer_code:'5856',closing_code:'20'};
 const customerRows = [{id:1,source_customer_code:'5855',customer_name:savedCust.name},{id:9,source_customer_code:'9001',customer_name:'合成得意先'}];
@@ -37,6 +37,7 @@ const ctx = {
   currentUser:{id:'fixture-actor'}, currentLang:'ja', CUSTOMER_CATALOG_SHORT_QUERY_MAX:5, CUSTOMER_ORDER_YAMATO_OFFICES:[yamatoOffice],
   canManageSalesOrders:()=>recycleAllowed, canStartInternalCustomerOrderEntry:()=>regularAllowed,
   loadDetailSalesCustomerOptions:async()=>customerRows, defaultCustomerDisplaySettings:()=>defaults,
+  ensureSalesShippingRateRows:async()=>[60,80,100].map(size=>({...west,prefecture_code:13,max_size_cm:size,standard_fee_jpy:size*10})),
   ensureCustomerAccessShippingServices:async()=>{}, customerAccessShippingServices:[west,timed],
   customerOrderCoreReturnDeliveryServices:()=>[west,timed,coreCarrier],
   customerOrderDeliveryServiceKey:key,
@@ -57,7 +58,7 @@ const ctx = {
   enterSalesOrderMgmt:async()=>{readOrderList++;},loadSalesOrderDetail:async(id)=>{orderOpened=id;},
   sb:{
     from(table) {
-      return {select(){return this;},eq(column,id){if(column==='sales_customer_id')this.id=id;return this;},in(){return this;},
+      return {select(){return this;},eq(column,id){if(column==='sales_customer_id')this.id=id;return this;},in(){return table==='core_products'?Promise.resolve({data:products.map(p=>({dkd_shohin_id:p.dkd_shohin_id,shipping_size_cm:p.shipping_size_cm,shipping_weight_kg:2}))}):this;},
         async order(){return {data:table==='assy_categories'?[{category_code:'starter',label_ja:'スターター'}]:products};},
         async maybeSingle(){assert.equal(table,'customer_display_settings');return shippingError?{error:{message:'offline'}}:{data:{...defaults,default_outbound_service_name:this.id==='1'?timed.service_name:west.service_name}};}};
     },
@@ -87,7 +88,7 @@ const ctx = {
           const charge=item.manual_core_charge_jpy||0;
           return {...item,core_charge_jpy:charge,unit_price_jpy:(item.unit_price_jpy??item.product_unit_price_jpy??12500)+charge};
         });
-        return {data:{valid:true,items,total_jpy:23100,preview_token:'synthetic-preview',core_charge_total_jpy:items.reduce((sum,i)=>sum+i.core_charge_jpy*i.quantity,0),recycle_policy:channel==='recycle'?{settlement_mode:'external'}:undefined}};
+        return {data:{valid:true,items,shipping_fee_jpy:800,freight_size_selection_verified:true,total_jpy:23100,preview_token:'synthetic-preview',core_charge_total_jpy:items.reduce((sum,i)=>sum+i.core_charge_jpy*i.quantity,0),recycle_policy:channel==='recycle'?{settlement_mode:'external'}:undefined}};
       }
       if (action==='place') {
         writes.push({channel,args});
@@ -135,7 +136,7 @@ vm.runInContext(source,ctx);
   const select=async(id,value)=>{el(id).value=value;emit(el(id),'change');await tick();};
   const selectCustomer=async query=>{input('order-customer',query);await click('select_customer');};
   const keypress=async(id,key)=>{const event=new domWindow.Event('keydown',{bubbles:true,cancelable:true});Object.defineProperty(event,'key',{value:key});el(id).dispatchEvent(event);await tick();};
-  const bundle=()=>{el('packed-together').checked=true;emit(el('packed-together'),'input');};
+  const bundle=()=>{el('packed-together').checked=true;emit(el('packed-together'),'input');emit(el('packed-together'),'change');if(el('bundle-size'))input('bundle-size','100');};
   const fillAddress=async()=>{
     input('company','合成会社');input('phone','0312345678');input('postal','1000001');
     await select('prefecture','13');input('address1','合成住所');
@@ -304,6 +305,13 @@ vm.runInContext(source,ctx);
 
   regularAllowed=true;recycleAllowed=false;await open();eq(el('entry-channel').value,'standard');eq(el('entry-channel').options.length,1);
   await selectCustomer('合成');await add('PART-12345');await fillAddress();
+  eq(el('size-0'),null);
+  eq(el('freight-quote').textContent.includes('800'),true);
+  products[0].shipping_size_cm=null;await click('remove');await add('PART-12345');
+  eq([...el('size-0').options].map(o=>o.value).join(','),',60,80,100');
+  await select('size-0','60');eq(el('freight-quote').textContent.includes('600'),true);
+  confirmed=false;await click('place');eq(previews.at(-1).args.target_items[0].manual_shipping_size_cm,60);
+  confirmed=true;
   negativePlaceResult=true;await click('place');eq(el('check-result').hidden,true);eq(el('message').textContent,'内容を確認してください。');negativePlaceResult=false;
   networkError=true;
   const beforeUncertain=writes.length;await click('place');eq(writes.length,beforeUncertain+1);

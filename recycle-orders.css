@@ -362,3 +362,10 @@ dialog.recycle-entry-dialog[open], .recycle-entry-dialog #recycle-body,
 @media (min-width: 801px) and (max-width: 1049px) and (min-height: 821px) {
   .recycle-entry-grid { grid-template-rows: auto minmax(0,1fr) auto; }
 }
+
+/* Order-entry search result: give the part number and action more room. */
+.recycle-entry-panel .recycle-product { font-size: 17px; padding-block: 6px; }
+.recycle-entry-panel .recycle-product small { font-size: 15px; }
+.recycle-entry-panel .recycle-product button { min-height: 40px; font-size: 16px; }
+
+.recycle-cart-head:has(#recycle-bundle-size) { flex-wrap: wrap; }
