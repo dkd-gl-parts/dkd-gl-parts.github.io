@@ -368,6 +368,32 @@ var TRANSLATIONS = {
     browser_printer_issue: "この受注の返送伝票を発行",
     browser_sheet_test: "このPCで試し刷り",
     browser_sheet_test_hint: "試し刷り用の見本です。印刷先に{printer}、用紙 {size}、倍率100％、余白なしを選んでください。",
+    qz_setup: "QZ Trayでプリンターを登録",
+    qz_launch: "QZ Trayを起動",
+    qz_loopback_blocked: "ブラウザーがこのPCへの接続をブロックしています。D-CATSのサイト設定でローカル接続を許可してから［プリンターを探す］を押してください。",
+    qz_install: "無料のQZ Trayを入手",
+    qz_scan: "プリンターを探す",
+    qz_save: "このプリンターを登録",
+    qz_clear: "登録を解除",
+    qz_native: "D-CATS端末アプリを使う",
+    qz_registered: "登録済み：{printer}",
+    qz_first: "初回はこの販売PCにQZ Trayをインストールし、［プリンターを探す］を押してください。",
+    qz_allow: "ローカル接続を許可し、QZ TrayでD-CATSからの接続を［Allow］で許可してください。",
+    qz_denied: "QZ Trayの接続が許可されませんでした。",
+    qz_missing: "このPCのQZ Trayに接続できません。未導入なら［無料のQZ Trayを入手］、導入済みならQZ Trayを起動して［プリンターを探す］を押してください。",
+    qz_no_queue: "QZ Trayには接続できました。Windowsの一覧にPLQ-50Sが見つかりません。",
+    qz_choose: "このPCで使うPLQ-50Sを選んで登録してください。",
+    qz_session: "ログイン状態を確認してください。",
+    qz_unknown: "印刷結果を確認できません。用紙とWindowsの印刷待ち一覧を確認してください。自動再送はありません。",
+    qz_not_printed: "印字されていない（受付を取り消す）",
+    qz_release_prompt: "用紙に印字がなく、Windowsの印刷待ち一覧にもこの伝票が残っていないことを確認しましたか？",
+    qz_review: "前の受付があります。送信した販売PCの用紙と印刷待ち一覧を確認し、結果を選んでください。",
+    qz_selection_changed: "印刷対象が変わりました。元の画面で商品と番号を確認してください。",
+    qz_no_registered: "登録した「{printer}」がこのPCに見つかりません。プリンター登録を開いて選び直してください。",
+    qz_sending: "{printer} に1枚送ります。QZ Trayの印刷確認を［Allow］で許可してください。",
+    qz_spooled: "{printer} の印刷待ち一覧に送りました。用紙の印字を確認して番号を登録してください。",
+    qz_print_denied: "印刷が許可されませんでした。用紙と印刷待ち一覧を確認し、未印字なら受付を取り消してください。",
+    qz_released: "受付を取り消しました。番号を確認して再度発行できます。",
     browser_printer_manual: "Windowsの印刷画面を使う",
     browser_sheet_hand_done: "返送伝票は手書きで発行済みです。",
     browser_sheet_shipped: "この受注は出荷済みです。",
@@ -3460,6 +3486,32 @@ var TRANSLATIONS = {
     browser_printer_issue: "Issue this order’s return slip",
     browser_sheet_test: "Test print from this PC",
     browser_sheet_test_hint: "Sample only. Choose {printer}, {size} paper, 100% scale and no margins.",
+    qz_setup: "Register a printer with QZ Tray",
+    qz_launch: "Start QZ Tray",
+    qz_loopback_blocked: "The browser blocked local access. In the D-CATS site settings, allow local device access and choose Find printers again.",
+    qz_install: "Get QZ Tray (free)",
+    qz_scan: "Find printers",
+    qz_save: "Register this printer",
+    qz_clear: "Forget this printer",
+    qz_native: "Use the D-CATS print agent",
+    qz_registered: "Registered: {printer}",
+    qz_first: "Install QZ Tray on this sales PC, then choose Find printers.",
+    qz_allow: "Allow the connection from D-CATS in the QZ Tray prompt.",
+    qz_denied: "The QZ Tray connection was declined.",
+    qz_missing: "Cannot reach QZ Tray on this PC. Install it from Get QZ Tray, or start QZ Tray from the Windows Start menu.",
+    qz_no_queue: "Connected to QZ Tray. No PLQ-50S was found in the Windows printer list.",
+    qz_choose: "Select and register the PLQ-50S for this PC.",
+    qz_session: "Check your sign-in session.",
+    qz_unknown: "The print result is unknown. Check the paper and the Windows print queue before recording the outcome.",
+    qz_not_printed: "No output – release this request",
+    qz_release_prompt: "Have you checked that the sheet is blank and this slip is absent from the Windows print queue?",
+    qz_review: "A request already exists. Check the paper and Windows queue, then record the result.",
+    qz_selection_changed: "The selection changed. Check the item and number in the order.",
+    qz_no_registered: "The registered printer {printer} was not found on this PC. Open printer registration to select it again.",
+    qz_sending: "Sending one sheet to {printer}. Choose Allow in QZ Tray.",
+    qz_spooled: "Sent to {printer}. Check the printed sheet, then register the number.",
+    qz_print_denied: "Printing was declined. Check the paper and queue before releasing the request.",
+    qz_released: "The request was released. Check the number before issuing again.",
     browser_printer_manual: "Use the Windows print dialog",
     browser_sheet_hand_done: "The return slip was completed by hand.",
     browser_sheet_shipped: "This order has shipped.",
@@ -6496,6 +6548,32 @@ var TRANSLATIONS = {
     browser_printer_issue: "开具此订单的退回运单",
     browser_sheet_test: "在此电脑试打",
     browser_sheet_test_hint: "试打样例。请选择 {printer}、{size} 纸张、100% 比例和无边距。",
+    qz_setup: "用 QZ Tray 登记打印机",
+    qz_launch: "启动 QZ Tray",
+    qz_loopback_blocked: "浏览器已禁止本机连接。请在 D-CATS 网站设置中允许本地连接，再点查找打印机。",
+    qz_install: "获取免费 QZ Tray",
+    qz_scan: "查找打印机",
+    qz_save: "登记此打印机",
+    qz_clear: "取消登记",
+    qz_native: "使用 D-CATS 终端应用",
+    qz_registered: "已登记：{printer}",
+    qz_first: "首次使用时，请在本机安装 QZ Tray，再选择查找打印机。",
+    qz_allow: "QZ Tray 提示时，请点 Allow 允许 D-CATS 连接。",
+    qz_denied: "未允许 QZ Tray 连接。",
+    qz_missing: "无法连接本机 QZ Tray。请安装免费版或从 Windows 开始菜单启动 QZ Tray。",
+    qz_no_queue: "已连接 QZ Tray，Windows 打印机列表中没有 PLQ-50S。",
+    qz_choose: "请选择并登记本机使用的 PLQ-50S。",
+    qz_session: "请确认登录状态。",
+    qz_unknown: "打印结果未知。请查看纸张与 Windows 打印队列，系统不会自动重发。",
+    qz_not_printed: "未打印（取消本次受理）",
+    qz_release_prompt: "是否已确认纸面未打印且 Windows 队列中没有这张运单？",
+    qz_review: "已有受理记录。请查看纸张和 Windows 队列，再选择结果。",
+    qz_selection_changed: "打印对象已更改，请返回确认商品和单号。",
+    qz_no_registered: "本机找不到已登记的 {printer}。请打开设置重新选择。",
+    qz_sending: "将向 {printer} 发送一张。请在 QZ Tray 中点 Allow。",
+    qz_spooled: "已发送到 {printer}。请看纸面确认后登记单号。",
+    qz_print_denied: "打印未获允许。请查看纸张和队列，确认未打印后取消受理。",
+    qz_released: "本次受理已取消。请确认单号后重新开具。",
     browser_printer_manual: "使用 Windows 打印对话框",
     browser_sheet_hand_done: "退回运单已手工开具。",
     browser_sheet_shipped: "此订单已发货。",
@@ -9406,7 +9484,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1433";
+var APP_VERSION       = "v1.1.1434";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -21591,6 +21669,11 @@ function refreshReturnPrinterSetup() {
     else link.href = "dcats-return-check://local/" + check.id;
     panel.querySelector("[data-plq-recheck]").disabled = state === "checking" || state === "waiting";
   }
+  if (!editor && form && window.DcatsQzReturn && shippingDocumentDetail && shippingDocumentDetail.return_waybill &&
+      shippingDocumentDetail.return_waybill.carrier_code === "sagawa_collect" && window.DcatsQzReturn.selected()) {
+    panel.querySelector("[data-plq-note]").textContent = t("qz_registered").replace("{printer}", function() { return window.DcatsQzReturn.selected(); });
+    panel.querySelector("[data-plq-recheck]").parentElement.hidden = true;
+  } else { panel.querySelector("[data-plq-recheck]").parentElement.hidden = false; }
   if (editor) refreshReturnPrinterEditor(returnLocalCheck, state);
   if (form) form.dispatchEvent(new Event("plq-readiness"));
 }
@@ -21648,12 +21731,14 @@ function bindBrowserReturnPrinterRegistration() {
 }
 
 function returnPrinterEditorHtml(order) {
+  var qz = window.DcatsQzReturn && window.DcatsQzReturn.windows();
   return "<div class='return-printer-editor' id='return-printer-editor'" + (order ? " hidden" : "") + ">" +
+    (qz ? window.DcatsQzReturn.setupHtml() + "<details class='qz-agent-option' name='return-printer-panel'><summary>" + esc(t("qz_native")) + "</summary>" : "") +
     "<section class='return-printer-agent'>" + returnPrinterSetupHtml(true) +
     "<label><span>" + esc(t("printer_pc_device")) + "</span><select id='return-printer-queue' disabled></select></label>" +
     "<div class='return-printer-buttons'><button type='button' id='return-printer-save' disabled>" + esc(t("printer_pc_save")) + "</button>" +
     "<button type='button' id='return-printer-download'>" + esc(t("printer_pc_download")) + "</button></div><span role='status' id='return-printer-result'></span></section>" +
-    (order ? shippingDocumentReturnSheetForm(order, false, true) : "") +
+    (qz ? "</details>" : "") + (order ? shippingDocumentReturnSheetForm(order, false, true) : "") +
     "<details class='return-printer-browser' name='return-printer-panel'><summary>" + esc(t("browser_printer_manual")) + "</summary>" +
     browserReturnPrinterRegistrationHtml() + "</details></div>";
 }
@@ -21698,6 +21783,11 @@ async function downloadReturnPrinterAgent(button) {
 function bindReturnPrinterEditor() {
   document.getElementById("return-printer-download").onclick = function() { downloadReturnPrinterAgent(this); };
   var editor = document.getElementById("return-printer-editor");
+  if (window.DcatsQzReturn) window.DcatsQzReturn.bind(editor);
+  var legacy = editor.querySelector(".qz-agent-option");
+  if (legacy) legacy.addEventListener("toggle", function() {
+    if (legacy.open && editor.isConnected && (!returnLocalCheck || returnPrinterSetupState() === "expired")) prepareReturnLocalCheck();
+  });
   var methodPanel = document.getElementById("shipping-document-return-waybill-section");
   var methodButton = document.getElementById("return-method-view");
   var printerButton = document.getElementById("return-printer-view");
@@ -21707,7 +21797,7 @@ function bindReturnPrinterEditor() {
     methodPanel.hidden = show;
     methodButton.setAttribute("aria-pressed", String(!show));
     printerButton.setAttribute("aria-pressed", String(show));
-    if (show && (!returnLocalCheck || returnPrinterSetupState() === "expired")) prepareReturnLocalCheck();
+    if (show && (!legacy || legacy.open) && (!returnLocalCheck || returnPrinterSetupState() === "expired")) prepareReturnLocalCheck();
     else if (show) refreshReturnPrinterSetup();
   }
   if (methodButton && printerButton) {
@@ -21866,7 +21956,8 @@ function openShippingDocumentSettings(mode) {
   var overlay = document.getElementById("shipping-document-settings-overlay");
   if (overlay) overlay.classList.add("show");
   renderShippingDocumentSettingsOverlay();
-  if (mode === "return_print" && document.getElementById("shipping-return-sheet-form")) prepareReturnLocalCheck();
+  if (mode === "return_print" && document.getElementById("shipping-return-sheet-form") &&
+      !(window.DcatsQzReturn && window.DcatsQzReturn.selected() && shippingDocumentDetail.return_waybill?.carrier_code === "sagawa_collect")) prepareReturnLocalCheck();
 }
 
 function closeShippingDocumentSettings() {
@@ -21891,7 +21982,7 @@ function renderShippingDocumentSettingsOverlay() {
     description.textContent = "";
     content.innerHTML = returnPrinterEditorHtml(null);
     bindShippingDocumentSettingsActions();
-    prepareReturnLocalCheck();
+    if (!content.querySelector(".qz-agent-option")) prepareReturnLocalCheck();
     return;
   }
   if (!order) return;
@@ -22462,12 +22553,12 @@ function openBrowserReturnTestSheet() {
   return openBrowserReturnSheet(null, null, null, true);
 }
 
-async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
+async function openBrowserReturnSheet(order, sheet, tracking, testPrint, qzRequest) {
   if (!canManageSalesOrders() || !currentUser) return;
   if (!testPrint && (!order || !sheet || !tracking || !order.return_waybill || order.return_waybill.carrier_code !== "sagawa_collect")) return;
-  var printerName = browserReturnPrinterName() || "PLQ-50S";
+  var printerName = qzRequest ? qzRequest.printer : browserReturnPrinterName() || "PLQ-50S";
   var key = testPrint ? [currentUser.id, printerName, "test"] : [currentUser.id, printerName, order.id, order.version, sheet.unit.id, tracking];
-  var previewKey = JSON.stringify(key);
+  var previewKey = JSON.stringify(qzRequest ? key.concat("qz") : key);
   if (browserReturnWindow && browserReturnWindow.key === previewKey && !browserReturnWindow.win.closed) {
     browserReturnWindow.win.focus();
     return;
@@ -22520,11 +22611,22 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
       data = shippingWaybillPreviewData(layout, order, sheet.unit);
       data.order_number = [order.order_number, sheet.unit.return_code].filter(Boolean).join(" / ");
     }
-    drawBrowserReturnSheet(doc,layout,data);
+    var artwork = drawBrowserReturnSheet(doc,layout,data);
     var paperStyles = new win.CSSStyleSheet();
     paperStyles.replaceSync(results[1]);
     paperStyles.insertRule("@page {size:"+Number(layout.paper_width_mm)+"mm "+Number(layout.paper_height_mm)+"mm;margin:0}",0);
     doc.adoptedStyleSheets = [paperStyles];
+    if (qzRequest) {
+      await window.DcatsQzReturn.issue({win:win,note:note,button:button,svg:artwork,layout:layout,printer:printerName,
+        params:params,active:active,canSend:qzRequest.canSend,completed:async function(printed) {
+          win.close();
+          if (String(shippingDocumentSelectedId) === String(order.id)) {
+            closeShippingDocumentSettings(); await loadShippingDocumentDetail(order.id);
+            setShippingDocumentMessage(t(printed ? "browser_sheet_done" : "qz_released"),false);
+          }
+        }});
+      return;
+    }
     var hint = t(testPrint ? "browser_sheet_test_hint" : "browser_sheet_hint")
       .replace("{size}", layout.paper_width_mm + " × " + layout.paper_height_mm + " mm")
       .replace("{printer}", function() { return printerName; });
@@ -22606,6 +22708,7 @@ function bindShippingDocumentReturnSheet(form, order) {
   if (browserButton) browserButton.onclick = function() { if (!browserButton.disabled) openBrowserReturnSheet(order,selected(),shippingDocumentReturnSheetNumber(tracking.value)); };
   var sheets = shippingDocumentReturnSheets(order);
   function selected() { return sheets.find(function(sheet) { return String(sheet.unit.id) === unit.value; }); }
+  function qzPrinter() { return window.DcatsQzReturn && order && order.return_waybill && order.return_waybill.carrier_code === "sagawa_collect" && window.DcatsQzReturn.selected(); }
   function update() {
     var sheet = selected();
     var number = shippingDocumentReturnSheetNumber(tracking.value);
@@ -22616,11 +22719,11 @@ function bindShippingDocumentReturnSheet(form, order) {
     if (browserButton) browserButton.disabled = !!(returnLocalCheck && returnLocalCheck.onPrintReady) || !sheet || !number || shippingDocumentSaving || sheets.some(function(s){return s.job && ["queued","claimed"].includes(s.job.status);}) || !!(sheet.job && sheet.job.return_sheet_tracking === number);
     var state = returnPrinterSetupState();
     var canCheck = state === "unpaired" && returnLocalCheckCurrent(returnLocalCheck) && !!returnLocalCheck.id;
-    submit.disabled = (state !== "ready" && !canCheck) || !sheet || !number || shippingDocumentSaving || !!(sheet.job && sheet.job.return_sheet_tracking === number);
+    submit.disabled = (qzPrinter() ? !!browserButton.disabled : state !== "ready" && !canCheck) || !sheet || !number || shippingDocumentSaving || !!(sheet.job && sheet.job.return_sheet_tracking === number);
   }
   function selectionChanged() {
     if (returnLocalCheck) returnLocalCheck.onPrintReady = null;
-    if (returnPrinterSetupState() === "expired") prepareReturnLocalCheck();
+    if (!qzPrinter() && returnPrinterSetupState() === "expired") prepareReturnLocalCheck();
     update();
   }
   unit.addEventListener("change", function() { tracking.value = ""; selectionChanged(); tracking.focus(); });
@@ -22634,6 +22737,15 @@ function bindShippingDocumentReturnSheet(form, order) {
     var check = returnLocalCheck;
     var sheet = selected();
     var number = shippingDocumentReturnSheetNumber(tracking.value);
+    var printer = qzPrinter();
+    if (printer) {
+      openBrowserReturnSheet(order, sheet, number, false, { printer:printer, canSend:function() {
+        return form.isConnected && form.getClientRects().length > 0 && shippingDocumentDetail &&
+          String(shippingDocumentDetail.id) === String(order.id) && selected() === sheet &&
+          number === shippingDocumentReturnSheetNumber(tracking.value) && qzPrinter() === printer;
+      }});
+      return;
+    }
     if (returnPrinterSetupState() === "ready") {
       queueShippingDocumentReturnWaybillPrint(order, sheet, number, form);
       return;

@@ -140,3 +140,11 @@ verifyPagesApiRoutes().then(() => {
   console.error(error);
   process.exitCode = 1;
 });
+
+// Only the return printer worker may contact QZ. The application CSP stays unchanged.
+const qzWorkerPolicy = headers.match(/^\/assets\/print\/qz-return-worker\.js\r?\n  ! Content-Security-Policy\r?\n  Content-Security-Policy: ([^\r\n]+)/m);
+expect(qzWorkerPolicy && directives(qzWorkerPolicy[1]).get("connect-src") === "wss://localhost:8181","Only the encrypted QZ loopback endpoint is allowed");
+expect(directives(qzWorkerPolicy[1]).get("default-src") === "'none'" && directives(qzWorkerPolicy[1]).get("script-src") === "'self'","The QZ worker must load local code only");
+expect(!responseCsp.includes("localhost:8181") && !metaContentMatch[1].includes("localhost:8181"),"QZ must be isolated from the application");
+const qzBytes = fs.readFileSync(path.join(root,"vendor/qz-tray-2.3.0.js"));
+expect(require("node:crypto").createHash("sha256").update(qzBytes).digest("hex") === "2516fe196e7b7db0ae10a6c90f6210f08d8bc52a65d203d70795637d2c4340be","The QZ connector must match the reviewed upstream bytes");

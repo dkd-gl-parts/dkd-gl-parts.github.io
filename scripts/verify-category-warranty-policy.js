@@ -63,7 +63,7 @@ for (const fragment of [
   ".finished-shipment-replacement-card"
 ]) assert(css.includes(fragment), `Missing category warranty styling: ${fragment}`);
 
-assert(html.includes('content="v1.1.1433"'), "Release version is not v1.1.1433");
-assert(app.includes('var APP_VERSION       = "v1.1.1433"'), "Runtime version is not v1.1.1433");
+assert(html.includes('content="v1.1.1434"'), "Release version is not v1.1.1434");
+assert(app.includes('var APP_VERSION       = "v1.1.1434"'), "Runtime version is not v1.1.1434");
 
 console.log("Category warranty and replacement shipment UI contract: OK");
