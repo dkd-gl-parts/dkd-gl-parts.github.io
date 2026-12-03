@@ -22697,7 +22697,7 @@ function bindShippingDocumentReturnSheet(form, order) {
   if (browserButton) browserButton.onclick = function() { if (!browserButton.disabled) openBrowserReturnSheet(order,selected(),shippingDocumentReturnSheetNumber(tracking.value)); };
   var sheets = shippingDocumentReturnSheets(order);
   function selected() { return sheets.find(function(sheet) { return String(sheet.unit.id) === unit.value; }); }
-  function qzPrinter() { return order.return_waybill.carrier_code === "sagawa_collect" && window.DcatsQzReturn && window.DcatsQzReturn.selected(); }
+  function qzPrinter() { return window.DcatsQzReturn && order && order.return_waybill && order.return_waybill.carrier_code === "sagawa_collect" && window.DcatsQzReturn.selected(); }
   function update() {
     var sheet = selected();
     var number = shippingDocumentReturnSheetNumber(tracking.value);
