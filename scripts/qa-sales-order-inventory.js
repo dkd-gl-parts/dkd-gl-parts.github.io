@@ -578,7 +578,9 @@ async function verifyBrowserReturnSheet(browser, output) {
     ]) {
       await rotationControl.selectOption(angle);
       assert((await win.locator("[role=status]").innerText()).includes(size.join(" × ")+" mm"));
+      await win.emulateMedia({media:"print"});
       const turned=await win.pdf({path:path.join(output,"sagawa-browser-"+label+".pdf"),preferCSSPageSize:true,displayHeaderFooter:false});
+      await win.emulateMedia({media:"screen"});
       const actual=await returnPdfInk(page,turned);
       assert.equal(actual.pages,1);
       assert(actual.size.every((n,i)=>Math.abs(n-size[i])<0.6),"Actual paper size "+label);

@@ -22600,6 +22600,12 @@ function bindBrowserReturnOrientation(win, toolbar, artwork, layout, pageRule, s
     if (choices.some(function(choice) { return choice[0] === saved; })) select.value = saved;
   } catch (_) { /* The preview also works when browser storage is unavailable. */ }
 
+  var transforms = {
+    "0": "rotate(0)",
+    "90": "translate(" + height + " 0) rotate(90)",
+    "-90": "translate(0 " + width + ") rotate(-90)",
+    "180": "translate(" + width + " " + height + ") rotate(180)"
+  };
   var ink = doc.createElementNS(artwork.namespaceURI, "g");
   while (artwork.firstChild) ink.appendChild(artwork.firstChild);
   artwork.appendChild(ink);
@@ -22609,9 +22615,7 @@ function bindBrowserReturnOrientation(win, toolbar, artwork, layout, pageRule, s
     var quarterTurn = Math.abs(angle) === 90;
     var paperWidth = quarterTurn ? height : width;
     var paperHeight = quarterTurn ? width : height;
-    var x = angle === 90 ? height : angle === 180 ? width : 0;
-    var y = angle === -90 ? width : angle === 180 ? height : 0;
-    ink.setAttribute("transform", "translate(" + x + " " + y + ") rotate(" + angle + ")");
+    ink.setAttribute("transform", transforms[select.value]);
     artwork.setAttribute("viewBox", "0 0 " + paperWidth + " " + paperHeight);
     artwork.setAttribute("width", paperWidth + "mm");
     artwork.setAttribute("height", paperHeight + "mm");
