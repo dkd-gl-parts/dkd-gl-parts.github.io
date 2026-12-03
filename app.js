@@ -369,6 +369,8 @@ var TRANSLATIONS = {
     browser_sheet_test: "このPCで試し刷り",
     browser_sheet_test_hint: "試し刷り用の見本です。印刷先に{printer}、用紙 {size}、倍率100％、余白なしを選んでください。",
     qz_setup: "QZ Trayでプリンターを登録",
+    qz_launch: "QZ Trayを起動",
+    qz_loopback_blocked: "ブラウザーがこのPCへの接続をブロックしています。D-CATSのサイト設定でローカル接続を許可してから［プリンターを探す］を押してください。",
     qz_install: "無料のQZ Trayを入手",
     qz_scan: "プリンターを探す",
     qz_save: "このプリンターを登録",
@@ -376,16 +378,16 @@ var TRANSLATIONS = {
     qz_native: "D-CATS端末アプリを使う",
     qz_registered: "登録済み：{printer}",
     qz_first: "初回はこの販売PCにQZ Trayをインストールし、［プリンターを探す］を押してください。",
-    qz_allow: "QZ Trayの確認が出たら、D-CATSからの接続を［Allow］で許可してください。",
+    qz_allow: "ローカル接続を許可し、QZ TrayでD-CATSからの接続を［Allow］で許可してください。",
     qz_denied: "QZ Trayの接続が許可されませんでした。",
-    qz_missing: "このPCのQZ Trayに接続できません。未導入なら［無料のQZ Trayを入手］、導入済みならWindowsのスタートからQZ Trayを起動してください。",
+    qz_missing: "このPCのQZ Trayに接続できません。未導入なら［無料のQZ Trayを入手］、導入済みならQZ Trayを起動して［プリンターを探す］を押してください。",
     qz_no_queue: "QZ Trayには接続できました。Windowsの一覧にPLQ-50Sが見つかりません。",
     qz_choose: "このPCで使うPLQ-50Sを選んで登録してください。",
     qz_session: "ログイン状態を確認してください。",
     qz_unknown: "印刷結果を確認できません。用紙とWindowsの印刷待ち一覧を確認してください。自動再送はありません。",
     qz_not_printed: "印字されていない（受付を取り消す）",
     qz_release_prompt: "用紙に印字がなく、Windowsの印刷待ち一覧にもこの伝票が残っていないことを確認しましたか？",
-    qz_review: "前の受付があります。用紙とWindowsの印刷待ち一覧を確認し、結果を選んでください。",
+    qz_review: "前の受付があります。送信した販売PCの用紙と印刷待ち一覧を確認し、結果を選んでください。",
     qz_selection_changed: "印刷対象が変わりました。元の画面で商品と番号を確認してください。",
     qz_no_registered: "登録した「{printer}」がこのPCに見つかりません。プリンター登録を開いて選び直してください。",
     qz_sending: "{printer} に1枚送ります。QZ Trayの印刷確認を［Allow］で許可してください。",
@@ -3485,6 +3487,8 @@ var TRANSLATIONS = {
     browser_sheet_test: "Test print from this PC",
     browser_sheet_test_hint: "Sample only. Choose {printer}, {size} paper, 100% scale and no margins.",
     qz_setup: "Register a printer with QZ Tray",
+    qz_launch: "Start QZ Tray",
+    qz_loopback_blocked: "The browser blocked local access. In the D-CATS site settings, allow local device access and choose Find printers again.",
     qz_install: "Get QZ Tray (free)",
     qz_scan: "Find printers",
     qz_save: "Register this printer",
@@ -6545,6 +6549,8 @@ var TRANSLATIONS = {
     browser_sheet_test: "在此电脑试打",
     browser_sheet_test_hint: "试打样例。请选择 {printer}、{size} 纸张、100% 比例和无边距。",
     qz_setup: "用 QZ Tray 登记打印机",
+    qz_launch: "启动 QZ Tray",
+    qz_loopback_blocked: "浏览器已禁止本机连接。请在 D-CATS 网站设置中允许本地连接，再点查找打印机。",
     qz_install: "获取免费 QZ Tray",
     qz_scan: "查找打印机",
     qz_save: "登记此打印机",
@@ -21778,6 +21784,10 @@ function bindReturnPrinterEditor() {
   document.getElementById("return-printer-download").onclick = function() { downloadReturnPrinterAgent(this); };
   var editor = document.getElementById("return-printer-editor");
   if (window.DcatsQzReturn) window.DcatsQzReturn.bind(editor);
+  var legacy = editor.querySelector(".qz-agent-option");
+  if (legacy) legacy.addEventListener("toggle", function() {
+    if (legacy.open && editor.isConnected && (!returnLocalCheck || returnPrinterSetupState() === "expired")) prepareReturnLocalCheck();
+  });
   var methodPanel = document.getElementById("shipping-document-return-waybill-section");
   var methodButton = document.getElementById("return-method-view");
   var printerButton = document.getElementById("return-printer-view");
@@ -21787,7 +21797,7 @@ function bindReturnPrinterEditor() {
     methodPanel.hidden = show;
     methodButton.setAttribute("aria-pressed", String(!show));
     printerButton.setAttribute("aria-pressed", String(show));
-    if (show && (!returnLocalCheck || returnPrinterSetupState() === "expired")) prepareReturnLocalCheck();
+    if (show && (!legacy || legacy.open) && (!returnLocalCheck || returnPrinterSetupState() === "expired")) prepareReturnLocalCheck();
     else if (show) refreshReturnPrinterSetup();
   }
   if (methodButton && printerButton) {
@@ -21946,7 +21956,8 @@ function openShippingDocumentSettings(mode) {
   var overlay = document.getElementById("shipping-document-settings-overlay");
   if (overlay) overlay.classList.add("show");
   renderShippingDocumentSettingsOverlay();
-  if (mode === "return_print" && document.getElementById("shipping-return-sheet-form")) prepareReturnLocalCheck();
+  if (mode === "return_print" && document.getElementById("shipping-return-sheet-form") &&
+      !(window.DcatsQzReturn && window.DcatsQzReturn.selected() && shippingDocumentDetail.return_waybill?.carrier_code === "sagawa_collect")) prepareReturnLocalCheck();
 }
 
 function closeShippingDocumentSettings() {
@@ -21971,7 +21982,7 @@ function renderShippingDocumentSettingsOverlay() {
     description.textContent = "";
     content.innerHTML = returnPrinterEditorHtml(null);
     bindShippingDocumentSettingsActions();
-    prepareReturnLocalCheck();
+    if (!content.querySelector(".qz-agent-option")) prepareReturnLocalCheck();
     return;
   }
   if (!order) return;
@@ -22712,7 +22723,7 @@ function bindShippingDocumentReturnSheet(form, order) {
   }
   function selectionChanged() {
     if (returnLocalCheck) returnLocalCheck.onPrintReady = null;
-    if (returnPrinterSetupState() === "expired") prepareReturnLocalCheck();
+    if (!qzPrinter() && returnPrinterSetupState() === "expired") prepareReturnLocalCheck();
     update();
   }
   unit.addEventListener("change", function() { tracking.value = ""; selectionChanged(); tracking.focus(); });

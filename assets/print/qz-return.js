@@ -41,10 +41,22 @@ window.DcatsQzReturn = (function () {
     };
   }
 
+  async function connectionMessage(state) {
+    if (state === "denied") return "qz_denied";
+    if (navigator.permissions) {
+      for (const name of ["loopback-network", "local-network-access"]) {
+        try { if ((await navigator.permissions.query({ name })).state === "denied") return "qz_loopback_blocked"; }
+        catch (_) { /* Earlier browsers use the QZ prompt alone. */ }
+      }
+    }
+    return "qz_missing";
+  }
+
   function setupHtml() {
     return "<details class='qz-return-setup' name='return-printer-panel' open><summary>" + esc(t("qz_setup")) + "</summary>" +
       "<div class='qz-return-controls'><p data-qz-status role='status'></p><div class='return-printer-buttons'>" +
       "<a data-qz-install href='https://qz.io/download/?os=windows' target='_blank' rel='noopener noreferrer'>" + esc(t("qz_install")) + "</a>" +
+      "<a data-qz-launch href='qz:launch' hidden>" + esc(t("qz_launch")) + "</a>" +
       "<button type='button' data-qz-scan>" + esc(t("qz_scan")) + "</button></div>" +
       "<label data-qz-choices hidden><span>" + esc(t("printer_pc_device")) + "</span><select data-qz-queue></select></label>" +
       "<div class='return-printer-buttons'><button type='button' data-qz-save class='btn-primary' hidden>" + esc(t("qz_save")) + "</button>" +
@@ -69,13 +81,18 @@ window.DcatsQzReturn = (function () {
     scan.onclick = async function () {
       if (scan.disabled || !current()) return;
       choices.hidden = save.hidden = true;
+      panel.querySelector("[data-qz-launch]").hidden = true;
       names = []; scan.disabled = true; status.textContent = t("qz_allow");
       let link;
       try {
         link = connection();
         const response = await link.request({ action: "discover" });
         if (!current()) return;
-        if (response.state !== "devices") { status.textContent = t(response.state === "denied" ? "qz_denied" : "qz_missing"); return; }
+        if (response.state !== "devices") {
+          const key = await connectionMessage(response.state);
+          if (current()) { status.textContent = t(key); panel.querySelector("[data-qz-launch]").hidden = key !== "qz_missing"; }
+          return;
+        }
         names = response.names;
         if (!names.length) { status.textContent = t("qz_no_queue"); return; }
         list.replaceChildren(...names.map(name => new Option(name, name)));
@@ -156,7 +173,7 @@ window.DcatsQzReturn = (function () {
       link = connection();
       const devices = await link.request({action:"discover"});
       if (!active()) return;
-      if (devices.state !== "devices") { display(devices.state === "denied" ? "qz_denied" : "qz_missing"); return; }
+      if (devices.state !== "devices") { display(await connectionMessage(devices.state)); return; }
       if (!devices.names.includes(printer)) { display("qz_no_registered"); return; }
       const width = Number(layout.paper_width_mm), height = Number(layout.paper_height_mm);
       const image = await sheetImage(svg, width, height);
