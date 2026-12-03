@@ -15,7 +15,7 @@ const otherQueue = "EPSON PLQ-50S（第2端末）";
 function fixtures() {
   const app = read("app.js");
   const names = new Set(["browserReturnPrinterKey","returnPrinterEditorHtml","returnPrinterSetupHtml","browserReturnPrinterRegistrationHtml",
-    "shippingDocumentReturnSheetForm","bindShippingDocumentReturnSheet","shippingDocumentReturnSheetNumber",
+    "returnSheetPrintMethod","shippingDocumentReturnPrintHtml","bindReturnPrinterEditor","bindBrowserReturnPrinterRegistration","returnLocalCheckCurrent","refreshReturnPrinterSetup","refreshReturnPrinterEditor","bindShippingDocumentSettingsActions","bindBrowserReturnOrientation","shippingDocumentReturnSheetForm","bindShippingDocumentReturnSheet","shippingDocumentReturnSheetNumber",
     "drawBrowserReturnSheet","openBrowserReturnSheet","salesOrderPrintJobStatusLabel","shippingReturnIssueNotice","shippingReturnHandwrittenComplete"]);
   const functions = acorn.parse(app,{ecmaVersion:"latest"}).body.filter(n => n.type==="FunctionDeclaration" && names.has(n.id.name));
   assert.equal(functions.length,names.size);
@@ -36,7 +36,9 @@ function fixtures() {
     function salesOrderDispatch(){return {id:12};}
     function returnPrinterSetupState(){return "no_response";}
     function shippingDocumentReturnSheets(){return [sheet];}
-    function refreshReturnPrinterSetup(){}
+    var shippingDocumentOverlayMode="return_print";
+    function prepareReturnLocalCheck(){} function openBrowserReturnTestSheet(){} function syncShippingDocumentOutboundWaybillFields(){}
+    function canManageSharedSettings(){return false;}
     function browserReturnPrinterName(){return "";}
     function closeShippingDocumentSettings(){} function loadShippingDocumentDetail(){} function setShippingDocumentMessage(){}
     function shippingWaybillPreviewData(){return {contents:"架空の長い品番 QA-012345678901234567890123456789",recipient_name:"検証用販売会社"};}
@@ -62,13 +64,13 @@ function fixtures() {
       document.querySelector(".form-overlay").classList.add("show");
       document.getElementById("shipping-document-settings-title").textContent="このPCのプリンター登録";
       const content=document.getElementById("shipping-document-settings-content");
-      content.innerHTML=returnPrinterEditorHtml(null);DcatsQzReturn.bind(content);
+      content.innerHTML=returnPrinterEditorHtml(null);bindReturnPrinterEditor();
     }
     function mountOrder(){
       document.getElementById("shipping-document-settings-title").textContent="コア返却用複写伝票の印刷";
       const content=document.getElementById("shipping-document-settings-content");
-      content.innerHTML=shippingDocumentReturnSheetForm(order,true,false);
-      bindShippingDocumentReturnSheet(content.querySelector("form"),order);
+      content.innerHTML=shippingDocumentReturnPrintHtml(order);
+      bindShippingDocumentSettingsActions();
     }
     mountSetup();
   `;
@@ -146,8 +148,35 @@ module.exports = async function verifyQz(browser, output) {
     assert.equal(await page.evaluate(()=>{currentUser.id="another";const name=DcatsQzReturn.selected();currentUser.id="sales-A";return name;}),"");
     // A browser-driver rotation must not rotate the registered PLQ job.
     await page.evaluate(()=>{localStorage.setItem(browserReturnPrinterKey()+".orientation","90");mountOrder();});
-    const tracking=page.locator("input[name=tracking]"), submit=page.locator("button[type=submit]");
+    const tracking=page.locator("input[name=tracking]"), submit=page.locator("#shipping-return-sheet-form button[type=submit]");
     await tracking.fill("A12345678901A");
+    const entry=page.locator("#return-sheet-entry"), settings=page.locator("[data-sheet-settings]");
+    const editor=page.locator("#return-printer-editor"), method=editor.locator("[data-return-print-method]");
+    assert.equal(await entry.locator(".return-print-actions button").count(),1);
+    assert(await editor.isHidden());
+    assert.equal(await submit.innerText(),"登録して1枚印刷");
+    await settings.click();
+    assert(await entry.isHidden() && await editor.isVisible());
+    assert.equal(await method.inputValue(),"direct");
+    await method.selectOption("browser");
+    assert(await editor.locator(".return-printer-browser").isVisible());
+    assert(await editor.locator(".qz-return-setup").isHidden());
+    await settings.click();
+    assert.equal(await tracking.inputValue(),"A12345678901A");
+    assert.equal(await submit.innerText(),"印刷画面から印刷");
+    const manualDialog=page.waitForEvent("popup");
+    await submit.click();
+    const manual=await manualDialog;
+    await manual.getByLabel("印字の向き").waitFor();
+    assert.equal(prints.length,0);
+    await manual.close();
+    await page.evaluate(()=>mountOrder());
+    assert.equal(await submit.innerText(),"印刷画面から印刷");
+    await settings.click();
+    await method.selectOption("direct");
+    await settings.click();
+    await tracking.fill("A12345678901A");
+    assert(await tracking.evaluate(input=>document.activeElement===input));
     const popup=async()=>{const opened=page.waitForEvent("popup");await submit.click();return opened;};
     const printed=await popup();
     await printed.getByRole("button",{name:"印刷できた（番号を登録）"}).waitFor({timeout:18000});
@@ -180,15 +209,14 @@ module.exports = async function verifyQz(browser, output) {
     assert.equal(prints.length,1);assert.equal(await page.evaluate(()=>confirmations),1);
     await page.evaluate(()=>mountOrder());
     const feedback=page.locator("#shipping-sheet-feedback");
-    const backup=page.locator("[data-browser-sheet]");
-    assert.equal(await backup.innerText(),"印刷画面から印刷（予備）");
+    assert.equal(await entry.locator(".return-print-actions button").count(),1);
     for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
       await page.setViewportSize({width,height});
       await tracking.fill("Ａ１２３-４５６７-８９０１Ａ");
       assert.equal(await tracking.getAttribute("aria-invalid"),"true");
       assert.equal(await tracking.getAttribute("aria-describedby"),await feedback.getAttribute("id"));
       assert.match(await feedback.innerText(),/この送り状番号は印刷済みです。.*新しい用紙/);
-      assert(await feedback.isVisible() && await submit.isDisabled() && await backup.isDisabled());
+      assert(await feedback.isVisible() && await submit.isDisabled());
       assert(await page.locator(".form-card").evaluate(el=>{
         const r=el.getBoundingClientRect();
         return r.bottom<=innerHeight+1 && r.right<=innerWidth+1 && el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1;
@@ -197,8 +225,16 @@ module.exports = async function verifyQz(browser, output) {
       await tracking.press("Enter");
       await page.locator("#shipping-return-sheet-form").evaluate(f=>f.requestSubmit());
       await tracking.fill("12345678902");
-      assert(await feedback.isHidden() && await submit.isEnabled() && await backup.isEnabled());
+      assert(await feedback.isHidden() && await submit.isEnabled());
       assert.equal(await tracking.getAttribute("aria-invalid"),"false");
+      await page.screenshot({path:path.join(output,"return-single-entry-"+width+".png")});
+      if(width===1366) await page.locator("#shipping-document-settings-content").screenshot({path:path.join(output,"return-single-entry-help.png")});
+      await settings.click();
+      assert(await entry.isHidden() && await editor.isVisible());
+      assert(await editor.evaluate(el=>[el,el.parentElement,el.closest(".form-card")].every(p=>p.scrollWidth<=p.clientWidth+1 && p.scrollHeight<=p.clientHeight+1 && p.getBoundingClientRect().bottom<=innerHeight+1)),"Settings fit "+width+"x"+height);
+      await page.screenshot({path:path.join(output,"return-single-settings-"+width+".png")});
+      await settings.click();
+      assert.equal(await tracking.inputValue(),"12345678902");
     }
     await page.evaluate(()=>{sheet.job.status="queued";});
     await tracking.fill("12345678901");
