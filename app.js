@@ -334,41 +334,41 @@ var TRANSLATIONS = {
     local_print_enroll: "このPCを印刷端末として登録",
     local_print_setup: "このPCで設定",
     local_print_preparing: "確認の準備中です。",
-    local_print_unpaired: "［このPCを確認］を押してください。",
+    local_print_unpaired: "登録時は［このPCを確認］を押してください。登録後は番号を入力して直接印刷できます。",
     local_print_waiting: "このPCの印刷端末の応答を待っています。",
     local_print_enrollment: "このPCの初回登録が必要です。印刷設定を管理できるユーザーで登録してください。",
-    local_print_no_response: "このPCの印刷端末が応答しません。端末アプリの起動と対応版を確認してください。",
+    local_print_no_response: "このPCの端末アプリから応答がありません。初回はプリンター設定で端末アプリを導入してください。",
     local_print_expired: "確認期限が切れました。再確認してください。",
     local_print_error: "接続を確認できませんでした。再確認してください。",
     local_print_ready: "PLQ-50Sで印刷できます。",
     printer_pc_settings: "このPCのプリンター設定",
     printer_return_method: "返送方法",
     printer_pc_device: "ドットプリンター",
-    printer_pc_save: "プリンター設定を保存",
-    printer_pc_saved: "このPCのプリンター設定を保存しました。",
+    printer_pc_save: "このPCにプリンターを登録",
+    printer_pc_saved: "{printer} をこのPCの印刷先に登録しました。",
     printer_pc_failed: "保存できませんでした。このPCを再確認してください。",
     printer_pc_empty: "このPCを確認してプリンターを選択",
     printer_pc_update: "端末アプリを更新して、このPCを再確認してください。",
     printer_pc_download: "端末アプリを入手",
     printer_pc_install_hint: "ZIPを展開し、「はじめに.txt」の手順でこのPCに設定してください。",
     printer_pc_download_error: "端末アプリを取得できませんでした。もう一度お試しください。",
-    printer_pc_driver: "ドライバー設定",
-    browser_sheet_open: "このPCで印刷",
+    printer_pc_driver: "端末アプリの設定",
+    browser_sheet_open: "印刷画面から印刷",
     browser_test_address: "住所欄　試し刷り",
     browser_test_recipient: "宛名欄　試し刷り",
     browser_test_contents: "印字位置確認用 TEST",
     browser_printer_title: "このPCのプリンター登録",
-    browser_printer_name: "Windowsのプリンター名",
-    browser_printer_register: "このPCにプリンターを登録",
-    browser_printer_update: "登録名を更新",
-    browser_printer_note: "このユーザー用に登録します。印刷時に同じ名前を選んでください。",
-    browser_printer_saved: "登録済み（{printer}）",
+    browser_printer_name: "印刷画面で選ぶプリンター名",
+    browser_printer_register: "案内名を保存",
+    browser_printer_update: "案内名を更新",
+    browser_printer_note: "印刷画面を使うときに表示する名前です。",
+    browser_printer_saved: "印刷画面の案内名：{printer}",
     browser_printer_save_error: "保存できませんでした。このブラウザーのサイトデータの保存設定を確認してください。",
     browser_printer_windows: "Windowsでプリンターを確認",
     browser_printer_issue: "この受注の返送伝票を発行",
     browser_sheet_test: "このPCで試し刷り",
     browser_sheet_test_hint: "試し刷り用の見本です。印刷先に{printer}、用紙 {size}、倍率100％、余白なしを選んでください。",
-    browser_sheet_agent: "端末アプリを使う場合の設定",
+    browser_printer_manual: "Windowsの印刷画面を使う",
     browser_sheet_hand_done: "返送伝票は手書きで発行済みです。",
     browser_sheet_shipped: "この受注は出荷済みです。",
     browser_sheet_closed: "この受注は完了しています。",
@@ -3426,41 +3426,41 @@ var TRANSLATIONS = {
     local_print_enroll: "Register this PC as a print station",
     local_print_setup: "Set up on this PC",
     local_print_preparing: "Preparing the printer check.",
-    local_print_unpaired: "Select Check this PC.",
+    local_print_unpaired: "Select Check this PC to register. Once registered, enter the waybill number to print directly.",
     local_print_waiting: "Waiting for the print agent on this PC.",
     local_print_enrollment: "A print settings administrator must register this PC before first use.",
-    local_print_no_response: "The print agent on this PC did not respond. Check its version and whether it is running.",
+    local_print_no_response: "The print app on this PC did not respond. For first use, install it from printer settings.",
     local_print_expired: "The check has expired. Check again.",
     local_print_error: "Connection could not be verified. Check again.",
     local_print_ready: "The PLQ-50S is ready to print.",
     printer_pc_settings: "Printer settings for this PC",
     printer_return_method: "Return method",
     printer_pc_device: "Dot matrix printer",
-    printer_pc_save: "Save printer settings",
-    printer_pc_saved: "Printer settings saved for this PC.",
+    printer_pc_save: "Register printer on this PC",
+    printer_pc_saved: "Registered {printer} for direct printing on this PC.",
     printer_pc_failed: "Could not save. Check this PC again.",
     printer_pc_empty: "Check this PC and select a printer",
     printer_pc_update: "Update the workstation app and check this PC again.",
     printer_pc_download: "Download workstation app",
     printer_pc_install_hint: "Extract the ZIP and follow はじめに.txt on this PC.",
     printer_pc_download_error: "Could not download the app. Try again.",
-    printer_pc_driver: "Driver setup",
-    browser_sheet_open: "Print from this PC",
+    printer_pc_driver: "Open workstation settings",
+    browser_sheet_open: "Use print dialog",
     browser_test_address: "Test address",
     browser_test_recipient: "Test recipient",
     browser_test_contents: "Alignment TEST",
     browser_printer_title: "Register a printer on this PC",
-    browser_printer_name: "Windows printer name",
-    browser_printer_register: "Register printer on this PC",
-    browser_printer_update: "Update printer name",
-    browser_printer_note: "The name is saved for your account in this browser. Select it when printing.",
-    browser_printer_saved: "Registered ({printer})",
+    browser_printer_name: "Printer name to look for in the print dialog",
+    browser_printer_register: "Save name for the print dialog",
+    browser_printer_update: "Update saved name",
+    browser_printer_note: "This name appears in the instructions for the Windows print dialog.",
+    browser_printer_saved: "Print dialog hint: {printer}",
     browser_printer_save_error: "Could not save. Check that this browser allows site data.",
     browser_printer_windows: "View printers in Windows",
     browser_printer_issue: "Issue this order’s return slip",
     browser_sheet_test: "Test print from this PC",
     browser_sheet_test_hint: "Sample only. Choose {printer}, {size} paper, 100% scale and no margins.",
-    browser_sheet_agent: "Print agent settings",
+    browser_printer_manual: "Use the Windows print dialog",
     browser_sheet_hand_done: "The return slip was completed by hand.",
     browser_sheet_shipped: "This order has shipped.",
     browser_sheet_closed: "This order is complete.",
@@ -6462,41 +6462,41 @@ var TRANSLATIONS = {
     local_print_enroll: "将此电脑注册为打印终端",
     local_print_setup: "在此电脑上设置",
     local_print_preparing: "正在准备检查打印机。",
-    local_print_unpaired: "请选择“检查此电脑”。",
+    local_print_unpaired: "登记时请选择“检查此电脑”。登记后输入运单号即可直接打印。",
     local_print_waiting: "正在等待此电脑的打印终端响应。",
     local_print_enrollment: "首次使用前，请由打印设置管理员注册此电脑。",
-    local_print_no_response: "此电脑的打印终端未响应。请确认程序版本及运行状态。",
+    local_print_no_response: "此电脑的终端应用未响应。首次使用时请从打印机设置安装。",
     local_print_expired: "检查已过期。请重新检查。",
     local_print_error: "无法确认连接。请重新检查。",
     local_print_ready: "PLQ-50S 可以打印。",
     printer_pc_settings: "此电脑的打印机设置",
     printer_return_method: "退货方式",
     printer_pc_device: "针式打印机",
-    printer_pc_save: "保存打印机设置",
-    printer_pc_saved: "已保存此电脑的打印机设置。",
+    printer_pc_save: "在此电脑登记打印机",
+    printer_pc_saved: "已将 {printer} 登记为此电脑的直接打印机。",
     printer_pc_failed: "保存失败，请重新检查此电脑。",
     printer_pc_empty: "检查此电脑并选择打印机",
     printer_pc_update: "请更新终端应用，然后重新检查此电脑。",
     printer_pc_download: "下载终端应用",
     printer_pc_install_hint: "解压 ZIP，并按照「はじめに.txt」在此电脑上设置。",
     printer_pc_download_error: "下载失败，请重试。",
-    printer_pc_driver: "驱动程序设置",
-    browser_sheet_open: "在此电脑打印",
+    printer_pc_driver: "打开终端应用设置",
+    browser_sheet_open: "用打印对话框打印",
     browser_test_address: "试打地址",
     browser_test_recipient: "试打收件人",
     browser_test_contents: "打印位置 TEST",
     browser_printer_title: "登记此电脑的打印机",
-    browser_printer_name: "Windows 打印机名称",
-    browser_printer_register: "在此电脑登记打印机",
-    browser_printer_update: "更新登记名称",
-    browser_printer_note: "名称将保存在此浏览器中供您的帐户使用。打印时请选择同名打印机。",
-    browser_printer_saved: "已登记（{printer}）",
+    browser_printer_name: "在打印对话框中选择的打印机名称",
+    browser_printer_register: "保存提示名称",
+    browser_printer_update: "更新提示名称",
+    browser_printer_note: "此名称显示在 Windows 打印说明中。",
+    browser_printer_saved: "打印提示名称：{printer}",
     browser_printer_save_error: "保存失败。请检查此浏览器是否允许保存网站数据。",
     browser_printer_windows: "在 Windows 中查看打印机",
     browser_printer_issue: "开具此订单的退回运单",
     browser_sheet_test: "在此电脑试打",
     browser_sheet_test_hint: "试打样例。请选择 {printer}、{size} 纸张、100% 比例和无边距。",
-    browser_sheet_agent: "打印代理程序设置",
+    browser_printer_manual: "使用 Windows 打印对话框",
     browser_sheet_hand_done: "退回运单已手工开具。",
     browser_sheet_shipped: "此订单已发货。",
     browser_sheet_closed: "此订单已完成。",
@@ -9406,7 +9406,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1432";
+var APP_VERSION       = "v1.1.1433";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -21487,15 +21487,17 @@ function clearReturnLocalCheck() {
 }
 
 function returnLocalCheckCurrent(check) {
-  return check === returnLocalCheck && currentUser && currentUser.id === check.actor &&
-    shippingDocumentDetail && String(shippingDocumentDetail.id) === check.order &&
-    (shippingDocumentOverlayMode === "return_print" || shippingDocumentOverlayMode === "return");
+  if (!check || check !== returnLocalCheck || !currentUser || currentUser.id !== check.actor) return false;
+  if (shippingDocumentOverlayMode === "return_printer") return check.order === null;
+  return (shippingDocumentOverlayMode === "return_print" || shippingDocumentOverlayMode === "return") &&
+    shippingDocumentDetail && check.order === String(shippingDocumentDetail.id);
 }
 
 async function prepareReturnLocalCheck() {
   clearReturnLocalCheck();
-  if (!currentUser || !shippingDocumentDetail) return;
-  var check = { actor: currentUser.id, order: String(shippingDocumentDetail.id), state: "checking" };
+  var standalone = shippingDocumentOverlayMode === "return_printer";
+  if (!currentUser || (!standalone && !shippingDocumentDetail)) return;
+  var check = { actor: currentUser.id, order: standalone ? null : String(shippingDocumentDetail.id), state: "checking" };
   returnLocalCheck = check;
   refreshReturnPrinterSetup();
   try {
@@ -21538,7 +21540,10 @@ async function pollReturnLocalCheck(check) {
     if (!returnLocalCheckCurrent(check)) return;
     check.state = "error";
   }
+  var finish = check.state !== "waiting" && check.onPrintReady;
+  if (finish) check.onPrintReady = null;
   refreshReturnPrinterSetup();
+  if (finish && returnLocalCheckCurrent(check) && returnPrinterSetupState() === "ready") finish();
 }
 
 function returnPrinterSetupState() {
@@ -21578,7 +21583,7 @@ function refreshReturnPrinterSetup() {
     };
     var check = returnLocalCheck;
     if (editor && check && check.station && check.queues == null && ["ready","select_queue","connect_usb","install","unavailable","unknown"].includes(state)) notes[state] = t("printer_pc_update");
-    panel.querySelector("[data-plq-note]").textContent = [t("local_print_pc"), check && check.station, notes[state] || notes.unknown].filter(Boolean).join(" / ");
+    panel.querySelector("[data-plq-note]").textContent = [t("local_print_pc"), check && check.station, state === "ready" && (check.preferred || check.configured), notes[state] || notes.unknown].filter(Boolean).join(" / ");
     panel.querySelector("[data-plq-enroll]").hidden = state !== "enrollment_required" || !canManageSharedSettings();
     var link = panel.querySelector("[data-plq-local]");
     link.hidden = state !== "unpaired" || !check || !check.id;
@@ -21643,13 +21648,14 @@ function bindBrowserReturnPrinterRegistration() {
 }
 
 function returnPrinterEditorHtml(order) {
-  return "<div class='return-printer-editor' id='return-printer-editor' hidden>" +
-    "<div class='return-printer-browser'>" + browserReturnPrinterRegistrationHtml() +
-    (order ? shippingDocumentReturnSheetForm(order, false, true) : "") + "</div>" +
-    "<details class='return-printer-agent'><summary>" + esc(t("browser_sheet_agent")) + "</summary><div>" + returnPrinterSetupHtml(true) +
+  return "<div class='return-printer-editor' id='return-printer-editor'" + (order ? " hidden" : "") + ">" +
+    "<section class='return-printer-agent'>" + returnPrinterSetupHtml(true) +
     "<label><span>" + esc(t("printer_pc_device")) + "</span><select id='return-printer-queue' disabled></select></label>" +
-    "<button type='button' id='return-printer-save' disabled>" + esc(t("printer_pc_save")) + "</button>" +
-    "<button type='button' id='return-printer-download'>" + esc(t("printer_pc_download")) + "</button><span role='status' id='return-printer-result'></span></div></details></div>";
+    "<div class='return-printer-buttons'><button type='button' id='return-printer-save' disabled>" + esc(t("printer_pc_save")) + "</button>" +
+    "<button type='button' id='return-printer-download'>" + esc(t("printer_pc_download")) + "</button></div><span role='status' id='return-printer-result'></span></section>" +
+    (order ? shippingDocumentReturnSheetForm(order, false, true) : "") +
+    "<details class='return-printer-browser' name='return-printer-panel'><summary>" + esc(t("browser_printer_manual")) + "</summary>" +
+    browserReturnPrinterRegistrationHtml() + "</details></div>";
 }
 
 function refreshReturnPrinterEditor(check, state) {
@@ -21696,19 +21702,18 @@ function bindReturnPrinterEditor() {
   var methodButton = document.getElementById("return-method-view");
   var printerButton = document.getElementById("return-printer-view");
   bindBrowserReturnPrinterRegistration();
-  var agent = editor.querySelector(".return-printer-agent");
-  agent.addEventListener("toggle", function() {
-    if (agent.open && (!returnLocalCheck || returnPrinterSetupState() === "expired")) prepareReturnLocalCheck();
-  });
   function showPrinter(show) {
     editor.hidden = !show;
     methodPanel.hidden = show;
     methodButton.setAttribute("aria-pressed", String(!show));
     printerButton.setAttribute("aria-pressed", String(show));
-    if (show) refreshReturnPrinterSetup();
+    if (show && (!returnLocalCheck || returnPrinterSetupState() === "expired")) prepareReturnLocalCheck();
+    else if (show) refreshReturnPrinterSetup();
   }
-  methodButton.onclick = function() { showPrinter(false); };
-  printerButton.onclick = function() { showPrinter(true); };
+  if (methodButton && printerButton) {
+    methodButton.onclick = function() { showPrinter(false); };
+    printerButton.onclick = function() { showPrinter(true); };
+  }
   var select = document.getElementById("return-printer-queue");
   var result = document.getElementById("return-printer-result");
   select.onchange = function() { result.textContent = ""; refreshReturnPrinterSetup(); };
@@ -21725,7 +21730,7 @@ function bindReturnPrinterEditor() {
       if (reply.error || !reply.data || reply.data.preferred_queue !== selected) throw Error();
       check.preferred = selected;
       check.state = reply.data.state;
-      result.textContent = t("printer_pc_saved");
+      result.textContent = t("printer_pc_saved").replace("{printer}", function() { return selected; });
     } catch (error) {
       if (returnLocalCheckCurrent(check)) result.textContent = t("printer_pc_failed");
     } finally {
@@ -21856,7 +21861,7 @@ function openShippingDocumentSettings(mode) {
   if (mode === "return_printer") {
     if (!browserReturnPrinterKey()) return;
   } else if (!shippingDocumentDetail || ["outbound", "return", "return_print", "dispatch", "warranty", "core_return"].indexOf(mode) < 0) return;
-  if (shippingDocumentOverlayMode === "return_print" || shippingDocumentOverlayMode === "return") clearReturnLocalCheck();
+  if (["return_print", "return", "return_printer"].includes(shippingDocumentOverlayMode)) clearReturnLocalCheck();
   shippingDocumentOverlayMode = mode;
   var overlay = document.getElementById("shipping-document-settings-overlay");
   if (overlay) overlay.classList.add("show");
@@ -21866,7 +21871,7 @@ function openShippingDocumentSettings(mode) {
 
 function closeShippingDocumentSettings() {
   if (shippingDocumentOverlayMode === "return_print" && shippingDocumentSaving) return;
-  if (shippingDocumentOverlayMode === "return_print" || shippingDocumentOverlayMode === "return") clearReturnLocalCheck();
+  if (["return_print", "return", "return_printer"].includes(shippingDocumentOverlayMode)) clearReturnLocalCheck();
   shippingDocumentOverlayMode = "";
   var overlay = document.getElementById("shipping-document-settings-overlay");
   if (overlay) overlay.classList.remove("show");
@@ -21884,8 +21889,9 @@ function renderShippingDocumentSettingsOverlay() {
   if (mode === "return_printer") {
     title.textContent = t("browser_printer_title");
     description.textContent = "";
-    content.innerHTML = browserReturnPrinterRegistrationHtml();
-    bindBrowserReturnPrinterRegistration();
+    content.innerHTML = returnPrinterEditorHtml(null);
+    bindShippingDocumentSettingsActions();
+    prepareReturnLocalCheck();
     return;
   }
   if (!order) return;
@@ -21937,6 +21943,7 @@ function bindShippingDocumentSettingsActions() {
     check.state = "waiting";
     check.until = Date.now() + 45000;
     returnLocalCheckTimer = setTimeout(function() { pollReturnLocalCheck(check); }, 1000);
+    refreshReturnPrinterSetup();
   });
   refreshReturnPrinterSetup();
   var form = document.getElementById("shipping-return-sheet-form");
@@ -22582,13 +22589,13 @@ function shippingDocumentReturnSheetForm(order, showAgentStatus, collapsible) {
     var label = [index + 1 + "/" + sheets.length, unit.return_code].filter(Boolean).join(" · ");
     return "<option value='" + esc(unit.id) + "'" + (sheet === next ? " selected" : "") + ">" + esc(label) + "</option>";
   }).join("");
-  return (collapsible ? "<details class='return-printer-issue'><summary>" + esc(t("browser_printer_issue")) + "</summary>" : "") +
+  return (collapsible ? "<details class='return-printer-issue' name='return-printer-panel'><summary>" + esc(t("browser_printer_issue")) + "</summary>" : "") +
     (showAgentStatus ? returnPrinterSetupHtml() : "") + "<form class='shipping-return-sheet-form' id='shipping-return-sheet-form'><label>" + esc(t("shipping_sheet_unit")) + "<select name='unit'>" + options + "</select></label><p class='shipping-return-sheet-item' data-sheet-item></p>" +
     "<label>" + esc(t("shipping_sheet_number")) + "<input name='tracking' type='text' inputmode='numeric' autocomplete='off' placeholder='000-0000-0000'></label>" +
     "<p data-sheet-review hidden>" + esc(t("shipping_sheet_review")) + "</p>" +
     (order.return_waybill.carrier_code === "yamato_collect" ? "<p>" + esc(t("browser_sheet_yamato")) + "</p>" : "") +
-    "<div class='return-print-actions'>" + (order.return_waybill.carrier_code === "sagawa_collect" ? "<button class='btn-primary' type='button' data-browser-sheet disabled>" + esc(t("browser_sheet_open")) + "</button>" : "") +
-    "<button type='submit' class='btn-primary' disabled>" + esc(t("shipping_sheet_submit")) + "</button></div></form>" + (collapsible ? "</details>" : "");
+    "<div class='return-print-actions'><button type='submit' class='btn-primary' disabled>" + esc(t("shipping_sheet_submit")) + "</button>" +
+    (order.return_waybill.carrier_code === "sagawa_collect" ? "<button type='button' data-browser-sheet disabled>" + esc(t("browser_sheet_open")) + "</button>" : "") + "</div></form>" + (collapsible ? "</details>" : "");
 }
 
 function bindShippingDocumentReturnSheet(form, order) {
@@ -22606,17 +22613,40 @@ function bindShippingDocumentReturnSheet(form, order) {
     form.querySelector("[data-sheet-item]").textContent = item ? [item.gltek_part_number || item.genuine_part_number || item.manufacturer_part_number,
       sheet.job ? (sheet.job.return_unit_id ? salesOrderPrintJobStatusLabel(sheet.job.status) : t("shipping_sheet_legacy")) : t("shipping_sheet_pending")].filter(Boolean).join(" · ") : "";
     form.querySelector("[data-sheet-review]").hidden = !(sheet && sheet.job);
-    if (browserButton) browserButton.disabled = !sheet || !number || shippingDocumentSaving || sheets.some(function(s){return s.job && ["queued","claimed"].includes(s.job.status);}) || !!(sheet.job && sheet.job.return_sheet_tracking === number);
-    submit.disabled = returnPrinterSetupState() !== "ready" || !sheet || !number || shippingDocumentSaving || !!(sheet.job && sheet.job.return_sheet_tracking === number);
+    if (browserButton) browserButton.disabled = !!(returnLocalCheck && returnLocalCheck.onPrintReady) || !sheet || !number || shippingDocumentSaving || sheets.some(function(s){return s.job && ["queued","claimed"].includes(s.job.status);}) || !!(sheet.job && sheet.job.return_sheet_tracking === number);
+    var state = returnPrinterSetupState();
+    var canCheck = state === "unpaired" && returnLocalCheckCurrent(returnLocalCheck) && !!returnLocalCheck.id;
+    submit.disabled = (state !== "ready" && !canCheck) || !sheet || !number || shippingDocumentSaving || !!(sheet.job && sheet.job.return_sheet_tracking === number);
   }
-  unit.addEventListener("change", function() { tracking.value = ""; update(); tracking.focus(); });
+  function selectionChanged() {
+    if (returnLocalCheck) returnLocalCheck.onPrintReady = null;
+    if (returnPrinterSetupState() === "expired") prepareReturnLocalCheck();
+    update();
+  }
+  unit.addEventListener("change", function() { tracking.value = ""; selectionChanged(); tracking.focus(); });
   form.addEventListener("plq-readiness", update);
-  tracking.addEventListener("input", update);
+  tracking.addEventListener("input", selectionChanged);
   tracking.addEventListener("keydown", function(event) { if (event.key === "Enter") event.preventDefault(); });
   form.addEventListener("submit", function(event) {
     event.preventDefault();
     update();
-    if (!submit.disabled) queueShippingDocumentReturnWaybillPrint(order, selected(), tracking.value, form);
+    if (submit.disabled) return;
+    var check = returnLocalCheck;
+    var sheet = selected();
+    var number = shippingDocumentReturnSheetNumber(tracking.value);
+    if (returnPrinterSetupState() === "ready") {
+      queueShippingDocumentReturnWaybillPrint(order, sheet, number, form);
+      return;
+    }
+    var link = document.querySelector("[data-plq-local]");
+    if (!link || !link.href || !returnLocalCheckCurrent(check) || check.onPrintReady) return;
+    check.onPrintReady = function() {
+      if (form.getClientRects().length && returnLocalCheckCurrent(check) && selected() === sheet &&
+          number === shippingDocumentReturnSheetNumber(tracking.value)) {
+        queueShippingDocumentReturnWaybillPrint(order, sheet, number, form);
+      }
+    };
+    link.click();
   });
   update();
   tracking.focus();
