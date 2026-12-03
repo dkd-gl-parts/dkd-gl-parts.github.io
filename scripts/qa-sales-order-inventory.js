@@ -10,8 +10,8 @@ function faxHelpFixtures(fn) {
   "/feature-screens":{type:"text/html",body:read("index.html").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"")},
   "/assets/help/features.html":{type:"text/html",body:read("assets/help/features.html")},
   "/assets/help/features.css":{type:"text/css",body:read("assets/help/features.css")},
-  ...Object.fromEntries(fs.readdirSync(path.join(root,"assets/help/screens")).filter(name=>name.endsWith(".jpg")).map(name=>[
-    "/assets/help/screens/"+name, {type:"image/jpeg",body:fs.readFileSync(path.join(root,"assets/help/screens",name))}
+  ...Object.fromEntries(fs.readdirSync(path.join(root,"assets/help/screens")).filter(name=>/\.(?:jpg|png)$/.test(name)).map(name=>[
+    "/assets/help/screens/"+name, {type:name.endsWith(".png")?"image/png":"image/jpeg",body:fs.readFileSync(path.join(root,"assets/help/screens",name))}
   ])),
   "/fax-help-test":{type:"text/html",body:'<!doctype html><meta charset="utf-8">'+link[0]+read("index.html").match(/<a [^>]*data-feature-help[^>]*#search"[^>]*>[^<]*<\/a>/)[0]+'<input id="draft" aria-label="Draft"><div id="sales-order-detail"><nav class="sales-order-detail-nav"><button aria-selected="false" data-sales-order-detail-view="accounting">Accounting</button></nav></div><script src="/fax-help-test.js"></script>'},
   "/fax-help-test.js":{type:"application/javascript",body:[
@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=28#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=29#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=28#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=29#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -412,9 +412,37 @@ function fixtureFiles(){
  "/shipment-instruction-print.css":{type:"text/css",body:fs.readFileSync(path.join(root,"shipment-instruction-print.css"),"utf8")},
  "/qa.css":{type:"text/css",body:'body:not(.document-dispatch){background:#f5f7fb;padding:24px;}body:not(.document-dispatch) #root{max-width:960px;margin:auto;padding:20px;background:white;border:1px solid #dce4ec;border-radius:12px;}.sales-order-inventory{margin-top:0;border-top:0;padding-top:0;}@media(max-width:600px){body:not(.document-dispatch){padding:12px;}body:not(.document-dispatch) #root{padding:12px;}}'}};
 }
+async function returnPdfInk(page, pdf) {
+  return page.evaluate(async encoded=>{
+    const lib=await import("/vendor/pdfjs-6.3.289-legacy.min.mjs");
+    lib.GlobalWorkerOptions.workerSrc="/vendor/pdfjs-6.3.289-legacy.worker.min.mjs";
+    const loading=lib.getDocument({data:Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))});
+    const file=await loading.promise;
+    try {
+      const first=await file.getPage(1), viewport=first.getViewport({scale:1.5});
+      const canvas=document.createElement("canvas");
+      canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+      const ctx=canvas.getContext("2d");
+      await first.render({canvas,canvasContext:ctx,viewport,background:"white"}).promise;
+      const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+      let left=canvas.width,top=canvas.height,right=-1,bottom=-1,count=0;
+      for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
+        if(pixels[(y*canvas.width+x)*4]>=128)continue;
+        left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);count++;
+      }
+      const mm=25.4/(72*viewport.scale);
+      return {pages:file.numPages,size:[viewport.width*mm,viewport.height*mm],ink:[left,top,right,bottom].map(v=>v*mm),count};
+    } finally { await loading.destroy(); }
+  },pdf.toString("base64"));
+}
+
 async function verifyBrowserReturnSheet(browser, output) {
   const source=fs.readFileSync(path.join(root,"app.js"),"utf8");
-  const names=new Set(["browserReturnPrinterKey","browserReturnPrinterName","browserReturnPrinterRegistrationHtml","bindBrowserReturnPrinterRegistration","returnPrinterEditorHtml","returnPrinterSetupHtml","openShippingDocumentSettings","renderShippingDocumentSettingsOverlay","drawBrowserReturnSheet","openBrowserReturnSheet","openBrowserReturnTestSheet","shippingReturnIssueNotice","shippingReturnHandwrittenComplete","shippingDocumentReturnSheetForm","bindShippingDocumentReturnSheet","shippingDocumentReturnSheetNumber"]);
+  const labels={};
+  for(const match of source.matchAll(/^    (browser_(?:rotation_\w+|sheet_(?:print|close|confirm|hint|test_hint))): ("(?:[^"\\]|\\.)*"),?$/gm)){
+    if(!(match[1] in labels))labels[match[1]]=JSON.parse(match[2]);
+  }
+  const names=new Set(["browserReturnPrinterKey","browserReturnPrinterName","browserReturnPrinterRegistrationHtml","bindBrowserReturnPrinterRegistration","returnPrinterEditorHtml","returnPrinterSetupHtml","openShippingDocumentSettings","renderShippingDocumentSettingsOverlay","drawBrowserReturnSheet","bindBrowserReturnOrientation","openBrowserReturnSheet","openBrowserReturnTestSheet","shippingReturnIssueNotice","shippingReturnHandwrittenComplete","shippingDocumentReturnSheetForm","bindShippingDocumentReturnSheet","shippingDocumentReturnSheetNumber"]);
   const selected=acorn.parse(source,{ecmaVersion:"latest"}).body.filter(n=>n.type==="FunctionDeclaration"&&names.has(n.id.name));
   assert.equal(selected.length,names.size);
   const context=await browser.newContext({viewport:{width:1024,height:600}});
@@ -422,13 +450,16 @@ async function verifyBrowserReturnSheet(browser, output) {
     await context.route("https://print.test/**",route=>route.fulfill(route.request().url().includes("browser-return.css")?
       {contentType:"text/css",body:fs.readFileSync(path.join(root,"assets/print/browser-return.css"),"utf8")}:
       {contentType:"text/html",body:"<!doctype html><html lang='ja'><body></body></html>"}));
+    for (const name of ["pdfjs-6.3.289-legacy.min.mjs","pdfjs-6.3.289-legacy.worker.min.mjs"]) {
+      await context.route("https://print.test/vendor/"+name,route=>route.fulfill({contentType:"text/javascript",path:path.join(root,"vendor",name)}));
+    }
     const page=await context.newPage();
     await page.goto("https://print.test/");
     await page.addScriptTag({content:`
       var returnLocalCheck=null,shippingDocumentDetail=null,shippingDocumentOverlayMode="",browserReturnWindow=null,currentUser={id:"sales"},shippingDocumentSaving=false,shippingDocumentSelectedId="1",writes=0;
       var order={id:1,version:5,order_number:"TEST-123",return_waybill:{carrier_code:"sagawa_collect",handling_method:"dot_matrix"}};
       var sheet={unit:{id:2,return_code:"UNIT-01",order_item:{gltek_part_number:"PART"}}};
-      function t(k){return ({browser_test_contents:"印字位置確認用 TEST",browser_sheet_test_hint:"Choose {printer}, {size}",browser_sheet_hint:"Choose {printer}, {size}",browser_printer_saved:"登録済み（{printer}）"})[k] || k;} function esc(x){return x;} function canManageSalesOrders(){return true;}
+      function t(k){return ${JSON.stringify(labels)}[k] || ({browser_test_contents:"印字位置確認用 TEST",browser_sheet_test_hint:"Choose {printer}, {size}",browser_sheet_hint:"Choose {printer}, {size}",browser_printer_saved:"登録済み（{printer}）"})[k] || k;} function esc(x){return x;} function canManageSalesOrders(){return true;}
       function salesOrderDispatch(){return {id:3,status:"ready"};} function returnPrinterSetupState(){return "no_response";} function shippingDocumentReturnSheets(){return [sheet];}
       function shippingWaybillPreviewData(){return {contents:"LONG-PART-NUMBER-001234567890123 コア返却分",sender_name:"OMITTED",tracking_number:"OMITTED"};}
       function clearReturnLocalCheck(){returnLocalCheck=null;} function prepareReturnLocalCheck(){} function bindShippingDocumentSettingsActions(){bindBrowserReturnPrinterRegistration();}
@@ -501,15 +532,37 @@ async function verifyBrowserReturnSheet(browser, output) {
     assert.equal(await sample.locator("svg").textContent(),"印字位置確認用 TEST");
     assert.deepEqual(await page.evaluate(()=>requests),[["get_sales_order_waybill_layouts",null]]);
     await sample.evaluate(()=>window.dispatchEvent(new Event("afterprint")));
-    assert.equal(await sample.getByText("browser_sheet_confirm").count(),0);
+    assert.equal(await sample.getByText("印刷できた（番号を登録）",{exact:true}).count(),0);
     const samplePdf=await sample.pdf({path:path.join(output,"sagawa-browser-test.pdf"),preferCSSPageSize:true,displayHeaderFooter:false});
     assert.equal((samplePdf.toString("latin1").match(/\/Type\s*\/Page\b/g)||[]).length,1);
+    const rotation=sample.getByLabel("印字の向き");
+    await rotation.selectOption("-90");
+    assert.match(await sample.locator("[role=status]").innerText(),/101 × 190 mm/);
+    for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
+      await sample.setViewportSize({width,height});
+      assert(await sample.evaluate(()=>{
+        const root=document.documentElement,paper=document.querySelector(".browser-return-paper").getBoundingClientRect();
+        return root.scrollWidth<=innerWidth+1 && root.scrollHeight<=innerHeight+1 && paper.height>0 && paper.bottom<=innerHeight+1 &&
+          Math.abs(paper.width/paper.height-101/190)<0.002;
+      }),"Rotated preview fits "+width+"x"+height);
+      await sample.screenshot({path:path.join(output,"return-orientation-"+width+".png")});
+      if(width===1024){
+        const label=await rotation.locator("..").boundingBox();
+        const print=await sample.getByRole("button",{name:"印刷画面を開く"}).boundingBox();
+        await sample.screenshot({path:path.join(output,"return-orientation-help.png"),clip:{
+          x:Math.floor(label.x)-2,y:Math.floor(Math.min(label.y,print.y))-2,
+          width:Math.ceil(print.x+print.width-label.x)+4,height:Math.ceil(Math.max(label.y+label.height,print.y+print.height)-Math.min(label.y,print.y))+4
+        }});
+      }
+    }
     await page.locator("#shipping-document-settings-overlay").evaluate(el=>el.remove());
     const cancelled=await openPreview();
     assert.notEqual(sample,cancelled);
+    assert.equal(await cancelled.getByLabel("印字の向き").inputValue(),"-90");
+    await cancelled.getByLabel("印字の向き").selectOption("0");
     assert.equal(await page.evaluate(()=>writes),0);
     await sample.close();
-    assert(await cancelled.getByText("browser_sheet_confirm").isDisabled());
+    assert(await cancelled.getByText("印刷できた（番号を登録）",{exact:true}).isDisabled());
     await cancelled.close();
     assert.equal(await page.evaluate(()=>writes),0);
     const win=await openPreview();
@@ -523,9 +576,30 @@ async function verifyBrowserReturnSheet(browser, output) {
     const media=raw.match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/);
     assert(media && Math.abs(Number(media[1])-190*72/25.4)<1.5 && Math.abs(Number(media[2])-101*72/25.4)<1.5);
     await win.emulateMedia({media:"screen"});
+    const original=await returnPdfInk(page,pdf);
+    assert.equal(original.pages,1);assert(original.count>100);
+    const [x0,y0,x1,y1]=original.ink;
+    const rotationControl=win.getByLabel("印字の向き");
+    for (const [angle,label,size,expected] of [
+      ["90","right",[101,190],[101-y1,x0,101-y0,x1]],
+      ["-90","left",[101,190],[y0,190-x1,y1,190-x0]],
+      ["180","reverse",[190,101],[190-x1,101-y1,190-x0,101-y0]]
+    ]) {
+      await rotationControl.selectOption(angle);
+      assert((await win.locator("[role=status]").innerText()).includes(size.join(" × ")+" mm"));
+      await win.emulateMedia({media:"print"});
+      const turned=await win.pdf({path:path.join(output,"sagawa-browser-"+label+".pdf"),preferCSSPageSize:true,displayHeaderFooter:false});
+      await win.emulateMedia({media:"screen"});
+      const actual=await returnPdfInk(page,turned);
+      assert.equal(actual.pages,1);
+      assert(actual.size.every((n,i)=>Math.abs(n-size[i])<0.6),"Actual paper size "+label);
+      assert(actual.ink.every((n,i)=>Math.abs(n-expected[i])<1.1),"Ink rotated to its physical position "+label+" "+actual.ink);
+      assert(actual.count>original.count*0.8 && actual.count<original.count*1.2,"Rotated content preserved "+label);
+    }
+
     await win.evaluate(()=>window.dispatchEvent(new Event("afterprint")));
     assert.equal(await page.evaluate(()=>writes),0);
-    await win.getByText("browser_sheet_confirm").click();
+    await win.getByText("印刷できた（番号を登録）",{exact:true}).click();
     assert.equal(await page.evaluate(()=>writes),1);
   } finally { await context.close(); }
 }
