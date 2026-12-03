@@ -5129,9 +5129,7 @@ body.app-install-dialog-open { overflow: hidden; }
 .sales-detail-table-state { min-height: 64px; overflow: auto; }
 .sales-basic-compatible {
   container-type: inline-size;
-  margin-top: 8px;
-  border-top: 1px solid #dfe5ec;
-  padding-top: 6px;
+  margin-top: 15px;
 }
 .sales-basic-compatible-head {
   display: flex;
@@ -5147,6 +5145,28 @@ body.app-install-dialog-open { overflow: hidden; }
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
+/* Set the compatible list apart from the selected product without narrowing its rows. */
+#sales-detail-basic .sales-basic-compatible {
+  position: relative;
+  background: #f2f7f7;
+  border-radius: 5px;
+}
+#sales-detail-basic .sales-basic-compatible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #779698;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+}
+#sales-detail-basic .sales-basic-compatible-head {
+  margin-bottom: 0;
+  padding: 3px 10px;
+  background: #30565b;
+  border-radius: 5px 5px 0 0;
+}
+#sales-detail-basic .sales-basic-compatible-head strong { color: #fff; }
 .sales-basic-compatible-wrap:focus-visible { outline: 2px solid var(--dcats-focus); outline-offset: 2px; }
 .sales-basic-compatible-wrap .kikan-table { margin-bottom: 0; line-height: 18px; table-layout: auto; }
 .sales-basic-compatible-wrap .kikan-table thead { position: sticky; top: 0; z-index: 1; }
