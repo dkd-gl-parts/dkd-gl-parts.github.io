@@ -5173,6 +5173,7 @@ body.app-install-dialog-open { overflow: hidden; }
 .sales-basic-compatible-wrap .kikan-table th { height: 32px; }
 .sales-basic-compatible-wrap .kikan-table tbody tr { height: 56px; }
 .sales-basic-compatible-wrap .kikan-table :is(th, td) { box-sizing: border-box; padding: 4px 6px; white-space: nowrap; }
+.sales-basic-compatible-wrap .kikan-table td:nth-child(-n+2) { vertical-align: top; }
 .sales-basic-compatible-wrap .kikan-table :is(th, td):nth-child(1) { width: auto; }
 .sales-basic-compatible-wrap .kikan-table :is(th, td):nth-child(3),
 .sales-basic-compatible-wrap .kikan-table :is(th, td):nth-child(4) { width: 1%; min-width: 0; }
@@ -5204,10 +5205,19 @@ body.app-install-dialog-open { overflow: hidden; }
     border-bottom: 1px solid #f0f0f0;
   }
   .sales-basic-compatible-wrap .kikan-table td:nth-child(n) { width: auto; padding: 0; border: 0; }
-  .sales-basic-compatible-wrap .kikan-table td:nth-child(-n+2) { flex: 1 0 max-content; }
+  .sales-basic-compatible-wrap .kikan-table td:nth-child(-n+2) { flex: 1 0 max-content; align-self: flex-start; }
   .sales-basic-compatible-wrap .kikan-action { margin-inline-start: auto; }
   .sales-basic-compatible-wrap .kikan-mobile-label { display: block; color: #555; font-size: 11px; line-height: 1.2; }
 }
+@container (max-width: 340px) {
+  .sales-basic-compatible-wrap .kikan-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+  .sales-basic-compatible-wrap .kikan-pn,
+  .sales-basic-compatible-wrap .kikan-mfr { white-space: normal; overflow-wrap: anywhere; }
+}
+
 .sales-detail-empty { padding: 16px 4px; color: #98a2b3; font-size: 12px; line-height: 1.5; }
 .sales-detail-component-entry {
   display: flex;
