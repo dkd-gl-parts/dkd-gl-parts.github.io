@@ -5138,8 +5138,8 @@ body.app-install-dialog-open { overflow: hidden; }
 }
 .sales-basic-compatible-head strong { color: #1f2937; font-size: 13px; font-weight: 800; }
 .sales-basic-compatible-wrap {
-  /* One header and three product rows; further matches stay in this list. */
-  max-height: 200px;
+  /* Keep additional matches within the list. */
+  max-height: 138px;
   min-height: 48px;
   overflow: auto;
   overscroll-behavior: contain;
@@ -5168,49 +5168,25 @@ body.app-install-dialog-open { overflow: hidden; }
 }
 #sales-detail-basic .sales-basic-compatible-head strong { color: #fff; }
 .sales-basic-compatible-wrap:focus-visible { outline: 2px solid var(--dcats-focus); outline-offset: 2px; }
-.sales-basic-compatible-wrap .kikan-table { margin-bottom: 0; line-height: 18px; table-layout: auto; }
+.sales-basic-compatible-wrap .kikan-table { margin-bottom: 0; line-height: 15px; table-layout: auto; }
 .sales-basic-compatible-wrap .kikan-table thead { position: sticky; top: 0; z-index: 1; }
-.sales-basic-compatible-wrap .kikan-table th { height: 32px; }
-.sales-basic-compatible-wrap .kikan-table tbody tr { height: 56px; }
-.sales-basic-compatible-wrap .kikan-table :is(th, td) { box-sizing: border-box; padding: 4px 6px; white-space: nowrap; }
-.sales-basic-compatible-wrap .kikan-table td:nth-child(-n+2) { vertical-align: top; }
-.sales-basic-compatible-wrap .kikan-table :is(th, td):nth-child(1) { width: auto; }
-.sales-basic-compatible-wrap .kikan-table :is(th, td):nth-child(3),
-.sales-basic-compatible-wrap .kikan-table :is(th, td):nth-child(4) { width: 1%; min-width: 0; }
-.sales-basic-compatible-wrap .kikan-table td,
+.sales-basic-compatible-wrap .kikan-table :is(th, td) { box-sizing: border-box; padding: 2px 3px; }
+.sales-basic-compatible-wrap .kikan-table th { height: 23px; }
+.sales-basic-compatible-wrap .kikan-table td { vertical-align: top; overflow: visible; }
+.sales-basic-compatible-wrap .kikan-table :is(th, td):nth-child(1) { width: 34%; }
+.sales-basic-compatible-wrap .kikan-table :is(th, td):nth-child(n+3) { width: 1%; min-width: 0; }
 .sales-basic-compatible-wrap .kikan-pn,
-.sales-basic-compatible-wrap .kikan-mfr { overflow: visible; }
-.sales-basic-compatible-wrap .kikan-stock-list { gap: 2px; }
+.sales-basic-compatible-wrap .kikan-mfr { white-space: normal; overflow-wrap: anywhere; overflow: visible; }
+.sales-basic-compatible-wrap .kikan-stock-list { min-width: 0; gap: 1px; }
 .sales-basic-compatible-wrap .kikan-stock-pill {
-  grid-template-columns: minmax(max-content, 1fr) minmax(3ch, max-content);
-  padding: 1px 4px;
-  font-size: 12px;
-  line-height: 18px;
+  grid-template-columns: 1fr max-content;
+  padding: 0 2px;
+  font-size: 11px;
+  line-height: 14px;
 }
 .sales-basic-compatible-wrap .kikan-stock-pill b { font-size: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sales-basic-compatible-wrap .kikan-search-btn { min-width: 44px; padding-inline: 6px; white-space: nowrap; }
+.sales-basic-compatible-wrap .kikan-search-btn { width: auto; min-height: 24px; padding: 2px 4px; white-space: nowrap; }
 .sales-basic-compatible-wrap .kikan-mobile-label { display: none; }
-@container (max-width: 560px) {
-  .sales-basic-compatible-wrap .kikan-table,
-  .sales-basic-compatible-wrap .kikan-table tbody { display: block; }
-  .sales-basic-compatible-wrap .kikan-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
-  .sales-basic-compatible-wrap .kikan-table tbody tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-    align-items: center;
-    gap: 3px 8px;
-    min-height: 56px;
-    height: auto;
-    padding: 4px;
-    border-bottom: 1px solid #f0f0f0;
-  }
-  .sales-basic-compatible-wrap .kikan-table td:nth-child(n) { width: auto; padding: 0; border: 0; }
-  .sales-basic-compatible-wrap .kikan-table td:nth-child(-n+2) { min-width: 0; align-self: start; }
-  .sales-basic-compatible-wrap .kikan-action { margin-inline-start: auto; }
-  .sales-basic-compatible-wrap .kikan-mobile-label { display: block; color: #555; font-size: 11px; line-height: 1.2; }
-  .sales-basic-compatible-wrap .kikan-pn,
-  .sales-basic-compatible-wrap .kikan-mfr { white-space: normal; overflow-wrap: anywhere; }
-}
 
 .sales-detail-empty { padding: 16px 4px; color: #98a2b3; font-size: 12px; line-height: 1.5; }
 .sales-detail-component-entry {
@@ -5668,7 +5644,7 @@ details.sales-shipping-island > span { display: block; margin-top: 6px; }
 }
 
 @container (max-width: 534px) {
-  .sales-basic-compatible-wrap { max-height: 215px; }
+  .sales-basic-compatible-wrap { max-height: 138px; }
 }
 
 @media (max-width: 1120px) and (min-width: 768px) {
