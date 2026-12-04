@@ -32,29 +32,35 @@ function fixtureFiles(){
  const tr=k=>k, button=()=>element('button',{text:'詳細'});
  renderSidebarRow({}, {karte_number:'00000-000000000022',oe_part_number:'8-98029-887-2',maker_part_number:'LR250-707'});
 `;
- return {'/numbers':"<!doctype html><html lang=\"ja\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"stylesheet\" href=\"/styles.css\"><link rel=\"stylesheet\" href=\"/preview.css\"><main id=\"screen-search\" class=\"screen active\"><section id=\"sales-detail-basic\"><section class=\"sales-basic-compatible\"><div class=\"sales-basic-compatible-wrap\"></div></section><section class=\"recycle-karte-sidebar\"><div class=\"recycle-karte-sidebar-scroll\"><table class=\"recycle-karte-sidebar-table\"><thead><tr><th>カルテNo</th><th>純正品番</th><th>メーカー品番</th><th>詳細</th></tr></thead><tbody></tbody></table></div></section></section></main><script src=\"/numbers.js\"></script></html>",'/numbers.js':numberScript,'/preview.css':fs.readFileSync(path.join(root,'assets/recycle-karte/preview.css')),'/qa.js':script,'/styles.css':fs.readFileSync(path.join(root,'styles.css')),'/qa.css':"body{background:#fff}#qa-host{max-width:840px;padding:12px;margin:auto}h1{font-size:16px;margin-bottom:14px}#qa-host.inherit-right{text-align:right}",'/':'<!doctype html><html lang="ja"><meta charset="utf-8"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/qa.css"><div id="qa-host"></div><script src="/qa.js"></script></html>'};
+ return {'/numbers':"<!doctype html><html lang=\"ja\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"stylesheet\" href=\"/styles.css\"><link rel=\"stylesheet\" href=\"/preview.css\"><main id=\"screen-search\" class=\"screen active\"><section id=\"qa-number-panels\"><section class=\"sales-basic-compatible\"><div class=\"sales-basic-compatible-wrap\"></div></section><section class=\"recycle-karte-sidebar\"><div class=\"recycle-karte-sidebar-scroll\"><table class=\"recycle-karte-sidebar-table\"><thead><tr><th>カルテNo</th><th>純正品番</th><th>メーカー品番</th><th>詳細</th></tr></thead><tbody></tbody></table></div></section></section></main><script src=\"/numbers.js\"></script></html>",'/numbers.js':numberScript,'/preview.css':fs.readFileSync(path.join(root,'assets/recycle-karte/preview.css')),'/qa.js':script,'/styles.css':fs.readFileSync(path.join(root,'styles.css')),'/qa.css':"body{background:#fff}#qa-host{max-width:840px;padding:12px;margin:auto}h1{font-size:16px;margin-bottom:14px}#qa-host.inherit-right{text-align:right}",'/':'<!doctype html><html lang="ja"><meta charset="utf-8"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/qa.css"><div id="qa-host"></div><script src="/qa.js"></script></html>'};
 }
 async function verifySalesNumberRows(page, origin, out) {
   for (const [width, height, panelWidth] of [[1366,768,610],[1280,600,420],[390,640,341],[320,568,285]]) {
     await page.setViewportSize({width,height});
     await page.goto(origin + '/numbers');
     const result = await page.evaluate(panelWidth => {
-      const host = document.querySelector('#sales-detail-basic');
+      const host = document.querySelector('#qa-number-panels');
       host.style.width = panelWidth + 'px';
       const rows = document.querySelectorAll('.kikan-other');
       const cell = document.querySelector('.recycle-karte-oe-number');
       const range = document.createRange();
       range.selectNodeContents(cell);
+      const ordinary = Array.from(rows[0].querySelectorAll('.kikan-pn'), node => {
+        range.selectNodeContents(node);
+        return range.getClientRects().length;
+      });
+      range.selectNodeContents(cell);
       const numbers = Array.from(rows, row => {
         const [oe, maker] = Array.from(row.querySelectorAll('.kikan-pn'), n => n.getBoundingClientRect());
         return [maker.top - oe.top, maker.left >= oe.right];
       });
-      return {numbers, oe:cell.textContent, lines:range.getClientRects().length,
+      return {numbers, ordinary, oe:cell.textContent, lines:range.getClientRects().length,
         overflow:[document.documentElement,host,...host.querySelectorAll('[class$="-scroll"],.sales-basic-compatible-wrap')]
           .map(el => el.scrollWidth - el.clientWidth)};
     }, panelWidth);
     assert.equal(result.oe,'8-98029-887-2');
     assert.equal(result.lines,1);
+    assert.deepEqual(result.ordinary,[1,1]);
     assert.deepEqual(result.numbers,[[0,true],[0,true]]);
     assert.ok(result.overflow.every(px => px <= 1), JSON.stringify(result));
     await page.screenshot({path:path.join(out,'sales-number-rows-'+width+'.png')});
