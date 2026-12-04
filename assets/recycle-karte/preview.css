@@ -353,7 +353,7 @@ html[lang="en"] #screen-search .recycle-karte-sidebar { --recycle-karte-row-heig
   scrollbar-gutter: stable;
 }
 .recycle-karte-sidebar-scroll:focus-visible { outline: 2px solid var(--dcats-focus, #315f9f); outline-offset: -2px; }
-.recycle-karte-sidebar-table { width: 100%; table-layout: fixed; border-spacing: 0; }
+.recycle-karte-sidebar-table { width: 100%; table-layout: auto; border-spacing: 0; }
 .recycle-karte-sidebar-table thead tr { height: var(--recycle-karte-header-height); }
 .recycle-karte-sidebar-table tbody tr { height: var(--recycle-karte-row-height); }
 .recycle-karte-sidebar-table th, .recycle-karte-sidebar-table td {
@@ -370,8 +370,9 @@ html[lang="en"] #screen-search .recycle-karte-sidebar { --recycle-karte-row-heig
   background: #edf3f9;
   font-weight: 700;
 }
-.recycle-karte-sidebar-table thead th:nth-child(1) { width: 33%; }
-.recycle-karte-sidebar-table thead th:nth-child(2) { width: 22%; }
+.recycle-karte-sidebar-table thead th:nth-child(1) { width: 24%; }
+.recycle-karte-sidebar-table thead th:nth-child(2) { width: 36%; }
+.recycle-karte-sidebar-table tbody td:nth-child(2) { white-space: nowrap; }
 .recycle-karte-sidebar-table thead th:nth-child(4) { width: 46px; }
 .recycle-karte-sidebar-table tbody th { font-weight: 500; font-variant-numeric: tabular-nums; }
 .recycle-karte-table-detail, .recycle-karte-sidebar-status button {
