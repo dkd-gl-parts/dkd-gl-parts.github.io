@@ -23,7 +23,7 @@ function fixtureFiles(){
  const previewAst=acorn.parse(preview,{ecmaVersion:'latest'});
  const numberScript=[fn('renderKikanPartsList'),fn('element',preview,previewAst),fn('renderSidebarRow',preview,previewAst)].join('\n')+String.raw`
  const salesKikanTargetWraps = wrap => [wrap], filterSalesVisibleProducts = rows => rows;
- const compareKikanParts = () => 0, esc = String, t = k => ({f_genuine_pn:'純正品番', f_mfr_pn:'メーカー品番', btn_search:'検索'}[k] || k);
+ const compareKikanParts = () => 0, esc = String, t = k => ({f_genuine_pn:'純正品番', f_mfr_pn:'メーカー品番', btn_search:'検索',product_kind_stock:'区分別在庫'}[k] || k);
  const renderKikanStockHtml = () => '在庫';
  renderKikanPartsList(['LR250-707','LONG-MAKER-012345678901234567890123456789'].map((pn,i) => ({
    id:i+1, genuine_part_number:'8-98029-887-2', manufacturer_part_number:pn, manufacturer:'TEST'
@@ -32,7 +32,7 @@ function fixtureFiles(){
  const tr=k=>k, button=()=>element('button',{text:'詳細'});
  renderSidebarRow({}, {karte_number:'00000-000000000022',oe_part_number:'8-98029-887-2',maker_part_number:'LR250-707'});
 `;
- return {'/numbers':"<!doctype html><html lang=\"ja\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"stylesheet\" href=\"/styles.css\"><link rel=\"stylesheet\" href=\"/preview.css\"><main id=\"screen-search\" class=\"screen active\"><section id=\"qa-number-panels\"><section class=\"sales-basic-compatible\"><div class=\"sales-basic-compatible-wrap\"></div></section><section class=\"recycle-karte-sidebar\"><div class=\"recycle-karte-sidebar-scroll\"><table class=\"recycle-karte-sidebar-table\"><thead><tr><th>カルテNo</th><th>純正品番</th><th>メーカー品番</th><th>詳細</th></tr></thead><tbody></tbody></table></div></section></section></main><script src=\"/numbers.js\"></script></html>",'/numbers.js':numberScript,'/preview.css':fs.readFileSync(path.join(root,'assets/recycle-karte/preview.css')),'/qa.js':script,'/styles.css':fs.readFileSync(path.join(root,'styles.css')),'/qa.css':"body{background:#fff}#qa-host{max-width:840px;padding:12px;margin:auto}h1{font-size:16px;margin-bottom:14px}#qa-host.inherit-right{text-align:right}",'/':'<!doctype html><html lang="ja"><meta charset="utf-8"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/qa.css"><div id="qa-host"></div><script src="/qa.js"></script></html>'};
+ return {'/numbers':"<!doctype html><html lang=\"ja\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"stylesheet\" href=\"/styles.css\"><link rel=\"stylesheet\" href=\"/preview.css\"><main id=\"screen-search\" class=\"screen active\"><section id=\"qa-number-panels\"><section class=\"sales-basic-compatible\"><div class=\"sales-basic-compatible-wrap\"></div></section><section class=\"recycle-karte-sidebar\"><div class=\"recycle-karte-sidebar-scroll\"><table class=\"recycle-karte-sidebar-table\"><thead><tr><th>カルテNo</th><th>純正品番</th><th>メーカー品番</th><th>詳細</th></tr></thead><tbody></tbody></table></div></section></section></main><script src=\"/numbers.js\"></script></html>",'/numbers.js':numberScript,'/preview.css':fs.readFileSync(path.join(root,'assets/recycle-karte/preview.css')),'/qa.js':script,'/styles.css':fs.readFileSync(path.join(root,'styles.css')),'/qa.css':"body{background:#fff}#qa-host{max-width:840px;padding:12px;margin:auto}h1{font-size:16px;margin-bottom:14px}#qa-host.inherit-right{text-align:right}",'/':'<!doctype html><html lang="ja"><meta charset="utf-8"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/qa.css"><div id="qa-host"></div><script src="/qa.js"></script></html>'};
 }
 async function verifySalesNumberRows(page, origin, out) {
   for (const [width, height, panelWidth] of [[1366,768,610],[1280,600,420],[390,640,341],[320,568,285]]) {
@@ -54,7 +54,7 @@ async function verifySalesNumberRows(page, origin, out) {
         const [oe, maker] = Array.from(row.querySelectorAll('.kikan-pn'), n => n.getBoundingClientRect());
         return [maker.top - oe.top, maker.left >= oe.right];
       });
-      return {numbers, ordinary, oe:cell.textContent, lines:range.getClientRects().length,
+      return {panelWidth, bounds:Array.from(document.querySelectorAll('body *')).filter(n=>n.getBoundingClientRect().right>innerWidth+1).map(n=>[n.tagName,n.className,n.getBoundingClientRect().right]).slice(0,10), numbers, ordinary, oe:cell.textContent, lines:range.getClientRects().length,
         overflow:[document.documentElement,host,...host.querySelectorAll('[class$="-scroll"],.sales-basic-compatible-wrap')]
           .map(el => el.scrollWidth - el.clientWidth)};
     }, panelWidth);
