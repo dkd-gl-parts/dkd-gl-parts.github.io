@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=30#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=31#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=30#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=31#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -442,7 +442,7 @@ async function verifyBrowserReturnSheet(browser, output) {
   for(const match of source.matchAll(/^    (browser_(?:rotation_\w+|sheet_(?:print|close|confirm|hint|test_hint))): ("(?:[^"\\]|\\.)*"),?$/gm)){
     if(!(match[1] in labels))labels[match[1]]=JSON.parse(match[2]);
   }
-  const names=new Set(["returnSheetPrintMethod","shippingDocumentReturnPrintHtml","bindReturnPrinterEditor","browserReturnPrinterKey","browserReturnPrinterName","browserReturnPrinterRegistrationHtml","bindBrowserReturnPrinterRegistration","returnPrinterEditorHtml","returnPrinterSetupHtml","openShippingDocumentSettings","renderShippingDocumentSettingsOverlay","drawBrowserReturnSheet","bindBrowserReturnOrientation","openBrowserReturnSheet","openBrowserReturnTestSheet","shippingReturnIssueNotice","shippingReturnHandwrittenComplete","shippingDocumentReturnSheetForm","bindShippingDocumentReturnSheet","shippingDocumentReturnSheetNumber"]);
+  const names=new Set(["returnSheetPrintMethod","shippingDocumentReturnPrintHtml","bindReturnPrinterEditor","browserReturnPrinterKey","browserReturnPrinterName","browserReturnPrinterRegistrationHtml","bindBrowserReturnPrinterRegistration","returnPrinterEditorHtml","returnPrinterSetupHtml","openShippingDocumentSettings","renderShippingDocumentSettingsOverlay","bindPreviousReturnReceipt","drawBrowserReturnSheet","bindBrowserReturnOrientation","openBrowserReturnSheet","openBrowserReturnTestSheet","shippingReturnIssueNotice","shippingReturnHandwrittenComplete","shippingDocumentReturnSheetForm","bindShippingDocumentReturnSheet","shippingDocumentReturnSheetNumber"]);
   const selected=acorn.parse(source,{ecmaVersion:"latest"}).body.filter(n=>n.type==="FunctionDeclaration"&&names.has(n.id.name));
   assert.equal(selected.length,names.size);
   const context=await browser.newContext({viewport:{width:1024,height:600}});
@@ -611,7 +611,7 @@ async function verifyReturnPrinterSetup(browser, output) {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const overlay = html.match(/<div class="form-overlay" id="shipping-document-settings-overlay"[\s\S]*?\n<\/div>/)[0];
   const functions = new Set(["returnSheetPrintMethod","shippingDocumentReturnPrintHtml","browserReturnPrinterKey","browserReturnPrinterName","browserReturnPrinterRegistrationHtml","bindBrowserReturnPrinterRegistration","returnLocalCheckCurrent", "returnPrinterSetupState", "shippingReturnIssueNotice", "shippingReturnHandwrittenComplete", "refreshReturnPrinterSetup", "returnPrinterSetupHtml",
-    "shippingDocumentReturnSheetNumber", "shippingDocumentReturnSheetForm", "bindShippingDocumentReturnSheet", "returnPrinterEditorHtml", "bindReturnPrinterEditor", "refreshReturnPrinterEditor", "shippingDocumentReturnWaybillHtml", "bindShippingDocumentSettingsActions", "pollReturnLocalCheck"]);
+    "shippingDocumentReturnSheetNumber", "shippingDocumentReturnSheetForm", "bindShippingDocumentReturnSheet", "returnPrinterEditorHtml", "bindReturnPrinterEditor", "refreshReturnPrinterEditor", "shippingDocumentReturnWaybillHtml", "bindShippingDocumentSettingsActions", "pollReturnLocalCheck", "openShippingDocumentSettings", "renderShippingDocumentSettingsOverlay", "bindPreviousReturnReceipt", "clearReturnLocalCheck"]);
   const statements = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && functions.has(n.id.name));
   assert.equal(statements.length, functions.size);
   const dictionary=Object.create(null);
@@ -802,6 +802,84 @@ async function verifyReturnPrinterSetup(browser, output) {
       await page.locator("#return-printer-save").click();
       assert.match(await page.locator("#return-printer-result").innerText(),/EPSON PLQ-50S/);
       assert.equal(await page.evaluate(()=>writes),2,"Printer registration must never issue a slip");
+      if (width === 1366) {
+        await editor.locator(".return-printer-agent").screenshot({path:path.join(output,"native-return-printer-help.png")});
+      }
+      await page.evaluate(()=>{
+        shippingDocumentDetail=testOrder;
+        testOrder.version=5;
+        window.shippingDocumentSelectedId=1;
+        window.closeShippingDocumentSettings=()=>{
+          clearReturnLocalCheck();
+          shippingDocumentOverlayMode="";
+          document.getElementById("shipping-document-settings-content").replaceChildren();
+        };
+        window.loadShippingDocumentDetail=async()=>{};
+        window.setShippingDocumentMessage=()=>{};
+        const key=browserReturnPrinterKey();
+        localStorage.setItem(key,"EPSON PLQ-50S");
+        localStorage.removeItem(key+".method");
+        localStorage.setItem("dcats.qzReturnPrinter.v1.sales","EPSON PLQ-50S");
+        window.receipt={state:"idle"};
+        window.calls=[];
+        const rpc=sb.rpc;
+        sb.rpc=async(name,args)=>{
+          if (name==="qz_return_sheet_attempt") {
+            calls.push([name,args]);
+            if (args.target_action==="confirm") return {data:{recorded:true}};
+            if (args.target_action==="release") return {data:{state:"released"}};
+            return receipt.error ? {error:receipt.error} : {data:receipt};
+          }
+          if (name==="queue_local_sales_order_return_sheet") {
+            calls.push([name,args]);
+            return {data:{queued_count:1}};
+          }
+          return rpc(name,args);
+        };
+        window.salesOrderPrintJobStatusLabel=()=>"印刷済み";
+        const previousSheets=shippingDocumentReturnSheets;
+        shippingDocumentReturnSheets=order=>previousSheets(order).map(s=>({...s,job:{id:77,return_unit_id:1,status:"printed",return_sheet_tracking:"12345678901"}}));
+        openShippingDocumentSettings("return_print");
+      });
+      const receiptPanel=page.locator(".return-receipt-review");
+      await barcode.waitFor();
+      assert.equal(await direct.getAttribute("data-method"),"direct");
+      assert.equal(await sheetForm.locator(".return-print-actions button").count(),1);
+      await barcode.fill("A12345678901A");
+      assert(await direct.isDisabled());
+      assert.equal(await barcode.getAttribute("aria-invalid"),"true");
+      assert.match(await sheetForm.locator("[data-sheet-review]").innerText(),/印刷済み/);
+      await barcode.fill("A12345678902A");
+      assert.equal(await barcode.getAttribute("aria-invalid"),"false");
+      const actualQueue=acorn.parse(app,{ecmaVersion:"latest"}).body.find(n=>n.id?.name==="queueShippingDocumentReturnWaybillPrint");
+      await page.addScriptTag({content:app.slice(actualQueue.start,actualQueue.end)});
+      await page.evaluate(()=>{Object.assign(returnLocalCheck,{state:"ready",preferred:"EPSON PLQ-50S"});refreshReturnPrinterSetup();});
+      await direct.click();
+      const printCalls=await page.evaluate(()=>calls.filter(([name])=>name==="queue_local_sales_order_return_sheet"));
+      assert.deepEqual(printCalls,[["queue_local_sales_order_return_sheet",{target_check:"fixture-check",target_order_id:1,target_expected_version:5,target_unit_id:1,target_tracking_number:"12345678902",target_previous_job_id:77,target_carrier_code:"sagawa_collect"}]]);
+      await page.evaluate(()=>{receipt={state:"blocked"};openShippingDocumentSettings("return_print");});
+      await receiptPanel.getByRole("button",{name:"受付状態を再確認"}).waitFor();
+      assert.equal(await sheetForm.count(),0);
+      assert.equal(await receiptPanel.getByRole("button").count(),1);
+      assert.match(await receiptPanel.innerText(),/別の担当者/);
+      await page.evaluate(()=>{receipt={error:{code:"network",message:"通信を再確認"}};});
+      await receiptPanel.getByRole("button").click();
+      assert.match(await receiptPanel.innerText(),/通信を再確認/);
+      await page.evaluate(()=>{receipt={state:"review",attempt:"00000000-0000-4000-8000-000000000001",unit_id:"1",tracking_number:"12345678903"};});
+      await receiptPanel.getByRole("button").click();
+      const cancelHold=receiptPanel.getByRole("button",{name:"未印字を確認して受付を取り消す"});
+      await cancelHold.waitFor();
+      assert.match(await receiptPanel.innerText(),/12345678903/);
+      assert.equal(await sheetForm.count(),0);
+      assert(await receiptPanel.evaluate(el=>[el,el.closest(".form-card")].every(part=>part.scrollWidth<=part.clientWidth+1&&part.scrollHeight<=part.clientHeight+1&&part.getBoundingClientRect().bottom<=innerHeight+1)));
+      await page.screenshot({path:path.join(output,"return-print-receipt-"+width+".png")});
+      await page.evaluate(()=>{window.confirm=()=>false;});
+      await cancelHold.click();
+      assert.equal(await page.evaluate(()=>calls.filter(([,a])=>a.target_action==="release").length),0);
+      await receiptPanel.getByRole("button",{name:"印刷できた（番号を登録）"}).click();
+      assert.equal(await page.evaluate(()=>calls.filter(([,a])=>a.target_action==="confirm"&&a.target_tracking_number==="12345678903").length),1);
+      assert.equal(await page.evaluate(()=>calls.filter(([name])=>name==="queue_local_sales_order_return_sheet").length),1);
+
 
     } finally { await page.close(); }
   }
@@ -1093,7 +1171,6 @@ async function run(){
  await verifyCancellationTab(browser,output);
  await verifyContinuousPicking(browser,output);
  await verifyBrowserReturnSheet(browser,output);await verifyReturnPrinterSetup(browser,output);
- await require("./qa-qz-return-printer.js")(browser,output);
  await verifyB2PermissionGuide(browser,base,output);
  await verifyFaxHelpWindow(browser,base);
  await verifyFaxPractice(browser,base,output);
