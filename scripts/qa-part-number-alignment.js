@@ -21,10 +21,12 @@ function fixtureFiles(){
  `;
  const preview=fs.readFileSync(path.join(root,'assets/recycle-karte/preview.js'),'utf8');
  const previewAst=acorn.parse(preview,{ecmaVersion:'latest'});
- const numberScript=[fn('renderKikanPartsList'),fn('element',preview,previewAst),fn('renderSidebarRow',preview,previewAst)].join('\n')+String.raw`
+ const numberScript=[fn('renderKikanPartsList'),fn('renderKikanStockHtml'),fn('element',preview,previewAst),fn('renderSidebarRow',preview,previewAst)].join('\n')+String.raw`
  const salesKikanTargetWraps = wrap => [wrap], filterSalesVisibleProducts = rows => rows;
  const compareKikanParts = () => 0, esc = String, t = k => ({f_genuine_pn:'純正品番', f_mfr_pn:'メーカー品番', btn_search:'検索',product_kind_stock:'区分別在庫'}[k] || k);
- const renderKikanStockHtml = () => '在庫';
+ const productKindLabel = kind => kind === 'rebuilt' ? 'リビルト' : '社外新品';
+ const kikanStockQtyText = (_product, kind) => kind === 'rebuilt' ? '12' : '3';
+ const openProductByDkdId = id => document.body.dataset.selected = String(id);
  renderKikanPartsList(['LR250-707','LONG-MAKER-012345678901234567890123456789'].map((pn,i) => ({
    id:i+1, genuine_part_number:'8-98029-887-2', manufacturer_part_number:pn, manufacturer:'TEST'
  })),0,null,document.querySelector('.sales-basic-compatible-wrap'));
@@ -54,15 +56,26 @@ async function verifySalesNumberRows(page, origin, out) {
         const [oe, maker] = Array.from(row.querySelectorAll('.kikan-pn'), n => n.getBoundingClientRect());
         return [maker.top - oe.top, maker.left >= oe.right];
       });
-      return {panelWidth, bounds:Array.from(document.querySelectorAll('body *')).filter(n=>n.getBoundingClientRect().right>innerWidth+1).map(n=>[n.tagName,n.className,n.getBoundingClientRect().right]).slice(0,10), numbers, ordinary, oe:cell.textContent, lines:range.getClientRects().length,
+      const first = rows[0];
+      const [oe, maker, stock, search] = Array.from(first.cells, cell => cell.getBoundingClientRect());
+      const button = first.querySelector('button').getBoundingClientRect();
+      const stockTop = first.querySelector('.kikan-stock-list').getBoundingClientRect().top;
+      const numberTop = first.querySelector('.kikan-pn').getBoundingClientRect().top;
+      const compact = first.offsetHeight <= 42 && maker.left >= oe.right - 1 &&
+        stock.left >= maker.right - 1 && search.left >= stock.right - 1 &&
+        Math.abs(stockTop - numberTop) <= 2 && Math.abs(button.top - numberTop) <= 2;
+      return {compact, rowHeight:first.offsetHeight, stockTop, numberTop, buttonTop:button.top, panelWidth, bounds:Array.from(document.querySelectorAll('body *')).filter(n=>n.getBoundingClientRect().right>innerWidth+1).map(n=>[n.tagName,n.className,n.getBoundingClientRect().right]).slice(0,10), numbers, ordinary, oe:cell.textContent, lines:range.getClientRects().length,
         overflow:[document.documentElement,host,...host.querySelectorAll('[class$="-scroll"],.sales-basic-compatible-wrap')]
           .map(el => el.scrollWidth - el.clientWidth)};
     }, panelWidth);
     assert.equal(result.oe,'8-98029-887-2');
+    assert.ok(result.compact,JSON.stringify(result));
     assert.equal(result.lines,1);
     assert.deepEqual(result.ordinary,[1,1]);
     assert.deepEqual(result.numbers,[[0,true],[0,true]]);
     assert.ok(result.overflow.every(px => px <= 1), JSON.stringify(result));
+    await page.locator('.kikan-search-btn').first().click();
+    assert.equal(await page.locator('body').getAttribute('data-selected'),'1');
     await page.screenshot({path:path.join(out,'sales-number-rows-'+width+'.png')});
   }
  }
