@@ -5195,8 +5195,8 @@ body.app-install-dialog-open { overflow: hidden; }
   .sales-basic-compatible-wrap .kikan-table tbody { display: block; }
   .sales-basic-compatible-wrap .kikan-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
   .sales-basic-compatible-wrap .kikan-table tbody tr {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
     align-items: center;
     gap: 3px 8px;
     min-height: 56px;
@@ -5205,15 +5205,9 @@ body.app-install-dialog-open { overflow: hidden; }
     border-bottom: 1px solid #f0f0f0;
   }
   .sales-basic-compatible-wrap .kikan-table td:nth-child(n) { width: auto; padding: 0; border: 0; }
-  .sales-basic-compatible-wrap .kikan-table td:nth-child(-n+2) { flex: 1 0 max-content; align-self: flex-start; }
+  .sales-basic-compatible-wrap .kikan-table td:nth-child(-n+2) { min-width: 0; align-self: start; }
   .sales-basic-compatible-wrap .kikan-action { margin-inline-start: auto; }
   .sales-basic-compatible-wrap .kikan-mobile-label { display: block; color: #555; font-size: 11px; line-height: 1.2; }
-}
-@container (max-width: 340px) {
-  .sales-basic-compatible-wrap .kikan-table tbody tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  }
   .sales-basic-compatible-wrap .kikan-pn,
   .sales-basic-compatible-wrap .kikan-mfr { white-space: normal; overflow-wrap: anywhere; }
 }
