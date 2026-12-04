@@ -263,7 +263,7 @@
   const sidebarTitle = element("h3", {id:"recycle-karte-sidebar-title"}, sidebarOpen);
   const sidebarMatch = element("small", {className:"recycle-karte-match", hidden:""});
   const sidebarHeaders = ["karteNo", "oeNumber", "makerNumber", "detail"].map(key =>
-    element("th", {scope:"col", text:tr(key)}));
+    element("th", {scope:"col", className:key === "oeNumber" ? "recycle-karte-oe-number" : "", text:tr(key)}));
   const sidebarRows = element("tbody");
   const sidebarStatus = element("div", {className:"recycle-karte-sidebar-status", role:"status"});
   const sidebarMarker = element("div", {className:"recycle-karte-scroll-marker", "aria-hidden":"true", hidden:""});
@@ -442,7 +442,8 @@
 
   function renderSidebarRow(state, row) {
     const cells = ["oe_part_number", "maker_part_number"].map(key =>
-      element("td", {text:Object.hasOwn(row, key) ? row[key] || "—" : "…"}));
+      element("td", {className:key === "oe_part_number" ? "recycle-karte-oe-number" : "",
+        text:Object.hasOwn(row, key) ? row[key] || "—" : "…"}));
     const line = element("tr", {},
       element("th", {scope:"row", text:row.karte_number}), ...cells,
       element("td", {}, button("detail", e => void openDetail(row.karte_number, e.currentTarget), {
