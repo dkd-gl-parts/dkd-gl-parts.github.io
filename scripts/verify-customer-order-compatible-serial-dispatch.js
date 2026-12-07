@@ -44,7 +44,7 @@ assert(scan.indexOf("var dispatch = finishedShipmentDispatch()") < scan.indexOf(
 
 const assign = functionSource("assignFinishedShipmentSerial");
 assert(assign.includes("target_order_item_id: orderItemId || null"), "assignment must permit automatic server-side order-line selection");
-assert(assign.includes("setFinishedShipmentPickingBlocked(true)"), "a rejected assignment must block shipment confirmation");
+assert(assign.includes("rejectFinishedShipmentPick(serial, reason") && functionSource("rejectFinishedShipmentPick").includes("setFinishedShipmentPickingBlocked(true)"), "a rejected assignment must block shipment confirmation");
 assert(assign.includes("setFinishedShipmentPickingBlocked(false)"), "a successful assignment must clear the picking block");
 assert(assign.includes('renderFinishedShipmentLookup(unit, { status: "ng" })'), "server rejection must render a picking NG result");
 assert(assign.includes('status: "ok"') && assign.includes("assignedRow.match_type"), "server acceptance must render exact or compatible picking OK");

@@ -10,8 +10,8 @@ function faxHelpFixtures(fn) {
   "/feature-screens":{type:"text/html",body:read("index.html").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"")},
   "/assets/help/features.html":{type:"text/html",body:read("assets/help/features.html")},
   "/assets/help/features.css":{type:"text/css",body:read("assets/help/features.css")},
-  ...Object.fromEntries(fs.readdirSync(path.join(root,"assets/help/screens")).filter(name=>name.endsWith(".jpg")).map(name=>[
-    "/assets/help/screens/"+name, {type:"image/jpeg",body:fs.readFileSync(path.join(root,"assets/help/screens",name))}
+  ...Object.fromEntries(fs.readdirSync(path.join(root,"assets/help/screens")).filter(name=>/\.(?:jpg|png)$/.test(name)).map(name=>[
+    "/assets/help/screens/"+name, {type:name.endsWith(".png")?"image/png":"image/jpeg",body:fs.readFileSync(path.join(root,"assets/help/screens",name))}
   ])),
   "/fax-help-test":{type:"text/html",body:'<!doctype html><meta charset="utf-8">'+link[0]+read("index.html").match(/<a [^>]*data-feature-help[^>]*#search"[^>]*>[^<]*<\/a>/)[0]+'<input id="draft" aria-label="Draft"><div id="sales-order-detail"><nav class="sales-order-detail-nav"><button aria-selected="false" data-sales-order-detail-view="accounting">Accounting</button></nav></div><script src="/fax-help-test.js"></script>'},
   "/fax-help-test.js":{type:"application/javascript",body:[
@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=22#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=31#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=22#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=31#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -412,23 +412,222 @@ function fixtureFiles(){
  "/shipment-instruction-print.css":{type:"text/css",body:fs.readFileSync(path.join(root,"shipment-instruction-print.css"),"utf8")},
  "/qa.css":{type:"text/css",body:'body:not(.document-dispatch){background:#f5f7fb;padding:24px;}body:not(.document-dispatch) #root{max-width:960px;margin:auto;padding:20px;background:white;border:1px solid #dce4ec;border-radius:12px;}.sales-order-inventory{margin-top:0;border-top:0;padding-top:0;}@media(max-width:600px){body:not(.document-dispatch){padding:12px;}body:not(.document-dispatch) #root{padding:12px;}}'}};
 }
+async function returnPdfInk(page, pdf) {
+  return page.evaluate(async encoded=>{
+    const lib=await import("/vendor/pdfjs-6.3.289-legacy.min.mjs");
+    lib.GlobalWorkerOptions.workerSrc="/vendor/pdfjs-6.3.289-legacy.worker.min.mjs";
+    const loading=lib.getDocument({data:Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))});
+    const file=await loading.promise;
+    try {
+      const first=await file.getPage(1), viewport=first.getViewport({scale:1.5});
+      const canvas=document.createElement("canvas");
+      canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+      const ctx=canvas.getContext("2d");
+      await first.render({canvas,canvasContext:ctx,viewport,background:"white"}).promise;
+      const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+      let left=canvas.width,top=canvas.height,right=-1,bottom=-1,count=0;
+      for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
+        if(pixels[(y*canvas.width+x)*4]>=128)continue;
+        left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);count++;
+      }
+      const mm=25.4/(72*viewport.scale);
+      return {pages:file.numPages,size:[viewport.width*mm,viewport.height*mm],ink:[left,top,right,bottom].map(v=>v*mm),count};
+    } finally { await loading.destroy(); }
+  },pdf.toString("base64"));
+}
+
+async function verifyBrowserReturnSheet(browser, output) {
+  const source=fs.readFileSync(path.join(root,"app.js"),"utf8");
+  const labels={};
+  for(const match of source.matchAll(/^    (browser_(?:rotation_\w+|sheet_(?:print|close|confirm|hint|test_hint))): ("(?:[^"\\]|\\.)*"),?$/gm)){
+    if(!(match[1] in labels))labels[match[1]]=JSON.parse(match[2]);
+  }
+  const names=new Set(["returnSheetPrintMethod","shippingDocumentReturnPrintHtml","bindReturnPrinterEditor","browserReturnPrinterKey","browserReturnPrinterName","browserReturnPrinterRegistrationHtml","bindBrowserReturnPrinterRegistration","returnPrinterEditorHtml","returnPrinterSetupHtml","openShippingDocumentSettings","renderShippingDocumentSettingsOverlay","bindPreviousReturnReceipt","drawBrowserReturnSheet","bindBrowserReturnOrientation","openBrowserReturnSheet","openBrowserReturnTestSheet","shippingReturnIssueNotice","shippingReturnHandwrittenComplete","shippingDocumentReturnSheetForm","bindShippingDocumentReturnSheet","shippingDocumentReturnSheetNumber"]);
+  const selected=acorn.parse(source,{ecmaVersion:"latest"}).body.filter(n=>n.type==="FunctionDeclaration"&&names.has(n.id.name));
+  assert.equal(selected.length,names.size);
+  const context=await browser.newContext({viewport:{width:1024,height:600}});
+  try {
+    await context.route("https://print.test/**",route=>route.fulfill(route.request().url().includes("browser-return.css")?
+      {contentType:"text/css",body:fs.readFileSync(path.join(root,"assets/print/browser-return.css"),"utf8")}:
+      {contentType:"text/html",body:"<!doctype html><html lang='ja'><body></body></html>"}));
+    for (const name of ["pdfjs-6.3.289-legacy.min.mjs","pdfjs-6.3.289-legacy.worker.min.mjs"]) {
+      await context.route("https://print.test/vendor/"+name,route=>route.fulfill({contentType:"text/javascript",path:path.join(root,"vendor",name)}));
+    }
+    const page=await context.newPage();
+    await page.goto("https://print.test/");
+    await page.addScriptTag({content:`
+      var returnLocalCheck=null,shippingDocumentDetail=null,shippingDocumentOverlayMode="",browserReturnWindow=null,currentUser={id:"sales"},shippingDocumentSaving=false,shippingDocumentSelectedId="1",writes=0;
+      var order={id:1,version:5,order_number:"TEST-123",return_waybill:{carrier_code:"sagawa_collect",handling_method:"dot_matrix"}};
+      var sheet={unit:{id:2,return_code:"UNIT-01",order_item:{gltek_part_number:"PART"}}};
+      function t(k){return ${JSON.stringify(labels)}[k] || ({browser_test_contents:"印字位置確認用 TEST",browser_sheet_test_hint:"Choose {printer}, {size}",browser_sheet_hint:"Choose {printer}, {size}",browser_printer_saved:"登録済み（{printer}）"})[k] || k;} function esc(x){return x;} function canManageSalesOrders(){return true;}
+      function salesOrderDispatch(){return {id:3,status:"ready"};} function returnPrinterSetupState(){return "no_response";} function shippingDocumentReturnSheets(){return [sheet];}
+      function shippingWaybillPreviewData(){return {contents:"LONG-PART-NUMBER-001234567890123 コア返却分",sender_name:"OMITTED",tracking_number:"OMITTED"};}
+      function clearReturnLocalCheck(){returnLocalCheck=null;} function prepareReturnLocalCheck(){} function bindShippingDocumentSettingsActions(){bindReturnPrinterEditor();}
+      function refreshReturnPrinterSetup(){} function returnLocalCheckCurrent(){return false;}
+      function closeShippingDocumentSettings(){} function loadShippingDocumentDetail(){} function setShippingDocumentMessage(){}
+      var requests=[];
+      var layout={carrier_code:"sagawa_collect",document_type:"return_waybill",version:2,paper_width_mm:190,paper_height_mm:101,
+        fields:["contents","sender_name","tracking_number"].map(key=>({key,visible:true,x_mm:5,y_mm:4,width_mm:65,height_mm:11,max_lines:2,font_size_pt:11}))};
+      var sb={rpc:async(n,p)=>{
+        requests.push([n,p||null]);
+        if(n==="get_sales_order_waybill_layouts") return {data:{layouts:[{carrier_code:"yamato_collect"},layout]}};
+        if(n!=="browser_sales_order_return_sheet") throw Error("Unexpected RPC");
+        if(p.target_confirm){writes++;return {data:{recorded:true}};}
+        return {data:{layout}};
+      }};
+    `+selected.map(n=>source.slice(n.start,n.end)).join("\n")+
+      "\nlocalStorage.setItem(browserReturnPrinterKey()+'.method','browser');document.body.innerHTML=shippingDocumentReturnSheetForm(order); bindShippingDocumentReturnSheet(document.querySelector('form'),order);"});
+    const testMenu=fs.readFileSync(path.join(root,"index.html"),"utf8").match(/<button[^>]+id="shipping-document-return-printer"[^>]*>[\s\S]*?<\/button>/)[0];
+    const binding=source.split("\n").find(line=>line.includes('getElementById("shipping-document-return-printer").addEventListener'));
+    const overlay=fs.readFileSync(path.join(root,"index.html"),"utf8").match(/<div class="form-overlay" id="shipping-document-settings-overlay"[\s\S]*?\n<\/div>/)[0];
+    await page.evaluate(html=>document.body.insertAdjacentHTML("afterbegin",html),testMenu+overlay);
+    await page.addScriptTag({content:binding});
+    const button=page.locator("#shipping-return-sheet-form button[type=submit]");
+    assert(await button.isDisabled());
+    await page.locator("input[name=tracking]").fill("12345678901");
+    assert(await button.isEnabled());
+    assert.equal(await page.locator(".return-print-actions button").count(),1);
+    assert.equal(await button.getAttribute("data-method"),"browser");
+    async function openPreview(){
+      const popup=context.waitForEvent("page");
+      await button.click();
+      const win=await popup;
+      try { await win.locator("svg tspan").first().waitFor({timeout:9000}); } catch(e) { throw Error("Browser print did not render: "+await win.locator("body").innerText()+" URL "+win.url()); }
+      return win;
+    }
+    const openSettings=page.getByRole("button",{name:"このPCのプリンター登録"});
+    await openSettings.click();
+    await page.locator("#return-printer-editor [data-return-print-method]").selectOption("browser");
+    const printerName=page.locator("input[name=printer]");
+    assert.equal(await printerName.inputValue(),"EPSON PLQ-50S");
+    const queue="EPSON PLQ-50S ($& USB-02)";
+    await printerName.fill(queue);
+    await page.locator("[data-register-printer]").click();
+    assert.equal(await page.locator("[data-browser-registration-status]").textContent(),"登録済み（"+queue+"）");
+    assert.deepEqual(await page.evaluate(()=>requests),[]);
+    const peer=await context.newPage();
+    await peer.goto("https://print.test/");
+    await peer.addScriptTag({content:'var currentUser={id:"sales"};function canManageSalesOrders(){return true;}'+selected.filter(n=>["browserReturnPrinterKey","browserReturnPrinterName"].includes(n.id.name)).map(n=>source.slice(n.start,n.end)).join("\n")});
+    assert.equal(await peer.evaluate(()=>browserReturnPrinterName()),queue);
+    assert.equal(await peer.evaluate(()=>{currentUser={id:"other-sales"};return browserReturnPrinterName();}),"");
+    await peer.close();
+    await page.evaluate(()=>{currentUser={id:"other-sales"};});
+    await openSettings.click();
+    await page.locator("#return-printer-editor [data-return-print-method]").selectOption("browser");
+    assert.equal(await page.locator("[data-browser-registration-status]").textContent(),"");
+    await page.evaluate(()=>{currentUser={id:"sales"};});
+    await openSettings.click();
+    await page.locator("#return-printer-editor [data-return-print-method]").selectOption("browser");
+    await page.evaluate(()=>{window.originalPrinterStorageSet=Storage.prototype.setItem;Storage.prototype.setItem=function(){throw Error("storage disabled");};});
+    await printerName.fill("OTHER");
+    await page.locator("[data-register-printer]").click();
+    assert.equal(await page.locator("[data-browser-registration-status]").textContent(),"browser_printer_save_error");
+    assert.equal(await page.evaluate(()=>browserReturnPrinterName()),queue);
+    await page.evaluate(()=>{Storage.prototype.setItem=window.originalPrinterStorageSet;});
+    await openSettings.click();
+    await page.locator("#return-printer-editor [data-return-print-method]").selectOption("browser");
+    const sampleReady=context.waitForEvent("page");
+    await page.locator("[data-browser-test]").click();
+    const sample=await sampleReady;
+    await sample.locator("svg tspan").first().waitFor();
+    assert((await sample.locator("[role=status]").innerText()).includes(queue));
+    assert.equal(await sample.locator("svg").textContent(),"印字位置確認用 TEST");
+    assert.deepEqual(await page.evaluate(()=>requests),[["get_sales_order_waybill_layouts",null]]);
+    await sample.evaluate(()=>window.dispatchEvent(new Event("afterprint")));
+    assert.equal(await sample.getByText("印刷できた（番号を登録）",{exact:true}).count(),0);
+    const samplePdf=await sample.pdf({path:path.join(output,"sagawa-browser-test.pdf"),preferCSSPageSize:true,displayHeaderFooter:false});
+    assert.equal((samplePdf.toString("latin1").match(/\/Type\s*\/Page\b/g)||[]).length,1);
+    const rotation=sample.getByLabel("印字の向き");
+    await rotation.selectOption("-90");
+    assert.match(await sample.locator("[role=status]").innerText(),/101 × 190 mm/);
+    for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
+      await sample.setViewportSize({width,height});
+      assert(await sample.evaluate(()=>{
+        const root=document.documentElement,paper=document.querySelector(".browser-return-paper").getBoundingClientRect();
+        return root.scrollWidth<=innerWidth+1 && root.scrollHeight<=innerHeight+1 && paper.height>0 && paper.bottom<=innerHeight+1 &&
+          Math.abs(paper.width/paper.height-101/190)<0.002;
+      }),"Rotated preview fits "+width+"x"+height);
+      await sample.screenshot({path:path.join(output,"return-orientation-"+width+".png")});
+      if(width===1024){
+        const label=await rotation.locator("..").boundingBox();
+        const print=await sample.getByRole("button",{name:"印刷画面を開く"}).boundingBox();
+        await sample.screenshot({path:path.join(output,"return-orientation-help.png"),clip:{
+          x:Math.floor(label.x)-2,y:Math.floor(Math.min(label.y,print.y))-2,
+          width:Math.ceil(print.x+print.width-label.x)+4,height:Math.ceil(Math.max(label.y+label.height,print.y+print.height)-Math.min(label.y,print.y))+4
+        }});
+      }
+    }
+    await page.locator("#shipping-document-settings-overlay").evaluate(el=>el.remove());
+    const cancelled=await openPreview();
+    assert.notEqual(sample,cancelled);
+    assert.equal(await cancelled.getByLabel("印字の向き").inputValue(),"-90");
+    await cancelled.getByLabel("印字の向き").selectOption("0");
+    assert.equal(await page.evaluate(()=>writes),0);
+    await sample.close();
+    assert(await cancelled.getByText("印刷できた（番号を登録）",{exact:true}).isDisabled());
+    await cancelled.close();
+    assert.equal(await page.evaluate(()=>writes),0);
+    const win=await openPreview();
+    assert((await win.locator("[role=status]").innerText()).includes(queue));
+    assert.equal(await win.locator("svg").textContent(),"LONG-PART-NUMBER-001234567890123 コア返却分");
+    await win.emulateMedia({media:"print"});
+    assert(await win.locator("main").isHidden());
+    const pdf=await win.pdf({path:path.join(output,"sagawa-browser-return.pdf"),preferCSSPageSize:true,displayHeaderFooter:false});
+    const raw=pdf.toString("latin1");
+    assert.equal((raw.match(/\/Type\s*\/Page\b/g)||[]).length,1);
+    const media=raw.match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/);
+    assert(media && Math.abs(Number(media[1])-190*72/25.4)<1.5 && Math.abs(Number(media[2])-101*72/25.4)<1.5);
+    await win.emulateMedia({media:"screen"});
+    const original=await returnPdfInk(page,pdf);
+    assert.equal(original.pages,1);assert(original.count>100);
+    const [x0,y0,x1,y1]=original.ink;
+    const rotationControl=win.getByLabel("印字の向き");
+    for (const [angle,label,size,expected] of [
+      ["90","right",[101,190],[101-y1,x0,101-y0,x1]],
+      ["-90","left",[101,190],[y0,190-x1,y1,190-x0]],
+      ["180","reverse",[190,101],[190-x1,101-y1,190-x0,101-y0]]
+    ]) {
+      await rotationControl.selectOption(angle);
+      assert((await win.locator("[role=status]").innerText()).includes(size.join(" × ")+" mm"));
+      await win.emulateMedia({media:"print"});
+      const turned=await win.pdf({path:path.join(output,"sagawa-browser-"+label+".pdf"),preferCSSPageSize:true,displayHeaderFooter:false});
+      await win.emulateMedia({media:"screen"});
+      const actual=await returnPdfInk(page,turned);
+      assert.equal(actual.pages,1);
+      assert(actual.size.every((n,i)=>Math.abs(n-size[i])<0.6),"Actual paper size "+label);
+      assert(actual.ink.every((n,i)=>Math.abs(n-expected[i])<1.1),"Ink rotated to its physical position "+label+" "+actual.ink);
+      assert(actual.count>original.count*0.8 && actual.count<original.count*1.2,"Rotated content preserved "+label);
+    }
+
+    await win.evaluate(()=>window.dispatchEvent(new Event("afterprint")));
+    assert.equal(await page.evaluate(()=>writes),0);
+    await win.getByText("印刷できた（番号を登録）",{exact:true}).click();
+    assert.equal(await page.evaluate(()=>writes),1);
+  } finally { await context.close(); }
+}
+
 async function verifyReturnPrinterSetup(browser, output) {
   const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const overlay = html.match(/<div class="form-overlay" id="shipping-document-settings-overlay"[\s\S]*?\n<\/div>/)[0];
-  const functions = new Set(["returnLocalCheckCurrent", "returnPrinterSetupState", "refreshReturnPrinterSetup", "returnPrinterSetupHtml",
-    "shippingDocumentReturnSheetNumber", "shippingDocumentReturnSheetForm", "bindShippingDocumentReturnSheet", "returnPrinterEditorHtml", "bindReturnPrinterEditor", "refreshReturnPrinterEditor", "shippingDocumentReturnWaybillHtml"]);
+  const functions = new Set(["returnSheetPrintMethod","shippingDocumentReturnPrintHtml","browserReturnPrinterKey","browserReturnPrinterName","browserReturnPrinterRegistrationHtml","bindBrowserReturnPrinterRegistration","returnLocalCheckCurrent", "returnPrinterSetupState", "shippingReturnIssueNotice", "shippingReturnHandwrittenComplete", "refreshReturnPrinterSetup", "returnPrinterSetupHtml",
+    "shippingDocumentReturnSheetNumber", "shippingDocumentReturnSheetForm", "bindShippingDocumentReturnSheet", "returnPrinterEditorHtml", "bindReturnPrinterEditor", "refreshReturnPrinterEditor", "shippingDocumentReturnWaybillHtml", "bindShippingDocumentSettingsActions", "pollReturnLocalCheck", "openShippingDocumentSettings", "renderShippingDocumentSettingsOverlay", "bindPreviousReturnReceipt", "clearReturnLocalCheck"]);
   const statements = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && functions.has(n.id.name));
   assert.equal(statements.length, functions.size);
+  const dictionary=Object.create(null);
+  for (const m of app.matchAll(/^    ((?:browser_|printer_pc_|local_print_|shipping_sheet_|printer_return_)\w+): ("(?:[^"\\]|\\.)*"),?$/gm)) {
+    if (!(m[1] in dictionary)) dictionary[m[1]]=JSON.parse(m[2]);
+  }
   const fixture = `
+    var dictionary=${JSON.stringify(dictionary)};
     var salesOrderPrintReadinessState = "loaded", salesOrderPrintSettings = {config:{station_name:"QA端末", plq_state:"install"}};
     var shippingDocumentSaving = false, writes = 0;
     var currentUser={id:"sales"}, shippingDocumentDetail={id:1}, shippingDocumentOverlayMode="return_print";
     var returnLocalCheck={actor:"sales",order:"1",station:"販売PC",state:"unpaired"};
-    function canManageSharedSettings(){return false;}
+    function canManageSharedSettings(){return false;} function canManageSalesOrders(){return true;}
     function shippingDocumentManualPrintProblem(){return "";}
     function esc(v){return String(v);}
-    function t(k){return ({shipping_sheet_submit:"登録して1枚印刷",shipping_sheet_unit:"対象商品",shipping_sheet_number:"送り状番号"})[k] || k;}
+    function t(k){return dictionary[k] || k;}
     function shippingDocumentReturnSheets(){return [{unit:{id:1,return_code:"TEST-001",order_item:{gltek_part_number:"QA-PLQ50S"}}}];}
     function queueShippingDocumentReturnWaybillPrint(){writes++;}
     function salesOrderDispatch(){return {};}
@@ -437,29 +636,41 @@ async function verifyReturnPrinterSetup(browser, output) {
     function shippingDocumentReturnPrintGuidance(){return "";}
     function shippingDocumentWaybillNumberFormat(v){return v;}
     function shippingCarrierBrandHtml(){return "";}
-    var saved=[];
-    var sb={rpc:async function(n,a){saved.push([n,a]);return {data:{preferred_queue:a.target_queue,state:"ready"}};}};
+    var testPreviews=0, saved=[];
+    var testOrder={id:1,core_return_required:true, status:"shipping_ready", return_waybill:{carrier_code:"sagawa_collect",handling_method:"dot_matrix"}};
+    function openBrowserReturnTestSheet(){testPreviews++;}
+    var returnLocalCheckTimer;
+    function prepareReturnLocalCheck(){returnLocalCheck={actor:currentUser.id,order:shippingDocumentOverlayMode==="return_printer"?null:"1",state:"unpaired",id:"fixture-check"};refreshReturnPrinterSetup();}
+    var nextReport="ready";
+    function syncShippingDocumentOutboundWaybillFields(){}
+    var sb={rpc:async function(n,a){
+      if(n==="get_return_print_local_check") return {data:{state:nextReport,station_name:"販売PC B",preferred_queue:"EPSON PLQ-50S",expires_at:new Date(Date.now()+60000).toISOString()}};
+      saved.push([n,a]);return {data:{preferred_queue:a.target_queue,state:"ready"}};
+    }};
 
   `;
   for (const [width, height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
     const page = await browser.newPage({viewport:{width,height}});
     try {
+      await page.route("https://sales.test/**",route=>route.fulfill({contentType:"text/html",body:"<html></html>"}));
+      await page.goto("https://sales.test/");
       await page.setContent('<!doctype html><html lang="ja"><meta name="viewport" content="width=device-width,initial-scale=1"><body>'+overlay+'</body></html>');
       await page.addStyleTag({path:path.join(root,"styles.css")});
       await page.addScriptTag({content:fixture + statements.map(n=>app.slice(n.start,n.end)).join("\n")});
       await page.evaluate(()=>{
         document.querySelector(".form-overlay").classList.add("show");
         document.querySelector("#shipping-document-settings-title").textContent="コア返却用伝票";
-        document.querySelector("#shipping-document-settings-content").innerHTML=returnPrinterSetupHtml()+shippingDocumentReturnSheetForm({});
-        bindShippingDocumentReturnSheet(document.querySelector("form"),{});
-        refreshReturnPrinterSetup();
+        shippingDocumentDetail=testOrder;
+        document.querySelector("#shipping-document-settings-content").innerHTML=shippingDocumentReturnPrintHtml(testOrder);
+        bindShippingDocumentSettingsActions();
       });
-      const input=page.locator("input[name=tracking]"), submit=page.locator("button[type=submit]");
+      const input=page.locator("input[name=tracking]"), submit=page.locator("#shipping-return-sheet-form button[type=submit]");
       await input.fill("a12345678901a");
       for (const state of ["install","connect_usb","select_queue","unavailable","unknown",null]) {
         await page.evaluate(s=>{returnLocalCheck.state=s; salesOrderPrintSettings.config.plq_state="ready";refreshReturnPrinterSetup();},state);
         assert(await submit.isDisabled());
-        assert(await page.locator("[data-plq-note]").isVisible());
+        assert(await page.locator("[data-plq-note]").isHidden());
+        assert.match(await page.locator("[data-sheet-review]").innerText(),/印刷設定/);
       }
       await page.evaluate(()=>{returnLocalCheck.state="install";refreshReturnPrinterSetup();});
       const fit=await page.locator(".form-card").evaluate(card=>{
@@ -468,7 +679,10 @@ async function verifyReturnPrinterSetup(browser, output) {
           card.scrollHeight<=card.clientHeight+1 && card.scrollWidth<=card.clientWidth+1 && button.bottom<=r.bottom;
       });
       assert(fit,"PLQ setup must fit "+width+"x"+height);
+      await page.locator("[data-sheet-settings]").click();
+      assert(await page.locator("[data-plq-note]").isVisible());
       await page.screenshot({path:path.join(output,"plq-setup-"+width+".png")});
+      await page.locator("[data-sheet-settings]").click();
       await page.evaluate(()=>{returnLocalCheck.state="ready";salesOrderPrintSettings.config.plq_state="connect_usb";refreshReturnPrinterSetup();});
       assert.equal(await input.inputValue(),"a12345678901a");
       assert(await submit.isEnabled());
@@ -478,8 +692,9 @@ async function verifyReturnPrinterSetup(browser, output) {
       assert.equal(await page.evaluate(()=>writes),1);
       await page.evaluate(()=>{
         shippingDocumentOverlayMode="return";
-        document.getElementById("shipping-document-settings-content").innerHTML=shippingDocumentReturnWaybillHtml({core_return_required:true,return_waybill_method:"dot_matrix"});
+        document.getElementById("shipping-document-settings-content").innerHTML=shippingDocumentReturnWaybillHtml(testOrder);
         bindReturnPrinterEditor();
+        bindShippingDocumentReturnSheet(document.getElementById("shipping-return-sheet-form"),testOrder);
         returnLocalCheck.state="unpaired";
         returnLocalCheck.id="fixture-check";
         refreshReturnPrinterSetup();
@@ -487,6 +702,32 @@ async function verifyReturnPrinterSetup(browser, output) {
       const tracking=page.locator("#shipping-document-return-tracking");
       await tracking.fill("12345678901");
       await page.locator("#return-printer-view").click();
+      const editor=page.locator("#return-printer-editor");
+      async function assertFit() {
+        const issues=await editor.evaluate(el=>[el,el.closest(".form-card"),el.parentElement].flatMap(part=>{
+          const rect=part.getBoundingClientRect();
+          return rect.left < -1 || rect.right > innerWidth+1 || rect.bottom > innerHeight+1 || rect.top < -1 ||
+            part.scrollWidth>part.clientWidth+1 || part.scrollHeight>part.clientHeight+1 ? [part.className || part.id] : [];
+        }));
+        assert.deepEqual(issues,[], "Printer tab must fit "+width+"x"+height);
+      }
+      await assertFit();
+      assert(await editor.getByRole("button",{name:"このPCにプリンターを登録"}).isDisabled());
+      await editor.locator("[data-return-print-method]").selectOption("browser");
+      const register=editor.getByRole("button",{name:"案内名を保存"});
+      assert(await register.isEnabled());
+      await register.click();
+      assert.equal(await editor.locator("[data-browser-registration-status]").innerText(),"印刷画面の案内名：EPSON PLQ-50S");
+      assert.deepEqual(await page.evaluate(()=>saved),[]);
+      await editor.getByRole("button",{name:"このPCで試し刷り"}).click();
+      assert.equal(await page.evaluate(()=>testPreviews),1);
+      await editor.locator(".return-printer-issue summary").click();
+      assert(await editor.locator("[data-plq-note]").isHidden());
+      await editor.locator("input[name=tracking]").fill("12345678901");
+      assert(await editor.getByRole("button",{name:"印刷画面から印刷"}).isEnabled());
+      await assertFit();
+      await editor.locator(".return-printer-issue summary").click();
+      await editor.locator("[data-return-print-method]").selectOption("direct");
       const save=page.locator("#return-printer-save");
       assert(await save.isDisabled());
       await page.evaluate(()=>{Object.assign(returnLocalCheck,{state:"select_queue",queues:["USB-A","USB-B"],configured:"USB-A"});refreshReturnPrinterSetup();});
@@ -495,10 +736,150 @@ async function verifyReturnPrinterSetup(browser, output) {
       assert.deepEqual(await page.evaluate(()=>saved),[["save_local_return_printer_queue",{target_check:"fixture-check",target_queue:"USB-B",expected_queue:null}]]);
       assert.equal(await page.evaluate(()=>writes),1);
       assert(await page.locator("#return-printer-download").isVisible());
+      await assertFit();
       assert(await page.locator("#return-printer-editor").evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().bottom <= innerHeight));
       await page.screenshot({path:path.join(output,"return-printer-dialog-"+width+".png")});
       await page.locator("#return-method-view").click();
       assert.equal(await tracking.inputValue(),"12345678901");
+      await page.evaluate(()=>{
+        var shipped={core_return_required:true,status:"shipped",return_waybill:{carrier_code:"sagawa_collect",handling_method:"handwritten",status:"printed"}};
+        document.getElementById("shipping-document-settings-content").innerHTML=shippingDocumentReturnWaybillHtml(shipped);
+        bindReturnPrinterEditor();
+      });
+      await page.locator("#return-printer-view").click();
+      assert.match(await editor.innerText(),/出荷済み.*手書きで発行済み/s);
+      assert.equal(await editor.locator(".shipping-return-sheet-form").count(),0);
+      await editor.locator("[data-return-print-method]").selectOption("browser");
+      assert.equal(await editor.locator("[data-browser-registration-status]").innerText(),"印刷画面の案内名：EPSON PLQ-50S");
+      assert(await editor.locator("[data-plq-note]").isHidden());
+      await editor.getByRole("button",{name:"このPCで試し刷り"}).click();
+      assert.equal(await page.evaluate(()=>testPreviews),2);
+      await assertFit();
+      await page.screenshot({path:path.join(output,"return-printer-shipped-"+width+".png")});
+      const handwritten=await page.evaluate(()=>shippingDocumentReturnSheetForm({status:"accepted",return_waybill:{handling_method:"handwritten"}}));
+      assert.match(handwritten,/ドットプリンタ/);
+      assert.doesNotMatch(handwritten,/<form/);
+
+      await page.evaluate(()=>{
+        shippingDocumentOverlayMode="return_print";
+        localStorage.setItem(browserReturnPrinterKey()+".method","direct");
+        document.getElementById("shipping-document-settings-content").innerHTML=shippingDocumentReturnPrintHtml(testOrder);
+        bindShippingDocumentSettingsActions();
+        document.querySelector("[data-plq-local]").addEventListener("click",e=>e.preventDefault());
+        prepareReturnLocalCheck();
+      });
+      const sheetForm=page.locator("#shipping-return-sheet-form");
+      const direct=sheetForm.locator("button[type=submit]");
+      const barcode=sheetForm.locator("input[name=tracking]");
+      await barcode.fill("A12345678901A");
+      await direct.click();
+      assert(await direct.isDisabled());
+      assert.equal(await page.evaluate(()=>writes),1);
+      await page.evaluate(async()=>{clearTimeout(returnLocalCheckTimer);await pollReturnLocalCheck(returnLocalCheck);});
+      assert.equal(await page.evaluate(()=>writes),2);
+      assert.match(await page.locator("[data-plq-note]").innerText(),/販売PC B.*EPSON PLQ-50S/);
+      await page.evaluate(async()=>{clearTimeout(returnLocalCheckTimer); await pollReturnLocalCheck(returnLocalCheck);});
+      assert.equal(await page.evaluate(()=>writes),2,"A repeated reply must not print twice");
+      await page.evaluate(()=>{clearTimeout(returnLocalCheckTimer);prepareReturnLocalCheck();});
+      await direct.click();
+      await barcode.fill("98765432109");
+      await page.evaluate(async()=>{clearTimeout(returnLocalCheckTimer);await pollReturnLocalCheck(returnLocalCheck);});
+      assert.equal(await page.evaluate(()=>writes),2,"Editing the number must cancel pending print");
+      await page.evaluate(()=>{clearTimeout(returnLocalCheckTimer);prepareReturnLocalCheck();nextReport="enrollment_required";});
+      await direct.click();
+      await page.evaluate(async()=>{clearTimeout(returnLocalCheckTimer);await pollReturnLocalCheck(returnLocalCheck);});
+      assert.equal(await page.evaluate(()=>writes),2,"An unregistered sales PC must not send a job");
+      assert.equal(await sheetForm.locator(".return-print-actions button").count(),1);
+      assert.match(await sheetForm.locator("[data-sheet-review]").innerText(),/印刷設定/);
+      assert(await page.locator("[data-plq-enroll]").isHidden());
+      await page.evaluate(()=>{
+        clearTimeout(returnLocalCheckTimer);shippingDocumentDetail=null;shippingDocumentOverlayMode="return_printer";
+        document.getElementById("shipping-document-settings-content").innerHTML=returnPrinterEditorHtml(null);
+        bindShippingDocumentSettingsActions();prepareReturnLocalCheck();
+        Object.assign(returnLocalCheck,{state:"select_queue",queues:["EPSON PLQ-50S"],configured:"EPSON PLQ-50S"});
+        refreshReturnPrinterSetup();
+      });
+      await page.locator("#return-printer-save").click();
+      assert.match(await page.locator("#return-printer-result").innerText(),/EPSON PLQ-50S/);
+      assert.equal(await page.evaluate(()=>writes),2,"Printer registration must never issue a slip");
+      if (width === 1366) {
+        await editor.locator(".return-printer-agent").screenshot({path:path.join(output,"native-return-printer-help.png")});
+      }
+      await page.evaluate(()=>{
+        shippingDocumentDetail=testOrder;
+        testOrder.version=5;
+        window.shippingDocumentSelectedId=1;
+        window.closeShippingDocumentSettings=()=>{
+          clearReturnLocalCheck();
+          shippingDocumentOverlayMode="";
+          document.getElementById("shipping-document-settings-content").replaceChildren();
+        };
+        window.loadShippingDocumentDetail=async()=>{};
+        window.setShippingDocumentMessage=()=>{};
+        const key=browserReturnPrinterKey();
+        localStorage.setItem(key,"EPSON PLQ-50S");
+        localStorage.removeItem(key+".method");
+        localStorage.setItem("dcats.qzReturnPrinter.v1.sales","EPSON PLQ-50S");
+        window.receipt={state:"idle"};
+        window.calls=[];
+        const rpc=sb.rpc;
+        sb.rpc=async(name,args)=>{
+          if (name==="qz_return_sheet_attempt") {
+            calls.push([name,args]);
+            if (args.target_action==="confirm") return {data:{recorded:true}};
+            if (args.target_action==="release") return {data:{state:"released"}};
+            return receipt.error ? {error:receipt.error} : {data:receipt};
+          }
+          if (name==="queue_local_sales_order_return_sheet") {
+            calls.push([name,args]);
+            return {data:{queued_count:1}};
+          }
+          return rpc(name,args);
+        };
+        window.salesOrderPrintJobStatusLabel=()=>"印刷済み";
+        const previousSheets=shippingDocumentReturnSheets;
+        shippingDocumentReturnSheets=order=>previousSheets(order).map(s=>({...s,job:{id:77,return_unit_id:1,status:"printed",return_sheet_tracking:"12345678901"}}));
+        openShippingDocumentSettings("return_print");
+      });
+      const receiptPanel=page.locator(".return-receipt-review");
+      await barcode.waitFor();
+      assert.equal(await direct.getAttribute("data-method"),"direct");
+      assert.equal(await sheetForm.locator(".return-print-actions button").count(),1);
+      await barcode.fill("A12345678901A");
+      assert(await direct.isDisabled());
+      assert.equal(await barcode.getAttribute("aria-invalid"),"true");
+      assert.match(await sheetForm.locator("[data-sheet-review]").innerText(),/印刷済み/);
+      await barcode.fill("A12345678902A");
+      assert.equal(await barcode.getAttribute("aria-invalid"),"false");
+      const actualQueue=acorn.parse(app,{ecmaVersion:"latest"}).body.find(n=>n.id?.name==="queueShippingDocumentReturnWaybillPrint");
+      await page.addScriptTag({content:app.slice(actualQueue.start,actualQueue.end)});
+      await page.evaluate(()=>{Object.assign(returnLocalCheck,{state:"ready",preferred:"EPSON PLQ-50S"});refreshReturnPrinterSetup();});
+      await direct.click();
+      const printCalls=await page.evaluate(()=>calls.filter(([name])=>name==="queue_local_sales_order_return_sheet"));
+      assert.deepEqual(printCalls,[["queue_local_sales_order_return_sheet",{target_check:"fixture-check",target_order_id:1,target_expected_version:5,target_unit_id:1,target_tracking_number:"12345678902",target_previous_job_id:77,target_carrier_code:"sagawa_collect"}]]);
+      await page.evaluate(()=>{receipt={state:"blocked"};openShippingDocumentSettings("return_print");});
+      await receiptPanel.getByRole("button",{name:"受付状態を再確認"}).waitFor();
+      assert.equal(await sheetForm.count(),0);
+      assert.equal(await receiptPanel.getByRole("button").count(),1);
+      assert.match(await receiptPanel.innerText(),/別の担当者/);
+      await page.evaluate(()=>{receipt={error:{code:"network",message:"通信を再確認"}};});
+      await receiptPanel.getByRole("button").click();
+      assert.match(await receiptPanel.innerText(),/通信を再確認/);
+      await page.evaluate(()=>{receipt={state:"review",attempt:"00000000-0000-4000-8000-000000000001",unit_id:"1",tracking_number:"12345678903"};});
+      await receiptPanel.getByRole("button").click();
+      const cancelHold=receiptPanel.getByRole("button",{name:"未印字を確認して受付を取り消す"});
+      await cancelHold.waitFor();
+      assert.match(await receiptPanel.innerText(),/12345678903/);
+      assert.equal(await sheetForm.count(),0);
+      assert(await receiptPanel.evaluate(el=>[el,el.closest(".form-card")].every(part=>part.scrollWidth<=part.clientWidth+1&&part.scrollHeight<=part.clientHeight+1&&part.getBoundingClientRect().bottom<=innerHeight+1)));
+      await page.screenshot({path:path.join(output,"return-print-receipt-"+width+".png")});
+      await page.evaluate(()=>{window.confirm=()=>false;});
+      await cancelHold.click();
+      assert.equal(await page.evaluate(()=>calls.filter(([,a])=>a.target_action==="release").length),0);
+      await receiptPanel.getByRole("button",{name:"印刷できた（番号を登録）"}).click();
+      assert.equal(await page.evaluate(()=>calls.filter(([,a])=>a.target_action==="confirm"&&a.target_tracking_number==="12345678903").length),1);
+      assert.equal(await page.evaluate(()=>calls.filter(([name])=>name==="queue_local_sales_order_return_sheet").length),1);
+
 
     } finally { await page.close(); }
   }
@@ -508,7 +889,7 @@ async function verifyContinuousPicking(browser, output) {
   const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const screen = html.match(/<div id="screen-finished-product-shipping"[\s\S]*?\n<\/div>/)[0];
-  const names = new Set(["focusFinishedShipmentScanner", "setFinishedShipmentDispatchLoadVisible", "loadFinishedShipmentDispatch", "assignFinishedShipmentSerial", "addFinishedShipmentSerial", "normalizeFinishedShipmentSerial"]);
+  const names = new Set(["openFinishedShipmentCamera", "closeFinishedShipmentCamera", "stopFinishedShipmentCameraStream", "finishedShipmentCameraErrorKey", "setFinishedShipmentCameraStatus", "loadFinishedShipmentCameraLibrary", "startFinishedShipmentCameraCropScan", "finishedShipmentCameraCropRect", "improveFinishedShipmentCameraFocus", "rejectFinishedShipmentPick", "applyFinishedShipmentCameraResult", "setFinishedShipmentCameraTarget", "focusFinishedShipmentScanner", "setFinishedShipmentDispatchLoadVisible", "loadFinishedShipmentDispatch", "assignFinishedShipmentSerial", "addFinishedShipmentSerial", "normalizeFinishedShipmentSerial"]);
   const source = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && names.has(n.id.name)).map(n => app.slice(n.start,n.end));
   assert.equal(source.length, names.size);
   const bindings = app.match(/document.getElementById\("finished-shipment-(?:dispatch|serial)-input"\).addEventListener\("keydown", function\(e\) \{[\s\S]*?\n\}\);/g);
@@ -516,22 +897,23 @@ async function verifyContinuousPicking(browser, output) {
   for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
     const page = await browser.newPage({viewport:{width,height}});
     try {
-      await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1">' + screen);
+      await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1">' + screen + html.match(/<div class="form-overlay" id="finished-shipment-camera-overlay"[\s\S]*?\n<\/div>/)[0]);
       await page.addStyleTag({path:path.join(root,"styles.css")});
       await page.evaluate(() => {
         document.querySelector(".screen").classList.add("active");
-        const orders = ["D0000000001","D0000000002"].map(id => ({id, dispatch_number:id, status:"preparing"}));
+        const orders = ["D0000000001","D0000000002","D0000000003"].map(id => ({id, dispatch_number:id, status:"preparing"}));
         Object.assign(window, {
-          current:orders[0], finishedShipmentLoadSequence:0, finishedShipmentLoading:false, finishedShipmentSaving:false,
+          current:orders[0], finishedShipmentAwaitingInstruction:false, finishedShipmentCameraSession:1, finishedShipmentLoadSequence:0, finishedShipmentLoading:false, finishedShipmentSaving:false,
           finishedShipmentCandidateOrderItemId:null, assigned:[], normalizeAsciiWidth:String, t:String,
           canManageFinishedProductShipping:()=>true, canManageSalesOrders:()=>true,
           finishedShipmentDispatch:()=>window.current, refreshFinishedShipmentContext:order=>{window.current=order;},
           finishedShipmentFlattenAssignments:()=>[], updateFinishedShipmentSaveButtonState:()=>{}, setFinishedShipmentPickingBlocked:()=>{},
-          closeFinishedShipmentCandidates:()=>{}, setFinishedShipmentMessage:()=>{}, setFinishedShipmentSaveMessage:()=>{}, renderFinishedShipmentLookup:()=>{},
+          closeFinishedShipmentCandidates:()=>{}, setFinishedShipmentMessage:(id,message)=>{ document.getElementById(id).textContent=message; }, setFinishedShipmentSaveMessage:()=>{}, renderFinishedShipmentLookup:()=>{},
           sb:{from:()=>({select(){return this;},eq(){return this;},maybeSingle:async()=>({data:{}})}),
             rpc:async(name,args)=>{
               if(name==="get_sales_order_dispatch") return {data:orders.find(o=>o.id===args.target_dispatch_number)};
               if(name!=="assign_sales_order_dispatch_serial") throw Error(name);
+              if (args.target_manufacturing_serial==="M2026-9999999") return {error:{code:"P0001",message:"注文品または登録済み互換品と一致しない製造シリアルです。"}};
               window.assigned.push([args.target_dispatch_id,args.target_manufacturing_serial]);
               return {data:Object.assign(window.current,{status:"ready"})};
             }}
@@ -541,17 +923,119 @@ async function verifyContinuousPicking(browser, output) {
       await page.evaluate(()=>{setFinishedShipmentDispatchLoadVisible(false);focusFinishedShipmentScanner();});
       const scan = async value => { await page.keyboard.type(value); await page.keyboard.press("Enter"); };
       const waitFocus = id => page.waitForFunction(id=>document.activeElement.id===id,id);
+      await scan("M2026-9999999");
+      await waitFocus("finished-shipment-dispatch-input");
+      assert((await page.locator("#finished-shipment-dispatch-message").innerText()).includes("注文品または登録済み互換品と一致しない"));
+      assert.deepEqual(await page.evaluate(()=>assigned),[]);
+      await scan("D0000000001");
+      await waitFocus("finished-shipment-serial-input");
       await scan("M2026-0000001");
       await waitFocus("finished-shipment-dispatch-input");
       assert(await page.locator("#btn-finished-shipment-save").isDisabled());
-      await scan("D0000000002");
+      const cameraScan = value => page.evaluate(async code => {
+        await applyFinishedShipmentCameraResult(code, finishedShipmentCameraTarget, 1);
+        return finishedShipmentCameraTarget;
+      },value);
+      await page.evaluate(()=>setFinishedShipmentCameraTarget("dispatch"));
+      assert.equal(await cameraScan("D0000000002"),"serial");
+      assert.equal(await cameraScan("D0000000002"),"dispatch");
+      assert((await page.locator("#finished-shipment-camera-status").textContent()).includes("finished_shipping_serial_invalid"));
+      assert.equal(await cameraScan("D0000000002"),"serial");
       await waitFocus("finished-shipment-serial-input");
-      await scan("M2026-0000002");
+      assert.equal(await cameraScan("M2026-0000002"),"dispatch");
       await waitFocus("finished-shipment-dispatch-input");
       assert.deepEqual(await page.evaluate(()=>assigned),[["D0000000001","M2026-0000001"],["D0000000002","M2026-0000002"]]);
       assert.equal(await page.locator("#finished-shipment-dispatch-input").inputValue(),"D0000000002");
+      if (width === 390) {
+        await page.addScriptTag({path:path.join(root,"vendor/qrcode.min.js")});
+        await page.addScriptTag({path:path.join(root,"vendor/zxing-browser-0.2.0.min.js")});
+        await page.evaluate(async () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 640;
+          const ctx = canvas.getContext("2d");
+          window.cameraStarts = 0;
+          window.finishedShipmentCameraReader = window.finishedShipmentCameraControls = null;
+          Object.defineProperty(window,"isSecureContext",{value:true,configurable:true});
+          Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:{getUserMedia:async()=>{
+            cameraStarts++;
+            window.testStream = canvas.captureStream(10);
+            return testStream;
+          }}});
+          window.showCode = code => {
+            const box = document.createElement("div");
+            new QRCode(box,{text:code,width:128,height:128});
+            ctx.fillStyle = "white";
+            ctx.fillRect(0,0,640,640);
+            ctx.drawImage(box.querySelector("canvas"),256,256);
+          };
+          showCode("D0000000003");
+          window.repaint = setInterval(()=>ctx.fillRect(0,0,1,1),80);
+          await openFinishedShipmentCamera("dispatch");
+        });
+        const waitTarget = async target => {
+          try { await page.waitForFunction(t=>finishedShipmentCameraTarget===t,target,{timeout:12000}); }
+          catch (error) {
+            const diagnostics = await page.evaluate(()=>{
+              const video=document.getElementById("finished-shipment-camera-video"), crop=finishedShipmentCameraCropRect(video);
+              const canvas=document.createElement("canvas"); canvas.width=crop.width; canvas.height=crop.height;
+              canvas.getContext("2d").drawImage(video,crop.x,crop.y,crop.width,crop.height,0,0,crop.width,crop.height);
+              let decoded;
+              try { decoded=new ZXingBrowser.BrowserQRCodeReader().decodeFromCanvas(canvas).getText(); } catch(e){decoded=e.name;}
+              return {crop,decoded,stage:finishedShipmentCameraTarget,ready:video.readyState,status:document.getElementById("finished-shipment-camera-status").textContent};
+            });
+            throw new Error("Camera phase "+target+" timed out: "+JSON.stringify(diagnostics));
+          }
+        };
+        await waitTarget("serial");
+        await page.evaluate(()=>showCode("M2026-9999999"));
+        await waitTarget("dispatch");
+        assert((await page.locator("#finished-shipment-camera-status").textContent()).includes("互換品と一致しない"));
+        await page.evaluate(()=>showCode("D0000000003"));
+        await waitTarget("serial");
+        await page.evaluate(()=>showCode("M2026-0000003"));
+        await waitTarget("dispatch");
+        assert((await page.locator("#finished-shipment-camera-status").textContent()).includes("OK"));
+        assert.equal(await page.evaluate(()=>cameraStarts),1);
+        await page.evaluate(()=>{clearInterval(repaint);closeFinishedShipmentCamera();});
+        assert(await page.evaluate(()=>testStream.getTracks().every(track=>track.readyState==="ended")));
+      }
       await page.screenshot({path:path.join(output,"continuous-picking-"+width+".png")});
     } finally { await page.close(); }
+  }
+}
+
+async function verifyCancellationTab(browser, output) {
+  const app=fs.readFileSync(path.join(root,"app.js"),"utf8");
+  const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
+  const screen=html.match(/<div id="screen-sales-order-mgmt"[\s\S]*?\n<\/div>/)[0];
+  const names=new Set(["renderSalesOrderDetail","salesOrderAccountingPanelHtml","setSalesOrderDetailView","salesOrderCancellationAction"]);
+  const nodes=acorn.parse(app,{ecmaVersion:"latest"}).body.filter(n=>n.type==="FunctionDeclaration" && names.has(n.id.name));
+  const source=nodes.map(n=>app.slice(n.start,n.end)).join("\n");
+  for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
+    const page=await browser.newPage({viewport:{width,height}});
+    try {
+      await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1">'+screen);
+      await page.addStyleTag({path:path.join(root,"styles.css")});
+      await page.addScriptTag({content:source});
+      await page.evaluate(()=>{
+        document.querySelector(".screen").classList.add("active");
+        for (const name of ["salesOrderWaybillCarrierLabel","salesOrderWaybillDetailLabel","salesOrderDeliveryPreferenceLabel","salesOrderWaybillSummaryHtml","salesOrderLifecycleHtml","customerOrderDateTimeText","customerOrderSourceBadgeHtml","salesOrderWorkspaceNavigationHtml","salesOrderBillingDetailsHtml","salesOrderDestinationHtml","salesOrderShippingScheduleHtml","customerOrderVehicleInformationHtml","salesOrderDispatchHtml","salesOrderShipmentHistoryHtml","salesOrderPricingHistoryHtml","salesOrderRevisionHistoryHtml","salesOrderWarrantyStartDate"]) window[name]=()=>"";
+        Object.assign(window,{salesOrderDetailView:"overview",salesOrderDetail:{id:5,order_number:"QA-5",status:"accepted",allowed_actions:["cancel"],cancellation_flow:"before_picking"},salesOrderSaving:false,canManageSalesOrders:()=>true,salesOrderCanStartClaim:()=>false,isSystemAdmin:()=>false,salesOrderCoreReturnSummary:()=>({}),salesOrderAccountingApplies:()=>false,customerOrderCurrency:()=>"0円",esc:String,t:k=>({sales_order_operation_sales:"売上処理",sales_order_accounting_target:"対象",business_workspace_hanbaiou_title:"連携先",business_workspace_hanbaiou_path:"販売王",sales_order_accounting_order_number:"受注番号",sales_order_accounting_shipped_on:"出荷日",sales_order_accounting_item_quantity:"数量",sales_order_accounting_total:"合計",sales_order_accounting_after_shipping:"出荷後"}[k]||k), updateSalesOrderStatus:action=>{window.clickedAction=action;}});
+        renderSalesOrderDetail();
+      });
+      const cancel=page.locator('[data-sales-order-action="cancel"]');
+      assert.equal(await cancel.count(),1);
+      assert.equal(await cancel.isVisible(),false);
+      await page.locator('#sales-order-detail-tab-accounting').evaluate(el=>el.click());
+      assert.equal(await cancel.isVisible(),true);
+      assert.equal(await cancel.evaluate(el=>el.closest('[role=tabpanel]').id),'sales-order-detail-panel-accounting');
+      assert.equal(await cancel.evaluate(el=>el.parentElement.lastElementChild===el),true);
+      await cancel.click();
+      assert.equal(await page.evaluate(()=>window.clickedAction),"cancel");
+      await page.screenshot({path:path.join(output,"order-cancel-tab-"+width+".png")});
+      await page.evaluate(()=>{salesOrderDetail.allowed_actions=[];renderSalesOrderDetail();});
+      assert.equal(await cancel.count(),0);
+    } finally {await page.close();}
   }
 }
 
@@ -684,8 +1168,9 @@ async function run(){
  assert.deepEqual(errors,[]);results.push({width,lang,states:8,passed:true});await p.close();}
  await verifyShippingDocumentCancelledOrders(browser,output);
  await verifyCancelledOrderVisibility(browser,output);
+ await verifyCancellationTab(browser,output);
  await verifyContinuousPicking(browser,output);
- await verifyReturnPrinterSetup(browser,output);
+ await verifyBrowserReturnSheet(browser,output);await verifyReturnPrinterSetup(browser,output);
  await verifyB2PermissionGuide(browser,base,output);
  await verifyFaxHelpWindow(browser,base);
  await verifyFaxPractice(browser,base,output);
