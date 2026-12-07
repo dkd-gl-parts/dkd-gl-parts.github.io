@@ -217,6 +217,7 @@ async function main() {
     }
     await printDialog.getByRole("button", { name: "印刷・PDF", exact: true }).click();
     await page.waitForFunction(() => document.body.classList.contains("core-collection-printing"));
+    await page.emulateMedia({ media: "print" });
     assert.equal(await collectionReport.getByRole("columnheader").first().textContent(), "No.");
     assert.deepEqual(await collectionRows.locator("td:first-child").allTextContents(), Array.from({ length: 72 }, (_, i) => String(i + 1)));
     assert.equal(await collectionRows.nth(1).locator("td").last().textContent(), "2");
@@ -228,6 +229,7 @@ async function main() {
     if (dir) await fs.writeFile(path.join(dir, "core-distribution.pdf"), distributionPdf);
     await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
 
+    await page.emulateMedia({ media: "screen" });
     await page.locator("#btn-core-collection-print").click();
     await printDialog.getByLabel(/リスト配布用/).uncheck();
     await printDialog.getByRole("button", { name: "閉じる" }).click();
