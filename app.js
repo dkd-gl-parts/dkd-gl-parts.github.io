@@ -2129,6 +2129,8 @@ var TRANSLATIONS = {
     core_collection_rank_label: "カテゴリ内順位",
     core_collection_rank_unit: "位まで",
     core_collection_print_title: "コアリスト",
+    core_collection_print_zero: "必要数0台を含める",
+    core_collection_print_distribution: "リスト配布用（No.で通し番号）",
     core_collection_print_all: "全件",
     core_collection_print_count: "対象 {count} 件",
     core_collection_print_required: "必要数",
@@ -5242,6 +5244,8 @@ var TRANSLATIONS = {
     core_collection_rank_label: "Category rank",
     core_collection_rank_unit: "or better",
     core_collection_print_title: "Core list",
+    core_collection_print_zero: "Include rows with zero required",
+    core_collection_print_distribution: "Distribution copy (numbered rows)",
     core_collection_print_all: "All results",
     core_collection_print_count: "{count} results",
     core_collection_print_required: "Required",
@@ -8356,6 +8360,8 @@ var TRANSLATIONS = {
     core_collection_rank_label: "类别排名",
     core_collection_rank_unit: "名以内",
     core_collection_print_title: "旧件清单",
+    core_collection_print_zero: "包含需求量为零的行",
+    core_collection_print_distribution: "分发用清单（连续编号）",
     core_collection_print_all: "全部",
     core_collection_print_count: "共 {count} 条",
     core_collection_print_required: "需求量",
@@ -9469,7 +9475,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1441";
+var APP_VERSION       = "v1.1.1442";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -34298,36 +34304,48 @@ function canPrintCoreCollection() {
     coreCollectionFilteredRows.length > 0 && document.getElementById("screen-core-list-mgmt").classList.contains("active");
 }
 
+function coreCollectionPrintRows() {
+  if (document.getElementById("core-collection-print-zero").checked) return coreCollectionFilteredRows;
+  return coreCollectionFilteredRows.filter(function(row) { return Number(row.target_quantity || 0) !== 0; });
+}
+
+function updateCoreCollectionPrintCount() {
+  var count = coreCollectionPrintRows().length;
+  document.getElementById("core-collection-print-count").textContent =
+    tf("core_collection_print_count", { count: count.toLocaleString() });
+  document.getElementById("btn-confirm-core-collection-print").disabled = !count;
+}
+
 function openCoreCollectionPrint() {
   if (!canPrintCoreCollection()) return;
   var dialog = document.getElementById("core-collection-print-dialog");
   if (dialog.open) return;
-  document.getElementById("core-collection-print-count").textContent =
-    tf("core_collection_print_count", { count: coreCollectionFilteredRows.length.toLocaleString() });
+  updateCoreCollectionPrintCount();
   document.getElementById("core-collection-print-error").textContent = "";
   dialog.showModal();
 }
 
-function buildCoreCollectionPrintContent(rows) {
+function buildCoreCollectionPrintContent(rows, distribution) {
   var content = document.createElement("article");
   content.className = "core-collection-print-content";
   var headings = ["core_collection_rank_label", "core_pallet_col_part", "core_collection_print_vehicle",
     "core_collection_print_required"];
-  var rowsHtml = rows.map(function(row) {
+  var rowsHtml = rows.map(function(row, index) {
     var product = coreCollectionDisplayProduct(row);
     var ranking = coreCollectionRank(row);
     var categoryRank = coreCollectionCategoryRank(row);
     var maker = product.manufacturer_part_number || product.genuine_part_number || ranking?.productCode ||
       (row.dkd_shohin_id == null ? "-" : "DKD " + row.dkd_shohin_id);
     var genuine = product.genuine_part_number && product.genuine_part_number !== maker ? product.genuine_part_number : "";
-    return "<tr><td>" + esc(productionCategoryLabel(product)) + " " + esc(categoryRank == null ? "-" : "#" + categoryRank) + "</td><td><strong>" +
+    var firstCell = distribution ? String(index + 1) : productionCategoryLabel(product) + " " + (categoryRank == null ? "-" : "#" + categoryRank);
+    return "<tr><td>" + esc(firstCell) + "</td><td><strong>" +
       esc(maker) + "</strong>" + (genuine ? " / <span>" + esc(genuine) + "</span>" : "") + "</td><td>" +
       renderCoreCollectionVehicleHtml(row) + "</td><td>" + esc(row.target_quantity ?? "-") + "</td></tr>";
   }).join("");
   content.innerHTML = "<h1>" + esc(t("core_collection_print_title")) + "</h1><p>" +
     esc(tf("core_collection_print_count", { count: rows.length.toLocaleString() })) +
-    "</p><table><thead><tr>" + headings.map(function(key) {
-      return "<th scope='col'>" + esc(t(key)) + "</th>";
+    "</p><table><thead><tr>" + headings.map(function(key, index) {
+      return "<th scope='col'>" + esc(distribution && index === 0 ? "No." : t(key)) + "</th>";
     }).join("") + "</tr></thead><tbody>" + rowsHtml + "</tbody></table>";
   content.classList.add("core-collection-print-measuring");
   document.body.appendChild(content);
@@ -34379,7 +34397,9 @@ async function printCoreCollection() {
   if (!dialog.open || button.disabled || !canPrintCoreCollection() || document.body.classList.contains("core-collection-printing")) return;
   button.disabled = true;
   try {
-    var content = buildCoreCollectionPrintContent(coreCollectionFilteredRows);
+    var rows = coreCollectionPrintRows();
+    if (!rows.length) return;
+    var content = buildCoreCollectionPrintContent(rows, document.getElementById("core-collection-print-distribution").checked);
     var number = await nextCoreCollectionPrintNumber();
     if (!dialog.open || !canPrintCoreCollection()) return;
     var fileName = coreCollectionPrintFileName(coreCollectionAppliedPrintFilters, number);
@@ -64269,6 +64289,7 @@ document.getElementById("btn-add-core-pending").addEventListener("click", corePa
 document.getElementById("btn-core-pending-print").addEventListener("click", printCorePendingStock);
 document.getElementById("btn-core-pending-excel").addEventListener("click", exportCorePendingExcel);
 document.getElementById("btn-core-collection-print").addEventListener("click", openCoreCollectionPrint);
+document.getElementById("core-collection-print-zero").addEventListener("change", updateCoreCollectionPrintCount);
 document.getElementById("btn-confirm-core-collection-print").addEventListener("click", printCoreCollection);
 document.getElementById("btn-export-core-collection").addEventListener("click", function() { exportCoreCollectionCsv(false); });
 document.getElementById("btn-export-core-replenishment").addEventListener("click", function() { exportCoreCollectionCsv(true); });
