@@ -15,7 +15,7 @@ async function main() {
     ["vendor/fflate-0.8.2.js", "application/javascript"]
   ].map(async ([name, type]) => ["/" + name, { body: await fs.readFile(name), contentType: type }])));
   const names = ["corePendingExportSnapshot", "showCorePendingExportError", "printCoreSheet", "printCorePendingStock", "exportCorePendingExcel",
-    "canPrintCoreCollection", "openCoreCollectionPrint", "buildCoreCollectionPrintContent", "printCoreCollection",
+    "canPrintCoreCollection", "coreCollectionPrintRows", "updateCoreCollectionPrintCount", "openCoreCollectionPrint", "buildCoreCollectionPrintContent", "printCoreCollection",
     "coreCollectionVehicleClasses", "renderCoreCollectionVehicleHtml", "coreCollectionPrintFileName", "nextCoreCollectionPrintNumber", "esc"];
   const ast = acorn.parse(app, { ecmaVersion: "latest" });
   const funcs = ast.body.filter(node => node.type === "FunctionDeclaration" && names.includes(node.id.name));
@@ -68,6 +68,7 @@ async function main() {
     "}",
     'const collectionPrint = document.getElementById("btn-core-collection-print");',
     'collectionPrint.disabled = false; collectionPrint.addEventListener("click", openCoreCollectionPrint);',
+    'document.getElementById("core-collection-print-zero").addEventListener("change", updateCoreCollectionPrintCount);',
     'document.getElementById("btn-confirm-core-collection-print").addEventListener("click", printCoreCollection);',
     'const palletForm = window.DcatsCorePallet({translate:t, canEdit:() => true, pendingRows:() => [], openLinked:() => {},',
     '  write: async (params) => {document.body.dataset.quantityWrite = JSON.stringify(params); return {data:{affected:params.p_rows}};},',
@@ -201,13 +202,22 @@ async function main() {
       coreCollectionPrintNumber = 0;
     });
     await page.locator("#btn-core-collection-print").click();
+    await printDialog.getByLabel("必要数0台を含める").uncheck();
+    await printDialog.getByLabel(/リスト配布用/).check();
+    assert.match(await printDialog.innerText(), /対象 72 件/);
     await printDialog.getByRole("button", { name: "印刷・PDF", exact: true }).click();
     await page.waitForFunction(() => document.body.classList.contains("core-collection-printing"));
+    assert.equal(await collectionReport.getByRole("columnheader").first().textContent(), "No.");
+    assert.deepEqual(await collectionRows.locator("td:first-child").allTextContents(), Array.from({ length: 72 }, (_, i) => String(i + 1)));
+    assert.equal(await collectionRows.nth(1).locator("td").last().textContent(), "2");
     assert.equal(await collectionRows.first().locator("td").last().textContent(), "4");
     assert.equal(await page.title(), "コアリスト_スタータ_軽四・乗用車_200位まで_不足あり_2025出荷ランキング_QA-123-ABC_No-002");
     assert.equal(await page.evaluate(() => localStorage.getItem("dcats_core_collection_pdf_number")), "2");
     await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
 
+    await page.locator("#btn-core-collection-print").click();
+    await printDialog.getByLabel(/リスト配布用/).uncheck();
+    await printDialog.getByRole("button", { name: "閉じる" }).click();
     await page.evaluate(() => {
       const row = coreCollectionFilteredRows[0];
       coreCollectionFilteredRows = [{ ...row, maker: "W".repeat(34), genuine: "8".repeat(12),
