@@ -191,7 +191,8 @@
   }
 
   function canReadRelated() {
-    return canShow() || (canLookup() && accessRoleCode(userProfile) === "master_editor" && canViewProductInfo());
+    return !signedOut && screen.classList.contains("active") && hasInternalScreenTabProfile() &&
+      (!userProfile.status || userProfile.status === "active") && canManageSalesOrders();
   }
 
   function currentId() {
@@ -283,17 +284,7 @@
   const sidebarVisibility = new IntersectionObserver(entries => {
     const state = sidebarState;
     if (!state || sidebar.hidden) return;
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      if (entry.target === sidebarMarker) {
-        void readSidebarPage(state);
-      } else {
-        sidebarVisibility.unobserve(entry.target);
-        const row = state.pending.get(entry.target);
-        state.pending.delete(entry.target);
-        if (row) void readSidebarNumbers(state, row);
-      }
-    }
+    if (entries.some(entry => entry.isIntersecting && entry.target === sidebarMarker)) void readSidebarPage(state);
   }, {root:sidebarScroll, rootMargin:"0px 0px 12px 0px"});
   const partSearchInput = $("q");
   let partLookupRequest = 0;
@@ -340,11 +331,9 @@
       ["karteNo", "oeNumber", "makerNumber", "detail"].forEach((key, i) => { sidebarHeaders[i].textContent = tr(key); });
     }
     const id = canReadRelated() && rightColumn.matches ? currentId() : "";
-    const part = id ? selectedPartNumber() : "";
-    const key = id && id + "|" + part;
-    if (refresh === true || key !== sidebarKey) {
-      sidebarKey = key;
-      resetSidebar(id, part);
+    if (refresh === true || id !== sidebarKey) {
+      sidebarKey = id;
+      resetSidebar(id);
     }
     positionRelated();
   }
@@ -393,79 +382,41 @@
     return /^[A-Z0-9][A-Z0-9 \u002d\u2010\u2011\u2013\u2212]{1,79}$/i.test(part) && /[0-9]/.test(part) ? part : "";
   }
 
-  function selectedPartNumber() {
-    const primary = partNumberQuery(salesDetailPrimaryPartNumber(currentProduct));
-    const typed = partNumberQuery(partSearchInput?.value);
-    const standardize = value => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
-    const numbers = [primary, currentProduct.genuine_part_number, currentProduct.genuine_part_number_2,
-      currentProduct.manufacturer_part_number].map(partNumberQuery);
-    return typed && numbers.some(number => number && standardize(number) === standardize(typed)) ? typed : primary;
-  }
-
   function openProductList(origin, id = currentId()) {
     if (!canReadRelated() || !id || id !== currentId()) return;
     const {body, modal} = dialog(tr("productListTitle"), origin);
     const list = element("div", {className:"recycle-karte-list", "aria-live":"polite"});
     body.append(list);
-    const part = String(id) === currentId() ? selectedPartNumber() : "";
-    populateRelatedList(list, id, part, resultPageSize(), () => details === modal && canReadRelated() && currentId() === id);
+    populateRelatedList(list, id, resultPageSize(), () => details === modal && canReadRelated() && currentId() === id);
   }
 
-  async function relatedPage(id, part, offset, limit, usePart, current) {
-    if (!canShow()) {
-      const result = await rpc("read_related", {p_product:id, p_offset:offset});
-      return current() ? {rows:result.items.slice(0, limit), count:result.total,
-        more:result.total > offset + limit, usePart:result.part_match} : null;
-    }
-    const rows = usePart ? [] : await rpc("read", {p_product:id, p_offset:offset});
-    if (!current()) return null;
-    if (usePart || (!offset && !rows.length && part)) {
-      const result = await rpc("read_part", {p_part:part, p_offset:offset});
-      return current() ? {rows:result.items.slice(0, limit), count:result.total,
-        more:result.total > offset + limit, usePart:true} : null;
-    }
-    const count = rows[0]?.related_count;
-    return {rows:rows.slice(0, limit), count,
-      more:count == null ? rows.length > limit : Number(count) > offset + limit, usePart:false};
+  async function relatedPage(id, offset, limit, current) {
+    const result = await rpc("read_related", {p_product:id, p_offset:offset});
+    return current() ? {rows:result.items.slice(0, limit), count:result.total,
+      more:result.total > offset + limit, usePart:result.part_match} : null;
   }
 
-  function resetSidebar(id, part) {
+  function resetSidebar(id) {
     sidebarVisibility.disconnect();
     sidebarRows.replaceChildren();
     sidebarStatus.replaceChildren();
     sidebarMatch.hidden = true;
     sidebarMarker.hidden = !id;
     sidebarScroll.scrollTop = 0;
-    sidebarState = id ? {id, part, offset:0, more:true, usePart:false, busy:false, pending:new Map(), seen:new Set()} : null;
+    sidebarState = id ? {id, offset:0, more:true, busy:false, seen:new Set()} : null;
     if (sidebarState) sidebarVisibility.observe(sidebarMarker);
   }
 
-  function renderSidebarRow(state, row) {
+  function renderSidebarRow(row) {
     const cells = ["oe_part_number", "maker_part_number"].map(key =>
       element("td", {className:key === "oe_part_number" ? "recycle-karte-oe-number" : "",
-        text:Object.hasOwn(row, key) ? row[key] || "—" : "…"}));
+        text:row[key] || "—"}));
     const line = element("tr", {},
       element("th", {scope:"row", text:row.karte_number}), ...cells,
       element("td", {}, button("detail", e => void openDetail(row.karte_number, e.currentTarget), {
-        className:"recycle-karte-table-detail", "aria-label":tr("detail") + " " + row.karte_number
+        ...(canLookup() ? {} : {disabled:""}), className:"recycle-karte-table-detail", "aria-label":tr("detail") + " " + row.karte_number
       })));
     sidebarRows.append(line);
-    if (Object.hasOwn(row, "oe_part_number") && Object.hasOwn(row, "maker_part_number")) return;
-    state.pending.set(line, {number:row.karte_number, cells});
-    sidebarVisibility.observe(line);
-  }
-
-  async function readSidebarNumbers(state, row) {
-    try {
-      const [detail] = await rpc("read", {p_karte:row.number, p_detail:true});
-      if (sidebarState !== state) return;
-      [row.cells[0].textContent, row.cells[1].textContent] =
-        ["oe_part_number", "maker_part_number"].map(key => detail?.fields?.[key]?.value || "—");
-    } catch (error) {
-      if (sidebarState === state && error?.code !== "closed") {
-        for (const cell of row.cells) cell.textContent = tr("sourceFailedShort");
-      }
-    }
   }
 
   async function readSidebarPage(state) {
@@ -474,9 +425,8 @@
     sidebarVisibility.unobserve(sidebarMarker);
     sidebarStatus.textContent = tr("loading");
     try {
-      const page = await relatedPage(state.id, state.part, state.offset, pageSize, state.usePart, () => sidebarState === state);
+      const page = await relatedPage(state.id, state.offset, pageSize, () => sidebarState === state);
       if (!page) return;
-      state.usePart = page.usePart;
       state.more = page.more && page.rows.length > 0;
       state.offset += page.rows.length;
       const amount = page.count == null ? "" : tr("countShort").replace("{count}", String(page.count));
@@ -485,7 +435,7 @@
       for (const row of page.rows) {
         if (state.seen.has(row.karte_number)) continue;
         state.seen.add(row.karte_number);
-        renderSidebarRow(state, row);
+        renderSidebarRow(row);
       }
       sidebarStatus.textContent = state.seen.size ? "" : tr("noRows");
       sidebarMarker.hidden = !state.more;
@@ -499,33 +449,30 @@
     }
   }
 
-  function populateRelatedList(list, id, part, perPage, isCurrent) {
+  function populateRelatedList(list, id, perPage, isCurrent) {
     let pageRequest = 0;
-    let usePart = false;
     async function showPage(pageNumber) {
       const run = ++pageRequest;
       const current = () => isCurrent() && run === pageRequest;
       list.textContent = tr("loading");
       try {
-        const page = await relatedPage(id, part, pageNumber * perPage, perPage, usePart, current);
+        const page = await relatedPage(id, pageNumber * perPage, perPage, current);
         if (!page) return;
-        usePart = page.usePart;
         list.replaceChildren();
         if (!page.rows.length) list.textContent = tr("noRows");
         else if (page.count != null) list.append(element("p", {className:"recycle-karte-status",
           text:tr("partLookupCount").replace("{count}", String(page.count))}));
-        if (usePart && page.rows.length) {
+        if (page.usePart && page.rows.length) {
           list.append(element("small", {className:"recycle-karte-match", text:tr("partMatch")}));
         }
         for (const row of page.rows) {
           const summary = element("div", {className:"recycle-karte-list-summary"},
             element("strong", {text:row.karte_number}),
-            element("span", {text:[row.part_name || row.part_number || tr("missing"), row.vehicle_model].filter(Boolean).join(" · ")}),
-            element("small", {text:row.master_product_id ? tr("masterOnly") :
-              usePart && !row.link_active ? tr("unknown") : productKindLabel(row.product_kind)}));
+            element("span", {text:row.part_name || tr("missing")}),
+            element("small", {text:[row.oe_part_number, row.maker_part_number].filter(Boolean).join(" · ")}));
           list.append(element("div", {className:"recycle-karte-result"}, summary,
             button("detail", event => void openDetail(row.karte_number, event.currentTarget),
-              {"aria-label":tr("detail") + " " + row.karte_number})));
+              {...(canLookup() ? {} : {disabled:""}), "aria-label":tr("detail") + " " + row.karte_number})));
         }
         const navigation = pager(pageNumber, page.more, showPage);
         if (navigation) list.append(navigation);
