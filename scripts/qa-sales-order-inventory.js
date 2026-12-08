@@ -933,6 +933,10 @@ async function verifyContinuousPicking(browser, output) {
       await scan("M2026-0000001");
       await waitFocus("finished-shipment-dispatch-input");
       assert(await page.locator("#btn-finished-shipment-save").isDisabled());
+      await scan("M2026-0000001");
+      await waitFocus("finished-shipment-dispatch-input");
+      assert.equal(await page.locator("#finished-shipment-dispatch-input").inputValue(), "D0000000001");
+      assert.equal(await page.evaluate(()=>current.dispatch_number), "D0000000001");
       const cameraScan = value => page.evaluate(async code => {
         await applyFinishedShipmentCameraResult(code, finishedShipmentCameraTarget, 1);
         return finishedShipmentCameraTarget;
@@ -947,6 +951,12 @@ async function verifyContinuousPicking(browser, output) {
       assert.equal(await cameraScan("M2026-0000002"),"dispatch");
       await waitFocus("finished-shipment-dispatch-input");
       assert((await page.locator("#finished-shipment-camera-feedback").textContent()).includes("M2026-0000002"));
+      for (const serial of ["M2026-0000002", "M2026-0000099"]) {
+        assert.equal(await cameraScan(serial), "dispatch");
+        assert.equal(await page.locator("#finished-shipment-dispatch-input").inputValue(), "D0000000002");
+        assert.equal(await page.evaluate(()=>current.dispatch_number), "D0000000002");
+        assert.equal(await page.locator("#finished-shipment-camera-feedback").getAttribute("data-state"), "ok");
+      }
       assert.deepEqual(await page.evaluate(()=>assigned),[["D0000000001","M2026-0000001"],["D0000000002","M2026-0000002"]]);
       assert.equal(await page.locator("#finished-shipment-dispatch-input").inputValue(),"D0000000002");
       if (width === 390) {
