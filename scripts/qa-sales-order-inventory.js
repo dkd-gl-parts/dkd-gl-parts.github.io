@@ -632,7 +632,7 @@ async function verifyBrowserReturnSheet(browser, output) {
     // A printed slip can be confirmed in a fresh preview without opening the print dialog again.
     assert(await win.getByText("印刷できた（番号を登録）",{exact:true}).isEnabled());
     assert.equal(await page.evaluate(()=>writes),0);
-    await win.getByText("印刷できた（番号を登録）",{exact:true}).click();
+    await Promise.all([win.waitForEvent("close"), win.getByText("印刷できた（番号を登録）",{exact:true}).click()]);
     assert.equal(await page.evaluate(()=>writes),1);
     // A previously opened sample must remain dismissible after the parent document is replaced.
     await page.reload();

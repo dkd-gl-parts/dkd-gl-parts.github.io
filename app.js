@@ -22875,12 +22875,14 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
       try {
         var response = await sb.rpc("browser_sales_order_return_sheet",Object.assign({},params,{target_confirm:true,target_layout_version:layout.version}));
         if (response.error || !response.data || !response.data.recorded) throw Error(response.error && response.error.code ? response.error.message : t("shipping_sheet_unknown"));
-        if (active()) {
-          win.close();
-          if (String(shippingDocumentSelectedId)===String(order.id)) {
-            closeShippingDocumentSettings(); await loadShippingDocumentDetail(order.id);
+        try {
+          if (active() && String(shippingDocumentSelectedId)===String(order.id)) {
+            closeShippingDocumentSettings();
+            await loadShippingDocumentDetail(order.id);
             setShippingDocumentMessage(t("browser_sheet_done"),false);
           }
+        } finally {
+          win.close();
         }
       } catch(error) {
         if (!win.closed) { note.textContent=error.message || t("shipping_sheet_unknown"); confirm.disabled=false; }
