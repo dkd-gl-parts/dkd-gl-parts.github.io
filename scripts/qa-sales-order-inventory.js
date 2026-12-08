@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=31#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=32#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=31#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=32#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -904,7 +904,8 @@ async function verifyContinuousPicking(browser, output) {
         const orders = ["D0000000001","D0000000002","D0000000003"].map(id => ({id, dispatch_number:id, status:"preparing"}));
         Object.assign(window, {
           current:orders[0], finishedShipmentAwaitingInstruction:false, finishedShipmentCameraSession:1, finishedShipmentLoadSequence:0, finishedShipmentLoading:false, finishedShipmentSaving:false,
-          finishedShipmentCandidateOrderItemId:null, assigned:[], normalizeAsciiWidth:String, t:String,
+          finishedShipmentCandidateOrderItemId:null, assigned:[], normalizeAsciiWidth:String,
+          t:key=>({finished_shipping_read_ok:"出荷指示書 読込OK",finished_shipping_picking_ok:"照合OK"}[key] || key),
           canManageFinishedProductShipping:()=>true, canManageSalesOrders:()=>true,
           finishedShipmentDispatch:()=>window.current, refreshFinishedShipmentContext:order=>{window.current=order;},
           finishedShipmentFlattenAssignments:()=>[], updateFinishedShipmentSaveButtonState:()=>{}, setFinishedShipmentPickingBlocked:()=>{},
@@ -938,12 +939,14 @@ async function verifyContinuousPicking(browser, output) {
       },value);
       await page.evaluate(()=>setFinishedShipmentCameraTarget("dispatch"));
       assert.equal(await cameraScan("D0000000002"),"serial");
+      assert.equal(await page.locator("#finished-shipment-camera-feedback").getAttribute("data-state"), "ok");
       assert.equal(await cameraScan("D0000000002"),"dispatch");
       assert((await page.locator("#finished-shipment-camera-status").textContent()).includes("finished_shipping_serial_invalid"));
       assert.equal(await cameraScan("D0000000002"),"serial");
       await waitFocus("finished-shipment-serial-input");
       assert.equal(await cameraScan("M2026-0000002"),"dispatch");
       await waitFocus("finished-shipment-dispatch-input");
+      assert((await page.locator("#finished-shipment-camera-feedback").textContent()).includes("M2026-0000002"));
       assert.deepEqual(await page.evaluate(()=>assigned),[["D0000000001","M2026-0000001"],["D0000000002","M2026-0000002"]]);
       assert.equal(await page.locator("#finished-shipment-dispatch-input").inputValue(),"D0000000002");
       if (width === 390) {
@@ -995,6 +998,13 @@ async function verifyContinuousPicking(browser, output) {
         await page.evaluate(()=>showCode("M2026-0000003"));
         await waitTarget("dispatch");
         assert((await page.locator("#finished-shipment-camera-status").textContent()).includes("OK"));
+        const feedback = page.locator("#finished-shipment-camera-feedback");
+        assert(await feedback.isVisible());
+        assert.equal(await feedback.getAttribute("data-state"), "ok");
+        assert((await feedback.textContent()).includes("M2026-0000003"));
+        const bounds = await feedback.boundingBox();
+        assert(bounds && bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width && bounds.y + bounds.height <= height);
+        await page.screenshot({path:path.join(output,"continuous-picking-camera-ok.png")});
         assert.equal(await page.evaluate(()=>cameraStarts),1);
         await page.evaluate(()=>{clearInterval(repaint);closeFinishedShipmentCamera();});
         assert(await page.evaluate(()=>testStream.getTracks().every(track=>track.readyState==="ended")));
