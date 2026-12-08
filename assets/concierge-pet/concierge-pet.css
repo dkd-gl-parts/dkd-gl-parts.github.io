@@ -583,6 +583,15 @@
   color: #7b8494;
 }
 
+.dcats-concierge-ai-char-counter {
+  display: block;
+  text-align: end;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #98a2b3;
+  margin: 2px 2px 0;
+}
+
 .dcats-concierge-ai-privacy {
   color: #8e2e2b;
   font-weight: 700;
