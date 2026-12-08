@@ -453,6 +453,12 @@ async function verifyBrowserReturnSheet(browser, output) {
     for (const name of ["pdfjs-6.3.289-legacy.min.mjs","pdfjs-6.3.289-legacy.worker.min.mjs"]) {
       await context.route("https://print.test/vendor/"+name,route=>route.fulfill({contentType:"text/javascript",path:path.join(root,"vendor",name)}));
     }
+    await context.route("https://print.test/assets/print/return-preview-close.html*", route => route.fulfill({
+      contentType:"text/html", path:path.join(root,"assets/print/return-preview-close.html")
+    }));
+    await context.route("https://print.test/assets/print/return-preview-close.js", route => route.fulfill({
+      contentType:"text/javascript", path:path.join(root,"assets/print/return-preview-close.js")
+    }));
     const page=await context.newPage();
     await page.goto("https://print.test/");
     await page.addScriptTag({content:`
@@ -594,9 +600,8 @@ async function verifyBrowserReturnSheet(browser, output) {
     await cancelled.getByLabel("印字の向き").selectOption("0");
     await sample.waitForFunction(() => document.querySelector(".browser-return-orientation select").value === "0");
     assert.equal(await page.evaluate(()=>writes),0);
-    await sample.close();
     assert(await cancelled.getByText("印刷できた（番号を登録）",{exact:true}).isEnabled());
-    await cancelled.close();
+    await Promise.all([cancelled.waitForEvent("close"), cancelled.getByRole("button",{name:"閉じる",exact:true}).click()]);
     assert.equal(await page.evaluate(()=>writes),0);
     const win=await openPreview();
     assert((await win.locator("[role=status]").innerText()).includes(queue));
@@ -633,8 +638,11 @@ async function verifyBrowserReturnSheet(browser, output) {
     // A printed slip can be confirmed in a fresh preview without opening the print dialog again.
     assert(await win.getByText("印刷できた（番号を登録）",{exact:true}).isEnabled());
     assert.equal(await page.evaluate(()=>writes),0);
-    await win.getByText("印刷できた（番号を登録）",{exact:true}).click();
+    await Promise.all([win.waitForEvent("close"), win.getByText("印刷できた（番号を登録）",{exact:true}).click()]);
     assert.equal(await page.evaluate(()=>writes),1);
+    // A previously opened sample must remain dismissible after the parent document is replaced.
+    await page.reload();
+    await Promise.all([sample.waitForEvent("close"), sample.getByRole("button",{name:"閉じる",exact:true}).click()]);
   } finally { await context.close(); }
 }
 

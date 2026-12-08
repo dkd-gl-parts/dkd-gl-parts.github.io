@@ -9487,7 +9487,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1447";
+var APP_VERSION       = "v1.1.1448";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -22812,6 +22812,11 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
   }
   browserReturnWindow = { key: previewKey, win: win };
   var doc = win.document, actor = currentUser.id;
+  var closeForm = doc.createElement("form");
+  closeForm.id = "return-preview-close";
+  closeForm.hidden = true;
+  closeForm.action = new URL("assets/print/return-preview-close.html", document.baseURI).href;
+  doc.body.appendChild(closeForm);
   doc.title = t(testPrint ? "browser_sheet_test" : "browser_sheet_open");
   doc.documentElement.lang = document.documentElement.lang || "ja";
   var viewport = doc.createElement("meta");
@@ -22827,7 +22832,12 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
     target_carrier_code:"sagawa_collect", target_layout_version:null, target_confirm:false };
   function active() { return !win.closed && currentUser && currentUser.id === actor; }
   function button(label, fn) {
-    var b = doc.createElement("button"); b.type="button"; b.textContent=t(label); b.onclick=fn; toolbar.appendChild(b); return b;
+    var b = doc.createElement("button"); b.type="button"; b.textContent=t(label);
+    if (label === "browser_sheet_close") {
+      b.type = "submit";
+      b.setAttribute("form", closeForm.id);
+    } else b.onclick=fn;
+    toolbar.appendChild(b); return b;
   }
   try {
     var styleRequest = fetch(new URL("assets/print/browser-return.css?v=2",document.baseURI), {credentials:"same-origin"}).then(function(response) {
@@ -22865,7 +22875,7 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
     });
     var print = button("browser_sheet_print", function() { if (active()) win.print(); });
     if (testPrint) {
-      button("browser_sheet_close", function() { win.close(); });
+      button("browser_sheet_close");
       return;
     }
     var busy = false;
@@ -22875,20 +22885,22 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
       try {
         var response = await sb.rpc("browser_sales_order_return_sheet",Object.assign({},params,{target_confirm:true,target_layout_version:layout.version}));
         if (response.error || !response.data || !response.data.recorded) throw Error(response.error && response.error.code ? response.error.message : t("shipping_sheet_unknown"));
-        if (active()) {
-          win.close();
-          if (String(shippingDocumentSelectedId)===String(order.id)) {
-            closeShippingDocumentSettings(); await loadShippingDocumentDetail(order.id);
+        try {
+          if (active() && String(shippingDocumentSelectedId)===String(order.id)) {
+            closeShippingDocumentSettings();
+            await loadShippingDocumentDetail(order.id);
             setShippingDocumentMessage(t("browser_sheet_done"),false);
           }
+        } finally {
+          win.close();
         }
       } catch(error) {
         if (!win.closed) { note.textContent=error.message || t("shipping_sheet_unknown"); confirm.disabled=false; }
       } finally { busy=false; }
     });
-    button("browser_sheet_close",function(){win.close();});
+    button("browser_sheet_close");
   } catch(error) {
-    if (!win.closed) { var svg=doc.querySelector("svg"); if(svg)svg.remove(); note.textContent=error.message || t("browser_sheet_layout_error"); button("browser_sheet_close",function(){win.close();}); }
+    if (!win.closed) { var svg=doc.querySelector("svg"); if(svg)svg.remove(); note.textContent=error.message || t("browser_sheet_layout_error"); button("browser_sheet_close"); }
   }
 }
 
