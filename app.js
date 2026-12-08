@@ -22812,9 +22812,11 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
   }
   browserReturnWindow = { key: previewKey, win: win };
   var doc = win.document, actor = currentUser.id;
-  var closeScript = doc.createElement("script");
-  closeScript.src = new URL("assets/print/return-preview-close.js", document.baseURI).href;
-  doc.head.appendChild(closeScript);
+  var closeForm = doc.createElement("form");
+  closeForm.id = "return-preview-close";
+  closeForm.hidden = true;
+  closeForm.action = new URL("assets/print/return-preview-close.html", document.baseURI).href;
+  doc.body.appendChild(closeForm);
   doc.title = t(testPrint ? "browser_sheet_test" : "browser_sheet_open");
   doc.documentElement.lang = document.documentElement.lang || "ja";
   var viewport = doc.createElement("meta");
@@ -22831,8 +22833,10 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
   function active() { return !win.closed && currentUser && currentUser.id === actor; }
   function button(label, fn) {
     var b = doc.createElement("button"); b.type="button"; b.textContent=t(label);
-    if (label === "browser_sheet_close") b.setAttribute("data-close-return-preview", "");
-    else b.onclick=fn;
+    if (label === "browser_sheet_close") {
+      b.type = "submit";
+      b.setAttribute("form", closeForm.id);
+    } else b.onclick=fn;
     toolbar.appendChild(b); return b;
   }
   try {
