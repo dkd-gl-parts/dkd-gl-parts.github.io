@@ -12940,3 +12940,11 @@ html[data-product-3d-paused] :is(
   .return-printer-editor, .return-printer-agent, .browser-printer-registration { gap:.35rem; }
 }
 
+
+#finished-shipment-camera-feedback:not([hidden]) {
+  position: absolute; z-index: 2; inset: .5rem .5rem auto; padding: .55em; border-radius: .4em;
+  background: #24344b; color: white; text-align: center; font-size: clamp(1rem, 3vw, 1.5rem);
+  font-weight: 700; overflow-wrap: anywhere; pointer-events: none;
+}
+#finished-shipment-camera-feedback[data-state="ok"] { background: #12613b; }
+#finished-shipment-camera-feedback[data-state="error"] { background: #9d2424; }

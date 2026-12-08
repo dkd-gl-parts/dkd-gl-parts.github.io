@@ -1468,6 +1468,10 @@ var TRANSLATIONS = {
     finished_shipping_camera_dispatch_prompt: "読み取るQRコードだけが枠内に入るように合わせてください。",
     finished_shipping_camera_serial_prompt: "完品シリアルのQRコード1個だけが正方形の枠内に入るように近づけてください。",
     finished_shipping_camera_starting: "背面カメラを起動しています...",
+    finished_shipping_read_ok: "出荷指示書 読込OK",
+    finished_shipping_unlink: "紐づけ解除",
+    finished_shipping_sale_locked: "売上登録済みのため、ピッキングの紐づけは解除できません。",
+    finished_shipping_shipping_locked: "出荷確定後の紐づけは解除できません。",
     finished_shipping_camera_scanning: "コードを枠内に合わせてください。自動で読み取ります。",
     finished_shipping_camera_cancel: "読取を中止",
     finished_shipping_camera_invalid_dispatch: "出荷指示番号のコードではありません。Dから始まる番号を読み取ってください。",
@@ -4583,6 +4587,10 @@ var TRANSLATIONS = {
     finished_shipping_camera_dispatch_prompt: "Keep only the shipment instruction QR code inside the frame.",
     finished_shipping_camera_serial_prompt: "Move closer so only one finished-product serial QR code is inside the square.",
     finished_shipping_camera_starting: "Starting the rear camera...",
+    finished_shipping_read_ok: "Dispatch read OK",
+    finished_shipping_unlink: "Unlink",
+    finished_shipping_sale_locked: "Sales registration is complete. This picking assignment is locked.",
+    finished_shipping_shipping_locked: "This shipment is confirmed. Its picking assignment is locked.",
     finished_shipping_camera_scanning: "Hold the code inside the frame. It will scan automatically.",
     finished_shipping_camera_cancel: "Cancel Scan",
     finished_shipping_camera_invalid_dispatch: "This is not a shipment instruction number. Scan a number beginning with D.",
@@ -7709,6 +7717,10 @@ var TRANSLATIONS = {
     finished_shipping_camera_dispatch_prompt: "请确保框内只有一个出货指示书QR码。",
     finished_shipping_camera_serial_prompt: "请靠近并确保正方形框内只有一个完品序列号QR码。",
     finished_shipping_camera_starting: "正在启动后置相机...",
+    finished_shipping_read_ok: "出货指示单读取成功",
+    finished_shipping_unlink: "解除关联",
+    finished_shipping_sale_locked: "销售已登记，无法解除拣货关联。",
+    finished_shipping_shipping_locked: "出货已确认，无法解除关联。",
     finished_shipping_camera_scanning: "请将代码对准框内，系统会自动读取。",
     finished_shipping_camera_cancel: "取消扫描",
     finished_shipping_camera_invalid_dispatch: "这不是出货指示编号。请扫描以D开头的编号。",
@@ -9475,7 +9487,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1442";
+var APP_VERSION       = "v1.1.1443";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -41703,11 +41715,16 @@ async function applyFinishedShipmentCameraResult(rawValue, target, session) {
   var value = normalizeFinishedShipmentSerial(rawValue);
   var dispatchMode = target === "dispatch";
   var input = document.getElementById(dispatchMode ? "finished-shipment-dispatch-input" : "finished-shipment-serial-input");
+  var feedback = document.getElementById("finished-shipment-camera-feedback");
+  feedback.hidden = false;
+  feedback.dataset.state = "reading";
+  feedback.textContent = value + " · " + t("loading");
   input.value = value;
+  var accepted;
   if (dispatchMode) {
-    await loadFinishedShipmentDispatch();
+    accepted = await loadFinishedShipmentDispatch();
   } else {
-    await addFinishedShipmentSerial();
+    accepted = await addFinishedShipmentSerial();
   }
   if (session !== finishedShipmentCameraSession) return;
   if (target === "warranty") {
@@ -41718,6 +41735,9 @@ async function applyFinishedShipmentCameraResult(rawValue, target, session) {
   var status = document.getElementById("finished-shipment-camera-status");
   status.removeAttribute("data-i18n");
   status.textContent = message.textContent;
+  feedback.dataset.state = accepted ? "ok" : "error";
+  feedback.textContent = (accepted ? t(dispatchMode ? "finished_shipping_read_ok" : "finished_shipping_picking_ok") : "NG") + " · " + value;
+  if (navigator.vibrate) navigator.vibrate(accepted ? 100 : [120, 80, 120]);
   setFinishedShipmentCameraTarget(finishedShipmentAwaitingInstruction || !finishedShipmentDispatch() ? "dispatch" : "serial");
 }
 
@@ -41839,6 +41859,7 @@ async function openFinishedShipmentCamera(target) {
   var overlay = document.getElementById("finished-shipment-camera-overlay");
   var video = document.getElementById("finished-shipment-camera-video");
   setFinishedShipmentCameraTarget(target);
+  document.getElementById("finished-shipment-camera-feedback").hidden = true;
   setFinishedShipmentCameraStatus("finished_shipping_camera_starting");
   overlay.classList.add("show");
   if (!window.isSecureContext) {
@@ -41945,9 +41966,9 @@ async function loadFinishedShipmentDispatch() {
   }
   setFinishedShipmentMessage(
     "finished-shipment-dispatch-message",
-    finishedShipmentFlattenAssignments().length
+    t("finished_shipping_read_ok") + " · " + dispatchNumber + " · " + (finishedShipmentFlattenAssignments().length
       ? t("finished_shipping_dispatch_resumed")
-      : t("finished_shipping_dispatch_loaded"),
+      : t("finished_shipping_dispatch_loaded")),
     false
   );
   var serialInput = document.getElementById("finished-shipment-serial-input");
@@ -42068,7 +42089,7 @@ function renderFinishedShipmentUnits() {
       "<td><strong class='finished-shipment-serial'>" + esc(unit.manufacturing_serial) + "</strong></td>" +
       "<td>" + esc(productNo) + matchBadge + "</td>" +
       "<td>" + esc(unit.manufacturer || "-") + "</td>" +
-      "<td>" + (removable ? "<button type='button' class='btn-sm-edit production-action-secondary' aria-label='" + esc(t("finished_label_component_remove") + " " + unit.manufacturing_serial) + "' title='" + esc(t("finished_label_component_remove")) + "' data-finished-shipment-remove='" + esc(String(unit.assignment_id)) + "'>×</button>" : "-") + "</td>" +
+      "<td>" + (removable ? "<button type='button' class='btn-sm-edit production-action-secondary' aria-label='" + esc(t("finished_label_component_remove") + " " + unit.manufacturing_serial) + "' title='" + esc(t("finished_label_component_remove")) + "' data-finished-shipment-remove='" + esc(String(unit.assignment_id)) + "'>" + esc(t("finished_shipping_unlink")) + "</button>" : "-") + "</td>" +
       "</tr>";
   }).join("");
   body.querySelectorAll("[data-finished-shipment-remove]").forEach(function(btn) {
@@ -42197,21 +42218,49 @@ async function assignFinishedShipmentSerial(orderItemId, serial, unit) {
   return true;
 }
 
-async function releaseFinishedShipmentAssignment(assignmentId) {
-  if (!assignmentId || finishedShipmentSaving) return;
-  finishedShipmentSaving = true;
-  var result = await sb.rpc("release_sales_order_dispatch_serial", {
-    target_assignment_id: assignmentId,
-    target_reason: "出荷前の割当解除"
-  });
-  finishedShipmentSaving = false;
-  if (result.error) {
-    setFinishedShipmentMessage("finished-shipment-scan-message", result.error.message || t("msg_part_err"), true);
-    return;
+async function finishedShipmentCanUnlink(orderId) {
+  var result = await sb.rpc("get_sales_order_accounting_status", { target_order_id: orderId });
+  if (result.error) throw result.error;
+  var status = result.data && result.data.sales_management_status;
+  if (status === "registered") {
+    window.alert(t("finished_shipping_sale_locked"));
+    return false;
   }
-  var order = Array.isArray(result.data) ? (result.data[0] || null) : result.data;
-  refreshFinishedShipmentContext(order);
-  setFinishedShipmentMessage("finished-shipment-scan-message", "製造シリアルの割当を解除しました。", false);
+  if (!["not_exported", "registration_pending"].includes(status)) throw new Error(t("msg_part_err"));
+  return true;
+}
+
+async function releaseFinishedShipmentAssignment(assignmentId, row) {
+  if (!assignmentId || finishedShipmentSaving || finishedShipmentLoading) return;
+  var orderId = row ? row.order_id : finishedShipmentOrderContext && finishedShipmentOrderContext.id;
+  if (!orderId) return;
+  finishedShipmentSaving = true;
+  updateFinishedShipmentSaveButtonState();
+  try {
+    if (!(await finishedShipmentCanUnlink(orderId))) return;
+    if (row && (row.assignment_status !== "assigned" || !["preparing", "ready"].includes(row.dispatch_status))) {
+      window.alert(t("finished_shipping_shipping_locked"));
+      return;
+    }
+    var unit = row || finishedShipmentFlattenAssignments().find(function(item) {
+      return String(item.assignment_id) === String(assignmentId);
+    });
+    if (!unit || !window.confirm(t("finished_shipping_unlink") + " · " + unit.manufacturing_serial + "？")) return;
+    var result = await sb.rpc("release_sales_order_dispatch_serial", {
+      target_assignment_id: assignmentId,
+      target_reason: "出荷前の割当解除"
+    });
+    if (result.error) throw result.error;
+    var order = Array.isArray(result.data) ? result.data[0] : result.data;
+    if (order && finishedShipmentOrderContext && finishedShipmentOrderContext.id === order.id) refreshFinishedShipmentContext(order);
+    await loadFinishedShipmentHistory();
+    setFinishedShipmentMessage("finished-shipment-scan-message", t("finished_shipping_assignment_cleared"), false);
+  } catch (error) {
+    window.alert(error.message || t("msg_part_err"));
+  } finally {
+    finishedShipmentSaving = false;
+    updateFinishedShipmentSaveButtonState();
+  }
 }
 
 async function loadFinishedShipmentForUnit(unitId) {
@@ -42369,6 +42418,7 @@ async function clearFinishedShipmentUnits() {
   if (button) button.disabled = true;
   setFinishedShipmentMessage("finished-shipment-scan-message", t("loading"), false);
   try {
+    if (!(await finishedShipmentCanUnlink(finishedShipmentOrderContext.id))) return;
     var order = null;
     for (var index = 0; index < assignments.length; index += 1) {
       var result = await sb.rpc("release_sales_order_dispatch_serial", {
@@ -42381,6 +42431,7 @@ async function clearFinishedShipmentUnits() {
     refreshFinishedShipmentContext(order);
     setFinishedShipmentPickingBlocked(false);
     closeFinishedShipmentCandidates();
+    await loadFinishedShipmentHistory();
     setFinishedShipmentMessage("finished-shipment-scan-message", t("finished_shipping_assignment_cleared"), false);
   } catch (error) {
     setFinishedShipmentPickingBlocked(true);
@@ -42548,7 +42599,9 @@ function renderFinishedShipmentHistory() {
       "<span class='finished-shipment-status " + esc(status.className) + "'>" + esc(t(status.key)) + "</span></div>" +
       "<div class='finished-shipment-history-meta'>" + esc(meta || "-") + "</div>" +
       stockHtml +
-      (canResume ? "<div class='finished-shipment-history-actions'><button type='button' class='btn-sm-edit production-action-secondary' data-finished-shipment-resume='" + esc(row.dispatch_number) + "'>" + esc(t("finished_shipping_resume")) + "</button></div>" : "") +
+      (row.assignment_status !== "released" ? "<div class='finished-shipment-history-actions'>" +
+        (canResume ? "<button type='button' class='btn-sm-edit production-action-secondary' data-finished-shipment-resume='" + esc(row.dispatch_number) + "'>" + esc(t("finished_shipping_resume")) + "</button>" : "") +
+        "<button type='button' class='btn-sm-edit production-action-secondary' data-history-unlink='" + esc(String(row.assignment_id)) + "'>" + esc(t("finished_shipping_unlink")) + "</button></div>" : "") +
     "</article>";
   }).join("");
   var shipmentHtml = finishedShipmentHistoryRows.map(function(row) {
@@ -42575,6 +42628,12 @@ function renderFinishedShipmentHistory() {
     (finishedShipmentHistoryError ? "<div class='finished-shipment-history-error'>" + esc(finishedShipmentHistoryError) + "</div>" : "") +
     (pickingHtml ? "<section class='finished-shipment-history-section'><h4>" + esc(t("finished_shipping_picking_history_title")) + "</h4>" + pickingHtml + "</section>" : "") +
     (shipmentHtml ? "<section class='finished-shipment-history-section'><h4>" + esc(t("finished_shipping_shipment_history_title")) + "</h4>" + shipmentHtml + "</section>" : "");
+  wrap.querySelectorAll("[data-history-unlink]").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      var row = finishedShipmentPickingHistoryRows.find(function(item) { return String(item.assignment_id) === btn.dataset.historyUnlink; });
+      if (row) releaseFinishedShipmentAssignment(row.assignment_id, row);
+    });
+  });
   wrap.querySelectorAll("[data-finished-shipment-resume]").forEach(function(btn) {
     btn.addEventListener("click", function() { resumeFinishedShipmentHistory(btn.dataset.finishedShipmentResume); });
   });
@@ -64730,6 +64789,9 @@ document.getElementById("finished-label-variant-kind").addEventListener("change"
   else el.addEventListener("click", clearFinishedShipmentUnits);
 });
 document.getElementById("btn-finished-shipment-load-dispatch").addEventListener("click", loadFinishedShipmentDispatch);
+document.getElementById("btn-finished-shipment-dispatch-camera").addEventListener("click", function() {
+  openFinishedShipmentCamera("dispatch");
+});
 document.getElementById("btn-finished-shipment-camera-scan").addEventListener("click", function() {
   var dispatch = finishedShipmentDispatch();
   openFinishedShipmentCamera(dispatch && dispatch.status === "preparing" && !finishedShipmentAwaitingInstruction ? "serial" : "dispatch");
