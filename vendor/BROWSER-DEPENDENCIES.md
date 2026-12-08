@@ -38,3 +38,7 @@ the private repository's `tools/product3d-image-alignment/build-browser.mjs`.
 No browser eval, CDN import or CSP expansion is introduced. The worker checks
 the WASM digest before instantiation and handles only one photo before termination.
 It receives no credential, signed source URL or paid API capability.
+
+## QZ Tray
+
+The local return-printer worker loads the unmodified QZ Tray 2.3.0 connector from `qz-tray-2.3.0.js`. The release check verifies SHA-256 `2516fe196e7b7db0ae10a6c90f6210f08d8bc52a65d203d70795637d2c4340be`. The corresponding source and license are distributed alongside the client. [Upstream source](https://github.com/qzind/tray/tree/b98daff5201c48cfc18e4d37e43e30de266e0daf)

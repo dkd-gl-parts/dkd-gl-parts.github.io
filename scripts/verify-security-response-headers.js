@@ -140,3 +140,7 @@ verifyPagesApiRoutes().then(() => {
   console.error(error);
   process.exitCode = 1;
 });
+
+// Direct waybills use the D-CATS terminal agent. The site has no printer loopback permission.
+expect(!headers.includes("localhost:8181") && !metaContentMatch[1].includes("localhost:8181"), "No QZ loopback permission");
+expect(!fs.existsSync(path.join(root,"assets/print/qz-return-worker.js")), "Retired printer connector must be absent");
