@@ -538,6 +538,36 @@ async function verifyBrowserReturnSheet(browser, output) {
     const samplePdf=await sample.pdf({path:path.join(output,"sagawa-browser-test.pdf"),preferCSSPageSize:true,displayHeaderFooter:false});
     assert.equal((samplePdf.toString("latin1").match(/\/Type\s*\/Page\b/g)||[]).length,1);
     const rotation=sample.getByLabel("印字の向き");
+    const paper = sample.locator("body > svg");
+    async function inkCenter() {
+      const png = await paper.screenshot();
+      return sample.evaluate(async encoded => {
+        const img = new Image();
+        img.src = "data:image/png;base64," + encoded;
+        await img.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0);
+        const pixels = ctx.getImageData(0, 0, img.width, img.height).data;
+        let x = 0, y = 0, count = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i] >= 128) continue;
+          x += (i / 4) % img.width;
+          y += Math.floor(i / 4 / img.width);
+          count++;
+        }
+        if (!count) throw Error("No visible ink in preview");
+        return [x / count / img.width, y / count / img.height];
+      }, png.toString("base64"));
+    }
+    await rotation.selectOption("0");
+    const upright = await inkCenter();
+    await rotation.selectOption("180");
+    const inverted = await inkCenter();
+    assert(Math.abs(upright[0] - inverted[0]) + Math.abs(upright[1] - inverted[1]) > 0.15);
+    assert(upright.every((value, i) => Math.abs(value + inverted[i] - 1) < 0.03));
     await rotation.selectOption("-90");
     assert.match(await sample.locator("[role=status]").innerText(),/101 × 190 mm/);
     for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
@@ -562,6 +592,7 @@ async function verifyBrowserReturnSheet(browser, output) {
     assert.notEqual(sample,cancelled);
     assert.equal(await cancelled.getByLabel("印字の向き").inputValue(),"-90");
     await cancelled.getByLabel("印字の向き").selectOption("0");
+    await sample.waitForFunction(() => document.querySelector(".browser-return-orientation select").value === "0");
     assert.equal(await page.evaluate(()=>writes),0);
     await sample.close();
     assert(await cancelled.getByText("印刷できた（番号を登録）",{exact:true}).isDisabled());
