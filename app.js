@@ -9487,7 +9487,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1448";
+var APP_VERSION       = "v1.1.1449";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -21485,6 +21485,16 @@ function shippingDocumentShipmentDocumentsHtml(order) {
       : returnSheets.length && (returnDone || (returnJob && returnJob.return_unit_id))
         ? { label: tf("shipping_sheet_done", { done: returnDone, total: returnSheets.length }), tone: returnDone === returnSheets.length ? "success" : "warning", note: returnPrintBusy || (returnJob && returnJob.status === "error") ? salesOrderPrintJobStatusLabel(returnJob.status) : "" }
         : shippingDocumentPrintStateView(returnJob, shippingDocumentWaybillNumberIsValid(waybill.tracking_number) ? "未印刷" : "番号未登録");
+  if (order.core_return_required) {
+    var trackingNumbers = returnSheets.map(function(sheet) {
+      return sheet.unit.return_tracking_number || (sheet.job && sheet.job.return_unit_id && sheet.job.return_sheet_tracking);
+    }).filter(Boolean);
+    if (!trackingNumbers.length && waybill.tracking_number) trackingNumbers.push(waybill.tracking_number);
+    if (trackingNumbers.length) {
+      var trackingNote = "送り状番号 " + Array.from(new Set(trackingNumbers)).join(" / ");
+      returnState.note = [returnState.note, trackingNote].filter(Boolean).join(" · ");
+    }
+  }
   var reason = !dispatch && canIssueDispatch ? t("sales_order_internal_print_timing")
     : !dispatch ? "出荷指示書が未発行です。"
     : dispatch.status !== "shipped" ? (documentsPrinted
