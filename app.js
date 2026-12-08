@@ -9487,7 +9487,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1445";
+var APP_VERSION       = "v1.1.1446";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -22736,7 +22736,7 @@ function bindBrowserReturnOrientation(win, toolbar, artwork, layout, pageRule, s
   var accountKey = browserReturnPrinterKey();
   var storageKey = accountKey + ".orientation";
   try {
-    var saved = accountKey && localStorage.getItem(storageKey);
+    var saved = accountKey && win.localStorage.getItem(storageKey);
     if (choices.some(function(choice) { return choice[0] === saved; })) select.value = saved;
   } catch (_) { /* The preview also works when browser storage is unavailable. */ }
 
@@ -22753,7 +22753,13 @@ function bindBrowserReturnOrientation(win, toolbar, artwork, layout, pageRule, s
   paper.setAttribute("fill", "white");
   artwork.append(paper, ink);
   doc.body.classList.add("browser-return-preview");
+  var template = artwork.cloneNode(true);
+  var renderedAngle = null;
   function apply() {
+    if (renderedAngle === select.value) return;
+    var next = template.cloneNode(true);
+    var paper = next.firstElementChild;
+    var ink = next.lastElementChild;
     var angle = Number(select.value);
     var quarterTurn = Math.abs(angle) === 90;
     var paperWidth = quarterTurn ? height : width;
@@ -22761,19 +22767,30 @@ function bindBrowserReturnOrientation(win, toolbar, artwork, layout, pageRule, s
     paper.setAttribute("width", paperWidth);
     paper.setAttribute("height", paperHeight);
     ink.setAttribute("transform", transforms[select.value]);
-    artwork.setAttribute("viewBox", "0 0 " + paperWidth + " " + paperHeight);
-    artwork.setAttribute("width", paperWidth + "mm");
-    artwork.setAttribute("height", paperHeight + "mm");
+    next.setAttribute("viewBox", "0 0 " + paperWidth + " " + paperHeight);
+    next.setAttribute("width", paperWidth + "mm");
+    next.setAttribute("height", paperHeight + "mm");
+    artwork.replaceWith(next);
+    artwork = next;
+    renderedAngle = select.value;
     pageRule.style.setProperty("size", paperWidth + "mm " + paperHeight + "mm");
     showSize(paperWidth, paperHeight);
   }
-  select.addEventListener("change", function() {
+  function selectOrientation() {
     apply();
     if (accountKey && browserReturnPrinterKey() === accountKey) {
-      try { localStorage.setItem(storageKey, select.value); }
+      try { win.localStorage.setItem(storageKey, select.value); }
       catch (_) { /* Keep the selected orientation for this preview. */ }
     }
+  }
+  select.addEventListener("input", selectOrientation);
+  select.addEventListener("change", selectOrientation);
+  win.addEventListener("storage", function(event) {
+    if (event.key !== storageKey || !choices.some(function(choice) { return choice[0] === event.newValue; })) return;
+    select.value = event.newValue;
+    apply();
   });
+  win.addEventListener("beforeprint", apply);
   apply();
 }
 
