@@ -41920,17 +41920,20 @@ async function openFinishedShipmentCamera(target) {
   }
 }
 
+function rejectSerialInFinishedShipmentDispatchInput(input) {
+  if (!input || !/^M[0-9]{4}-[0-9]{7}$/.test(normalizeFinishedShipmentSerial(input.value))) return false;
+  var current = finishedShipmentDispatch();
+  input.value = current ? current.dispatch_number : "";
+  input.select();
+  setFinishedShipmentMessage("finished-shipment-dispatch-message", t("finished_shipping_camera_invalid_dispatch"), true);
+  return true;
+}
+
 async function loadFinishedShipmentDispatch() {
   if (!canManageFinishedProductShipping() || !canManageSalesOrders() || finishedShipmentSaving) return;
   var input = document.getElementById("finished-shipment-dispatch-input");
+  if (rejectSerialInFinishedShipmentDispatchInput(input)) return;
   var dispatchNumber = normalizeFinishedShipmentSerial(input ? input.value : "");
-  if (/^M[0-9]{4}-[0-9]{7}$/.test(dispatchNumber)) {
-    var current = finishedShipmentDispatch();
-    input.value = current ? current.dispatch_number : "";
-    input.select();
-    setFinishedShipmentMessage("finished-shipment-dispatch-message", t("finished_shipping_camera_invalid_dispatch"), true);
-    return;
-  }
   var sequence = ++finishedShipmentLoadSequence;
   finishedShipmentAwaitingInstruction = true;
   finishedShipmentLoading = false;
@@ -64818,9 +64821,17 @@ document.getElementById("finished-shipment-camera-cancel").addEventListener("cli
 document.getElementById("finished-shipment-camera-overlay").addEventListener("click", function(e) {
   if (e.target === this) closeFinishedShipmentCamera();
 });
+document.getElementById("finished-shipment-dispatch-input").addEventListener("input", function(e) {
+  if (rejectSerialInFinishedShipmentDispatchInput(e.target)) e.target.dataset.serialScanRejected = "true";
+  else delete e.target.dataset.serialScanRejected;
+});
 document.getElementById("finished-shipment-dispatch-input").addEventListener("keydown", function(e) {
   if (e.key !== "Enter") return;
   e.preventDefault();
+  if (e.target.dataset.serialScanRejected) {
+    delete e.target.dataset.serialScanRejected;
+    return;
+  }
   loadFinishedShipmentDispatch();
 });
 document.getElementById("btn-finished-shipment-candidate-close").addEventListener("click", closeFinishedShipmentCandidates);

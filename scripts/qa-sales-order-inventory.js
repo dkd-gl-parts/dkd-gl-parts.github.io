@@ -889,11 +889,11 @@ async function verifyContinuousPicking(browser, output) {
   const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const screen = html.match(/<div id="screen-finished-product-shipping"[\s\S]*?\n<\/div>/)[0];
-  const names = new Set(["openFinishedShipmentCamera", "closeFinishedShipmentCamera", "stopFinishedShipmentCameraStream", "finishedShipmentCameraErrorKey", "setFinishedShipmentCameraStatus", "loadFinishedShipmentCameraLibrary", "startFinishedShipmentCameraCropScan", "finishedShipmentCameraCropRect", "improveFinishedShipmentCameraFocus", "rejectFinishedShipmentPick", "applyFinishedShipmentCameraResult", "setFinishedShipmentCameraTarget", "focusFinishedShipmentScanner", "setFinishedShipmentDispatchLoadVisible", "loadFinishedShipmentDispatch", "assignFinishedShipmentSerial", "addFinishedShipmentSerial", "normalizeFinishedShipmentSerial"]);
+  const names = new Set(["openFinishedShipmentCamera", "closeFinishedShipmentCamera", "stopFinishedShipmentCameraStream", "finishedShipmentCameraErrorKey", "setFinishedShipmentCameraStatus", "loadFinishedShipmentCameraLibrary", "startFinishedShipmentCameraCropScan", "finishedShipmentCameraCropRect", "improveFinishedShipmentCameraFocus", "rejectFinishedShipmentPick", "applyFinishedShipmentCameraResult", "setFinishedShipmentCameraTarget", "focusFinishedShipmentScanner", "rejectSerialInFinishedShipmentDispatchInput", "setFinishedShipmentDispatchLoadVisible", "loadFinishedShipmentDispatch", "assignFinishedShipmentSerial", "addFinishedShipmentSerial", "normalizeFinishedShipmentSerial"]);
   const source = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && names.has(n.id.name)).map(n => app.slice(n.start,n.end));
   assert.equal(source.length, names.size);
-  const bindings = app.match(/document.getElementById\("finished-shipment-(?:dispatch|serial)-input"\).addEventListener\("keydown", function\(e\) \{[\s\S]*?\n\}\);/g);
-  assert.equal(bindings.length, 2);
+  const bindings = app.match(/document.getElementById\("finished-shipment-(?:dispatch|serial)-input"\).addEventListener\("(?:keydown|input)", function\(e\) \{[\s\S]*?\n\}\);/g);
+  assert.equal(bindings.length, 3);
   for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
     const page = await browser.newPage({viewport:{width,height}});
     try {
@@ -933,7 +933,9 @@ async function verifyContinuousPicking(browser, output) {
       await scan("M2026-0000001");
       await waitFocus("finished-shipment-dispatch-input");
       assert(await page.locator("#btn-finished-shipment-save").isDisabled());
-      await scan("M2026-0000001");
+      await page.keyboard.type("M2026-0000001");
+      assert.equal(await page.locator("#finished-shipment-dispatch-input").inputValue(), "D0000000001");
+      await page.keyboard.press("Enter");
       await waitFocus("finished-shipment-dispatch-input");
       assert.equal(await page.locator("#finished-shipment-dispatch-input").inputValue(), "D0000000001");
       assert.equal(await page.evaluate(()=>current.dispatch_number), "D0000000001");
