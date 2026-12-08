@@ -27,6 +27,21 @@ function ensureSelectedProductKind(){return qaKind;}
 function productKindClass(k){return k;}
 function productKindRowsForCurrent(){return qaOrder.items.map(i=>({dkd_shohin_id:123,product_variant_id:i.product_variant_id,product_kind:i.product_kind,is_active:true}));}
 function productKindSummaryForProduct(){return {kinds:{rebuilt:{stockKnown:true,stockQty:24},aftermarket_new:{stockKnown:true,stockQty:0},oem_new:{stockKnown:true,stockQty:0}}};}
+sb.from = function(table) {
+  if (table !== "core_products") throw Error("Unexpected table");
+  return {select: () => ({in: async (key, ids) => {
+    if (key !== "dkd_shohin_id" || !ids.includes("123")) throw Error("Unexpected product lookup");
+    return {data: [
+      {dkd_shohin_id:123, category_code:"alternator", nominal_voltage_v:24, nominal_current_a:60, nominal_diameter_d:130, nominal_type_text:"小型"},
+      {dkd_shohin_id:124, category_code:"starter", nominal_voltage_v:12, nominal_power_kw:1.4, nominal_type_text:"QA-LONG-SERIES-12345678901234567890"}
+    ]};
+  }})};
+};
 var printMode=new URLSearchParams(location.search).get('print')==='1';
 function renderQA(){if(printMode){document.body.className='document-dispatch';document.getElementById('root').innerHTML=buildSalesOrderDispatchPage(qaOrder,qaOrder.dispatch.items,0,1,salesOrderDispatchBarcodeDataUrl());}else{document.getElementById('root').innerHTML="<section id='screen-search' class='screen active'><h2>商品詳細 31400-73H01</h2><h3>販売条件</h3><label>商品区分 <select id='qa-kind'><option value='rebuilt'>リビルト</option><option value='aftermarket_new'>社外新品</option><option value='oem_new'>純正新品</option></select></label><div class='detail-sales-terms-panel sales-conditions-terms'><div id='product-kind-stock-wrap'>"+renderProductKindStockHtml(productKindSummaryForProduct())+"</div></div></section>";document.getElementById('qa-kind').onchange=function(){qaKind=this.value;document.getElementById('product-kind-stock-wrap').innerHTML=renderProductKindStockHtml(productKindSummaryForProduct());window.qaPending=loadSalesProductShelfForCurrent(detailSecondaryRequestSeq);};}}
-renderQA();window.qaPending=printMode?hydrateSalesOrderInventory(qaOrder):loadSalesProductShelfForCurrent(detailSecondaryRequestSeq);window.qaPending.then(()=>{if(printMode)renderQA();document.documentElement.dataset.ready='true';});
+if (printMode) {
+  qaOrder.items[1].dkd_shohin_id = 124;
+  qaOrder.items[2].dkd_shohin_id = 125;
+  qaOrder.items[1].manufacturer_part_number = "QA-LONG-PART-12345678901234567890123456789";
+}
+renderQA();window.qaPending=printMode?Promise.all([hydrateSalesOrderInventory(qaOrder),hydrateDispatchNominalSpecs(qaOrder)]):loadSalesProductShelfForCurrent(detailSecondaryRequestSeq);window.qaPending.then(()=>{if(printMode)renderQA();document.documentElement.dataset.ready='true';});

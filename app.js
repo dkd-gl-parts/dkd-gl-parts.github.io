@@ -9487,7 +9487,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1446";
+var APP_VERSION       = "v1.1.1447";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -24276,6 +24276,43 @@ function salesOrderDispatchDocumentSet(order) {
   ];
 }
 
+async function hydrateDispatchNominalSpecs(order) {
+  var items = salesOrderDispatch(order).items || [];
+  var ids = Array.from(new Set(items.map(function(entry) {
+    return String(entry.order_item && entry.order_item.dkd_shohin_id || "");
+  }).filter(function(id) { return /^[1-9][0-9]*$/.test(id); })));
+  if (!ids.length) return;
+  var rows = new Map();
+  for (var start = 0; start < ids.length; start += 100) {
+    var result = await sb.from("core_products")
+      .select("dkd_shohin_id,category_code,category,nominal_voltage_v,nominal_current_a,nominal_power_kw,nominal_power_w,nominal_diameter_d,nominal_type_text,nominal_gas_type,nominal_raw_spec")
+      .in("dkd_shohin_id", ids.slice(start, start + 100));
+    if (result.error) throw new Error("公称出力を読み込めませんでした。出荷指示書を開き直してください。");
+    result.data.forEach(function(row) { rows.set(String(row.dkd_shohin_id), row); });
+  }
+  items.forEach(function(entry) {
+    var item = entry.order_item || {};
+    var row = rows.get(String(item.dkd_shohin_id));
+    if (!row) return;
+    var diameter = specNumberText(row.nominal_diameter_d, "");
+    var kw = specNumberText(row.nominal_power_kw, "kW");
+    var values = {
+      voltage: specNumberText(row.nominal_voltage_v, "V"),
+      current: specNumberText(row.nominal_current_a, "A"),
+      diameter: diameter && "D" + diameter,
+      power: kw || specNumberText(row.nominal_power_w, "W"),
+      power_kw: kw,
+      type: row.nominal_type_text,
+      gas: specGasText({ gas_type: row.nominal_gas_type, raw_spec: row.nominal_raw_spec, type_text: row.nominal_type_text })
+    };
+    entry.nominalSpecText = specRowDefinitions({category_code: row.category_code || item.category_code || row.category}).filter(function(field) {
+      return values[field[0]];
+    }).map(function(field) {
+      return TRANSLATIONS.ja[field[1]] + " " + values[field[0]];
+    }).join(" / ") || row.nominal_raw_spec || "";
+  });
+}
+
 function buildSalesOrderDispatchPage(order, pageItems, pageIndex, pageCount, barcodeDataUrl) {
   var dispatch = salesOrderDispatch(order) || {};
   var destination = shippingDocumentDestinationContext(order);
@@ -24291,7 +24328,7 @@ function buildSalesOrderDispatchPage(order, pageItems, pageIndex, pageCount, bar
     var serials = (Array.isArray(entry.serials) ? entry.serials : []).map(function(row) {
       return row && row.manufacturing_serial || "";
     }).filter(Boolean).join(", ") || "照合時に記録";
-    return "<tr><td>" + esc(String(startIndex + index + 1)) + "</td><td><strong>" + esc(item.gltek_part_number || "GLTEK未発行") + "</strong><small>" + esc(reference) + "</small><div class='dispatch-packing'><b>出荷サイズ " + esc(packing.sizeText) + "</b><span>箱: " + esc(packing.boxText) + "</span></div>" + salesOrderInventoryItemHtml(order, item) + "</td><td>" + esc(customerProductKindLabel(item.product_kind)) + "</td><td>" + esc(String(entry.quantity || 0)) + "</td><td>" + esc(item.core_return_required ? "必要" : "不要") + "</td><td>" + esc(serials) + "</td></tr>";
+    return "<tr><td>" + esc(String(startIndex + index + 1)) + "</td><td><strong>" + esc(item.gltek_part_number || "GLTEK未発行") + "</strong><small>" + esc(reference) + "</small><div class='dispatch-nominal'><b>公称出力</b> " + esc(entry.nominalSpecText || "未登録") + "</div><div class='dispatch-packing'><b>出荷サイズ " + esc(packing.sizeText) + "</b><span>箱: " + esc(packing.boxText) + "</span></div>" + salesOrderInventoryItemHtml(order, item) + "</td><td>" + esc(customerProductKindLabel(item.product_kind)) + "</td><td>" + esc(String(entry.quantity || 0)) + "</td><td>" + esc(item.core_return_required ? "必要" : "不要") + "</td><td>" + esc(serials) + "</td></tr>";
   }).join("");
   var documentRows = salesOrderDispatchDocumentSet(order).map(function(row) {
     return "<tr><th scope='row'>" + esc(row.name) + "</th><td>" + esc(row.detail) + "</td><td>" + (row.required ? "<span class='dispatch-check-box'></span>確認" : "—") + "</td></tr>";
@@ -24619,7 +24656,7 @@ async function printSalesOrderDocument(type, targetOrder) {
       await hydrateSalesOrderWarrantyPrintData(order);
     }
     popup.document.open();
-    if (type === "dispatch") await hydrateSalesOrderInventory(order);
+    if (type === "dispatch") await Promise.all([hydrateSalesOrderInventory(order), hydrateDispatchNominalSpecs(order)]);
     if (!currentUser || currentUser.id !== printActorId || !canManageSalesOrders()) throw new Error(t("permission_denied"));
     popup.document.write(buildSalesOrderDocumentHtml(order, type));
     popup.document.close();
@@ -48679,8 +48716,8 @@ function specGasText(spec) {
   var gas = (m[1] || m[0]).toUpperCase().replace(/\s|-/g, "");
   return gas.indexOf("R") === 0 ? gas : "R" + gas;
 }
-function specRowDefinitions() {
-  var key = productCategoryKey(currentProduct);
+function specRowDefinitions(product) {
+  var key = productCategoryKey(product || currentProduct);
   if (isAcCategoryKey(key)) {
     return [
       ["gas", "spec_label_gas"],

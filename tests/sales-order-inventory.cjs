@@ -46,7 +46,7 @@ module.exports = async function verifyInventory(source, acorn) {
   await ctx.hydrateSalesOrderInventory(o);ctx.currentUser=null;check(!ctx.salesOrderInventoryItemHtml(o,o.items[0]||item).includes("GLA-"),"logout hides snapshot");ctx.currentUser={id:"qa-owner"};
   o=order();mode="held";pending=ctx.hydrateSalesOrderInventory(o);o.inventory_display={owner:"qa-owner",rows:{}};held();await pending;check(!ctx.salesOrderInventoryItemHtml(o,o.items[0]||item).includes("GLA-"),"replaced snapshot ignores old result");
   check(!fn("loadSalesOrderDetail").includes("hydrateSalesOrderInventory"),"order detail has no inventory read");
-  check(fn("printSalesOrderDocument").includes('if (type === "dispatch") await hydrateSalesOrderInventory(order);'),"print refreshes current stock");
+  check(fn("printSalesOrderDocument").includes('if (type === "dispatch") await Promise.all([hydrateSalesOrderInventory(order), hydrateDispatchNominalSpecs(order)]);'),"print refreshes current stock");
   check(fn("buildSalesOrderDispatchPage").includes("salesOrderInventoryItemHtml(order, item)"),"dispatch uses shared view");
   check(!fn("renderSalesOrderDetail").includes("salesOrderInventory"),"order detail has no inventory section");
   return checks;

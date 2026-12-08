@@ -1139,11 +1139,11 @@ for (const fragment of [
 ]) requireFragment(i18n, fragment, `B2 reissue translation is missing: ${fragment}`);
 
 for (const fragment of [
-  'content="v1.1.1446"',
-  'styles.css?v=1.1.1446',
-  'app.js?v=1.1.1446'
+  'content="v1.1.1447"',
+  'styles.css?v=1.1.1447',
+  'app.js?v=1.1.1447'
 ]) requireFragment(html, fragment);
-requireFragment(source, 'var APP_VERSION       = "v1.1.1446"');
+requireFragment(source, 'var APP_VERSION       = "v1.1.1447"');
 requireFragment(source, 'sales_management_registered: "売上登録済"');
 requireFragment(source, 'sales_management_unknown: "売上確認不可"');
 
@@ -1163,7 +1163,7 @@ async function verifyInternalFirstOutput() {
     currentUser:{id:'qa-user'},canManageSalesOrders:()=>true,t:k=>k,
     salesOrderDispatch:o=>o&&o.dispatch&&o.dispatch.id?o.dispatch:null,
     salesOrderWarrantyDocumentRequired:()=>true,hydrateSalesOrderWarrantyPrintData:async()=>{},
-    hydrateSalesOrderInventory:async order=>{assert(order.dispatch,"Inventory must load after dispatch issuance");},
+    hydrateDispatchNominalSpecs:async()=>{}, hydrateSalesOrderInventory:async order=>{assert(order.dispatch,"Inventory must load after dispatch issuance");},
     renderSalesOrderDetail(){},renderShippingDocumentDetail(){},buildSalesOrderDocumentHtml:()=>'<html>synthetic</html>',
     alert:s=>alerts.push(s),window:{open(){const p={closed:false,close(){this.closed=true;},document:{open(){},write(){},close(){},getElementById(){return null;}}};popups.push(p);return p;}},
     sb:{rpc:(name,args)=>{calls.push({name,args});return new Promise(resolve=>{resolveIssue=resolve;});}}
@@ -1247,7 +1247,7 @@ async function verifyRevisedDispatchPreview() {
     document: {open(){}, close(){}, write(){}, querySelectorAll: () => [], getElementById: () => button}};
   const ctx = vm.createContext({salesOrderSaving: false, shippingDocumentSaving: false,
     currentUser: {id: 'qa'}, canManageSalesOrders: () => true, salesOrderDispatch: o => o.dispatch,
-    window: {open: () => popup}, alert(){}, hydrateSalesOrderInventory: async () => {},
+    window: {open: () => popup}, alert(){}, hydrateDispatchNominalSpecs:async()=>{}, hydrateSalesOrderInventory: async () => {},
     buildSalesOrderDocumentHtml(order) { rendered = order.dispatch.items; return ''; },
     sb: {rpc: async (name, args) => {
       assert.equal(name, 'get_sales_order_detail'); assert.equal(args.target_order_id, before.id);
