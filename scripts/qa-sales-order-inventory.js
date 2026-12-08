@@ -594,9 +594,8 @@ async function verifyBrowserReturnSheet(browser, output) {
     await cancelled.getByLabel("印字の向き").selectOption("0");
     await sample.waitForFunction(() => document.querySelector(".browser-return-orientation select").value === "0");
     assert.equal(await page.evaluate(()=>writes),0);
-    await sample.close();
     assert(await cancelled.getByText("印刷できた（番号を登録）",{exact:true}).isEnabled());
-    await cancelled.close();
+    await Promise.all([cancelled.waitForEvent("close"), cancelled.getByRole("button",{name:"閉じる",exact:true}).click()]);
     assert.equal(await page.evaluate(()=>writes),0);
     const win=await openPreview();
     assert((await win.locator("[role=status]").innerText()).includes(queue));
@@ -635,6 +634,9 @@ async function verifyBrowserReturnSheet(browser, output) {
     assert.equal(await page.evaluate(()=>writes),0);
     await win.getByText("印刷できた（番号を登録）",{exact:true}).click();
     assert.equal(await page.evaluate(()=>writes),1);
+    // A previously opened sample must remain dismissible after the parent document is replaced.
+    await page.reload();
+    await Promise.all([sample.waitForEvent("close"), sample.getByRole("button",{name:"閉じる",exact:true}).click()]);
   } finally { await context.close(); }
 }
 

@@ -9487,7 +9487,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1447";
+var APP_VERSION       = "v1.1.1448";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -22865,7 +22865,7 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
     });
     var print = button("browser_sheet_print", function() { if (active()) win.print(); });
     if (testPrint) {
-      button("browser_sheet_close", function() { win.close(); });
+      button("browser_sheet_close", win.close.bind(win));
       return;
     }
     var busy = false;
@@ -22886,9 +22886,9 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
         if (!win.closed) { note.textContent=error.message || t("shipping_sheet_unknown"); confirm.disabled=false; }
       } finally { busy=false; }
     });
-    button("browser_sheet_close",function(){win.close();});
+    button("browser_sheet_close", win.close.bind(win));
   } catch(error) {
-    if (!win.closed) { var svg=doc.querySelector("svg"); if(svg)svg.remove(); note.textContent=error.message || t("browser_sheet_layout_error"); button("browser_sheet_close",function(){win.close();}); }
+    if (!win.closed) { var svg=doc.querySelector("svg"); if(svg)svg.remove(); note.textContent=error.message || t("browser_sheet_layout_error"); button("browser_sheet_close", win.close.bind(win)); }
   }
 }
 
