@@ -453,6 +453,9 @@ async function verifyBrowserReturnSheet(browser, output) {
     for (const name of ["pdfjs-6.3.289-legacy.min.mjs","pdfjs-6.3.289-legacy.worker.min.mjs"]) {
       await context.route("https://print.test/vendor/"+name,route=>route.fulfill({contentType:"text/javascript",path:path.join(root,"vendor",name)}));
     }
+    await context.route("https://print.test/assets/print/return-preview-close.js", route => route.fulfill({
+      contentType:"text/javascript", path:path.join(root,"assets/print/return-preview-close.js")
+    }));
     const page=await context.newPage();
     await page.goto("https://print.test/");
     await page.addScriptTag({content:`

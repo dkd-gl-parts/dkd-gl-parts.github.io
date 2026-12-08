@@ -22812,6 +22812,9 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
   }
   browserReturnWindow = { key: previewKey, win: win };
   var doc = win.document, actor = currentUser.id;
+  var closeScript = doc.createElement("script");
+  closeScript.src = new URL("assets/print/return-preview-close.js", document.baseURI).href;
+  doc.head.appendChild(closeScript);
   doc.title = t(testPrint ? "browser_sheet_test" : "browser_sheet_open");
   doc.documentElement.lang = document.documentElement.lang || "ja";
   var viewport = doc.createElement("meta");
@@ -22827,7 +22830,10 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
     target_carrier_code:"sagawa_collect", target_layout_version:null, target_confirm:false };
   function active() { return !win.closed && currentUser && currentUser.id === actor; }
   function button(label, fn) {
-    var b = doc.createElement("button"); b.type="button"; b.textContent=t(label); b.onclick=fn; toolbar.appendChild(b); return b;
+    var b = doc.createElement("button"); b.type="button"; b.textContent=t(label);
+    if (label === "browser_sheet_close") b.setAttribute("data-close-return-preview", "");
+    else b.onclick=fn;
+    toolbar.appendChild(b); return b;
   }
   try {
     var styleRequest = fetch(new URL("assets/print/browser-return.css?v=2",document.baseURI), {credentials:"same-origin"}).then(function(response) {
@@ -22865,7 +22871,7 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
     });
     var print = button("browser_sheet_print", function() { if (active()) win.print(); });
     if (testPrint) {
-      button("browser_sheet_close", win.close.bind(win));
+      button("browser_sheet_close");
       return;
     }
     var busy = false;
@@ -22888,9 +22894,9 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
         if (!win.closed) { note.textContent=error.message || t("shipping_sheet_unknown"); confirm.disabled=false; }
       } finally { busy=false; }
     });
-    button("browser_sheet_close", win.close.bind(win));
+    button("browser_sheet_close");
   } catch(error) {
-    if (!win.closed) { var svg=doc.querySelector("svg"); if(svg)svg.remove(); note.textContent=error.message || t("browser_sheet_layout_error"); button("browser_sheet_close", win.close.bind(win)); }
+    if (!win.closed) { var svg=doc.querySelector("svg"); if(svg)svg.remove(); note.textContent=error.message || t("browser_sheet_layout_error"); button("browser_sheet_close"); }
   }
 }
 
