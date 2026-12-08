@@ -396,7 +396,7 @@ var TRANSLATIONS = {
     browser_sheet_loading: "伝票を確認しています…",
     browser_sheet_popup: "印刷画面を開けません。ポップアップの許可を確認してください。",
     browser_sheet_layout_error: "用紙の印字枠を確認してください。印字内容を収められません。",
-    browser_sheet_hint: "{printer}、用紙 {size}、倍率100％、余白なしを選択してください。紙の印字を確認したら番号を登録します。",
+    browser_sheet_hint: "{printer}、用紙 {size}、倍率100％、余白なしを選択してください。印字済みの用紙を確認し、［印刷できた（番号を登録）］を押してください。",
     browser_sheet_done: "このPCで印刷した伝票の番号を登録しました。",
     shipping_sheet_submit: "登録して1枚印刷",
     shipping_sheet_hint: "用紙を1枚セットし、その用紙の送り状番号を読み取ってください。",
@@ -9487,7 +9487,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1446";
+var APP_VERSION       = "v1.1.1447";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -22886,8 +22886,6 @@ async function openBrowserReturnSheet(order, sheet, tracking, testPrint) {
         if (!win.closed) { note.textContent=error.message || t("shipping_sheet_unknown"); confirm.disabled=false; }
       } finally { busy=false; }
     });
-    confirm.disabled=true;
-    win.addEventListener("afterprint",function(){ if(active() && !busy) confirm.disabled=false; });
     button("browser_sheet_close",function(){win.close();});
   } catch(error) {
     if (!win.closed) { var svg=doc.querySelector("svg"); if(svg)svg.remove(); note.textContent=error.message || t("browser_sheet_layout_error"); button("browser_sheet_close",function(){win.close();}); }

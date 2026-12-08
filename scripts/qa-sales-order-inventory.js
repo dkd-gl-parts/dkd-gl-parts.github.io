@@ -595,7 +595,7 @@ async function verifyBrowserReturnSheet(browser, output) {
     await sample.waitForFunction(() => document.querySelector(".browser-return-orientation select").value === "0");
     assert.equal(await page.evaluate(()=>writes),0);
     await sample.close();
-    assert(await cancelled.getByText("印刷できた（番号を登録）",{exact:true}).isDisabled());
+    assert(await cancelled.getByText("印刷できた（番号を登録）",{exact:true}).isEnabled());
     await cancelled.close();
     assert.equal(await page.evaluate(()=>writes),0);
     const win=await openPreview();
@@ -630,7 +630,8 @@ async function verifyBrowserReturnSheet(browser, output) {
       assert(actual.count>original.count*0.8 && actual.count<original.count*1.2,"Rotated content preserved "+label);
     }
 
-    await win.evaluate(()=>window.dispatchEvent(new Event("afterprint")));
+    // A printed slip can be confirmed in a fresh preview without opening the print dialog again.
+    assert(await win.getByText("印刷できた（番号を登録）",{exact:true}).isEnabled());
     assert.equal(await page.evaluate(()=>writes),0);
     await win.getByText("印刷できた（番号を登録）",{exact:true}).click();
     assert.equal(await page.evaluate(()=>writes),1);
