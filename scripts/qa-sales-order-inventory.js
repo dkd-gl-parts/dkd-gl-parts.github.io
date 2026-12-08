@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=31#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=33#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=31#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=33#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -1166,6 +1166,7 @@ async function run(){
  await p.locator("#qa-kind").selectOption("aftermarket_new");await p.evaluate(()=>qaPending);assert(!(await p.locator("#sales-product-shelf").innerText()).includes("GLA-21"));await p.locator("#qa-kind").selectOption("rebuilt");await p.evaluate(()=>qaPending);assert((await p.locator("#sales-product-shelf").innerText()).includes("GLA-21"));
  for(const mode of ["loading","error","denied","expired","missing","unauthorized","recount"]){await p.goto(base+"/?lang="+lang+"&mode="+mode);if(mode!=="loading")await p.waitForSelector('html[data-ready="true"]');const text=await p.locator("#root").innerText();assert.equal(text.includes("GLA-21"),mode==="recount");assert(!text.includes("undefined"));assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
  assert.deepEqual(errors,[]);results.push({width,lang,states:8,passed:true});await p.close();}
+ await require("./qa-order-freight-size").verifyOrderFreightSize(browser);
  await verifyShippingDocumentCancelledOrders(browser,output);
  await verifyCancelledOrderVisibility(browser,output);
  await verifyCancellationTab(browser,output);
