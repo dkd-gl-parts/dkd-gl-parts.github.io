@@ -765,7 +765,10 @@ async function verifyReturnPrinterSetup(browser, output) {
         localStorage.setItem(browserReturnPrinterKey()+".method","direct");
         document.getElementById("shipping-document-settings-content").innerHTML=shippingDocumentReturnPrintHtml(testOrder);
         bindShippingDocumentSettingsActions();
-        document.querySelector("[data-plq-local]").addEventListener("click",e=>e.preventDefault());
+        document.querySelector("[data-plq-local]").addEventListener("click", event => {
+          window.salesPcCheckTarget = event.currentTarget.getAttribute("href");
+          event.preventDefault();
+        });
         prepareReturnLocalCheck();
       });
       const sheetForm=page.locator("#shipping-return-sheet-form");
@@ -773,6 +776,7 @@ async function verifyReturnPrinterSetup(browser, output) {
       const barcode=sheetForm.locator("input[name=tracking]");
       await barcode.fill("A12345678901A");
       await direct.click();
+      assert.equal(await page.evaluate(()=>window.salesPcCheckTarget), "dcats-return-check://local/fixture-check");
       assert(await direct.isDisabled());
       assert.equal(await page.evaluate(()=>writes),1);
       await page.evaluate(async()=>{clearTimeout(returnLocalCheckTimer);await pollReturnLocalCheck(returnLocalCheck);});

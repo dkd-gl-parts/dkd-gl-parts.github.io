@@ -9487,7 +9487,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1444";
+var APP_VERSION       = "v1.1.1445";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -21668,7 +21668,8 @@ function refreshReturnPrinterSetup() {
     panel.querySelector("[data-plq-enroll]").hidden = state !== "enrollment_required" || !canManageSharedSettings();
     var link = panel.querySelector("[data-plq-local]");
     link.hidden = state !== "unpaired" || !check || !check.id;
-    if (link.hidden) link.removeAttribute("href");
+    // The browser follows the link after click listeners finish. Keep its target while waiting.
+    if (link.hidden && state !== "waiting") link.removeAttribute("href");
     else link.href = "dcats-return-check://local/" + check.id;
     panel.querySelector("[data-plq-recheck]").disabled = state === "checking" || state === "waiting";
   }
