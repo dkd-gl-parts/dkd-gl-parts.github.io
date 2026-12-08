@@ -22736,7 +22736,7 @@ function bindBrowserReturnOrientation(win, toolbar, artwork, layout, pageRule, s
   var accountKey = browserReturnPrinterKey();
   var storageKey = accountKey + ".orientation";
   try {
-    var saved = accountKey && localStorage.getItem(storageKey);
+    var saved = accountKey && win.localStorage.getItem(storageKey);
     if (choices.some(function(choice) { return choice[0] === saved; })) select.value = saved;
   } catch (_) { /* The preview also works when browser storage is unavailable. */ }
 
@@ -22779,7 +22779,7 @@ function bindBrowserReturnOrientation(win, toolbar, artwork, layout, pageRule, s
   function selectOrientation() {
     apply();
     if (accountKey && browserReturnPrinterKey() === accountKey) {
-      try { localStorage.setItem(storageKey, select.value); }
+      try { win.localStorage.setItem(storageKey, select.value); }
       catch (_) { /* Keep the selected orientation for this preview. */ }
     }
   }
