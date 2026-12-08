@@ -2,6 +2,13 @@
 // Runtime translation is local; this file makes no external requests.
 var DCATS_LEGACY_UI_TRANSLATIONS = {
   "en": {
+    "返送用送り状番号": "Return tracking number",
+    "11桁または12桁": "11 or 12 digits",
+    "伝票番号は帳票設定から登録します。": "Register the waybill number in document settings.",
+    "送り状番号を11桁または12桁で入力してください。": "Enter an 11- or 12-digit tracking number.",
+    "前の伝票と同じ送り状番号です。番号を確認してください。": "This tracking number matches a previous waybill. Check the number.",
+    "完了結果を確認できません。再読込して登録状態を確認してください。": "Could not confirm completion. Reload to check the recorded status.",
+    "［手書き内容を表示］で各用紙の送り状番号を入力してから、手書き完了を押してください。": "Open the handwritten details, enter the tracking number for each sheet, then confirm completion.",
     "送り状番号はすべて登録済みです。": "All tracking numbers are already registered.",
     "受注修正のため再発行が必要です。": "Reissue required after the order revision.",
     "受取方法の変更により再発行が必要です。": "Reissue required after the delivery method change.",
@@ -4422,6 +4429,13 @@ var DCATS_LEGACY_UI_TRANSLATIONS = {
     "回收率": "Recovery rate"
   },
   "zh": {
+    "返送用送り状番号": "退货运单号",
+    "11桁または12桁": "11位或12位数字",
+    "伝票番号は帳票設定から登録します。": "请在单据设置中登记运单号。",
+    "送り状番号を11桁または12桁で入力してください。": "请输入11位或12位运单号。",
+    "前の伝票と同じ送り状番号です。番号を確認してください。": "此运单号与之前的运单号相同，请核对。",
+    "完了結果を確認できません。再読込して登録状態を確認してください。": "无法确认完成结果。请刷新并核对登记状态。",
+    "［手書き内容を表示］で各用紙の送り状番号を入力してから、手書き完了を押してください。": "请打开手写内容，为每张单据输入运单号，再点击手写完成。",
     "送り状番号はすべて登録済みです。": "所有运单号均已登记。",
     "受注修正のため再発行が必要です。": "订单已修改，需要重新签发。",
     "受取方法の変更により再発行が必要です。": "收货方式已变更，需要重新签发。",
