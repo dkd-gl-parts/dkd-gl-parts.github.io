@@ -904,7 +904,8 @@ async function verifyContinuousPicking(browser, output) {
         const orders = ["D0000000001","D0000000002","D0000000003"].map(id => ({id, dispatch_number:id, status:"preparing"}));
         Object.assign(window, {
           current:orders[0], finishedShipmentAwaitingInstruction:false, finishedShipmentCameraSession:1, finishedShipmentLoadSequence:0, finishedShipmentLoading:false, finishedShipmentSaving:false,
-          finishedShipmentCandidateOrderItemId:null, assigned:[], normalizeAsciiWidth:String, t:String,
+          finishedShipmentCandidateOrderItemId:null, assigned:[], normalizeAsciiWidth:String,
+          t:key=>({finished_shipping_read_ok:"出荷指示書 読込OK",finished_shipping_picking_ok:"照合OK"}[key] || key),
           canManageFinishedProductShipping:()=>true, canManageSalesOrders:()=>true,
           finishedShipmentDispatch:()=>window.current, refreshFinishedShipmentContext:order=>{window.current=order;},
           finishedShipmentFlattenAssignments:()=>[], updateFinishedShipmentSaveButtonState:()=>{}, setFinishedShipmentPickingBlocked:()=>{},
@@ -997,6 +998,13 @@ async function verifyContinuousPicking(browser, output) {
         await page.evaluate(()=>showCode("M2026-0000003"));
         await waitTarget("dispatch");
         assert((await page.locator("#finished-shipment-camera-status").textContent()).includes("OK"));
+        const feedback = page.locator("#finished-shipment-camera-feedback");
+        assert(await feedback.isVisible());
+        assert.equal(await feedback.getAttribute("data-state"), "ok");
+        assert((await feedback.textContent()).includes("M2026-0000003"));
+        const bounds = await feedback.boundingBox();
+        assert(bounds && bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width && bounds.y + bounds.height <= height);
+        await page.screenshot({path:path.join(output,"continuous-picking-camera-ok.png")});
         assert.equal(await page.evaluate(()=>cameraStarts),1);
         await page.evaluate(()=>{clearInterval(repaint);closeFinishedShipmentCamera();});
         assert(await page.evaluate(()=>testStream.getTracks().every(track=>track.readyState==="ended")));
