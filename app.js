@@ -574,6 +574,7 @@ var TRANSLATIONS = {
     sales_order_shipment_count: "出荷登録件数",
     sales_order_workflow_heading: "業務状況",
     sales_order_day_load_error: "受注日の一覧を読み込めませんでした。",
+    sales_order_day_limit: "直近1,000件でこの日の全件を確認できません。状態を選択して検索してください。",
     sales_order_shipment_load_error: "出荷登録の一覧を読み込めませんでした。",
     sales_order_mgmt_title: "受注・出荷管理",
     fax_order_help_popup_blocked: "ヘルプの別ウィンドウを開けませんでした。ブラウザでこのサイトのポップアップを許可して、もう一度［ヘルプ］を押してください。",
@@ -3694,6 +3695,7 @@ var TRANSLATIONS = {
     sales_order_shipment_count: "Registered shipments",
     sales_order_workflow_heading: "Order status",
     sales_order_day_load_error: "Could not load orders for the selected date.",
+    sales_order_day_limit: "The latest 1,000 orders do not cover this date. Select a status to search.",
     sales_order_shipment_load_error: "Could not load registered shipments.",
     sales_order_mgmt_title: "Orders / Shipping",
     fax_order_help_popup_blocked: "The help window could not be opened. Allow pop-ups for this site, then select Help again.",
@@ -6758,6 +6760,7 @@ var TRANSLATIONS = {
     sales_order_shipment_count: "已登记发货数",
     sales_order_workflow_heading: "业务状态",
     sales_order_day_load_error: "无法加载所选日期的订单。",
+    sales_order_day_limit: "最近的1,000笔订单未涵盖此日期。请选择状态进行搜索。",
     sales_order_shipment_load_error: "无法加载发货登记。",
     sales_order_mgmt_title: "订单・出货管理",
     fax_order_help_popup_blocked: "无法打开帮助窗口。请允许此网站弹出窗口，然后重新点击帮助。",
@@ -16741,18 +16744,35 @@ function salesOrderTokyoToday(now) {
   return new Date((now || new Date()).getTime() + 9 * 3600000).toISOString().slice(0, 10);
 }
 
-async function fetchSalesOrderShipmentDay(day, requestSeq, orderDay) {
+async function fetchSalesOrderReceiptDay(day) {
+  var limit = 1000;
+  var result = await sb.rpc("list_sales_orders", { target_status: null, target_search: null, target_limit: limit });
+  if (result.error) throw result.error;
+  var data = result.data || {};
+  var orders = Array.isArray(data) ? data : data.orders || [];
+  var start = Date.parse(day + "T00:00:00+09:00");
+  var end = start + 86400000;
+  // The RPC returns the most recent orders first. Never show incomplete day totals.
+  if (orders.length >= limit && Date.parse(orders[orders.length - 1].ordered_at) >= start) {
+    throw new Error("order_day_limit");
+  }
+  return orders.filter(function(order) {
+    var timestamp = Date.parse(order.ordered_at);
+    return timestamp >= start && timestamp < end;
+  });
+}
+
+async function fetchSalesOrderShipmentDay(day, requestSeq) {
   var start = new Date(day + "T00:00:00+09:00");
   var end = new Date(start.getTime() + 86400000);
   var ids = new Set();
   var afterId = 0;
   while (requestSeq === salesOrderListSeq) {
-    var query = orderDay ? sb.from("customer_orders").select("id") : sb.from("customer_order_dispatches").select("id,order_id").eq("status", "shipped");
-    var timestamp = orderDay ? "ordered_at" : "shipped_at";
-    var page = await query.gte(timestamp, start.toISOString()).lt(timestamp, end.toISOString())
+    var page = await sb.from("customer_order_dispatches").select("id,order_id")
+      .eq("status", "shipped").gte("shipped_at", start.toISOString()).lt("shipped_at", end.toISOString())
       .gt("id", afterId).order("id").limit(200);
     if (page.error) throw page.error;
-    page.data.forEach(function(row) { ids.add(String(orderDay ? row.id : row.order_id)); });
+    page.data.forEach(function(row) { ids.add(String(row.order_id)); });
     if (page.data.length < 200) break;
     afterId = page.data[page.data.length - 1].id;
   }
@@ -16775,7 +16795,7 @@ async function fetchSalesOrderShipmentDay(day, requestSeq, orderDay) {
     }));
     rows = rows.concat(older);
   }
-  return orderDay ? rows.filter(Boolean) : rows.filter(salesOrderAccountingApplies);
+  return rows.filter(salesOrderAccountingApplies);
 }
 
 function renderSalesOrderShipmentDay() {
@@ -16798,12 +16818,13 @@ async function loadSalesOrderShipmentDay(input) {
   renderSalesOrderShipmentDay();
   if (!input.value) input.value = salesOrderTokyoToday();
   try {
-    var rows = await fetchSalesOrderShipmentDay(input.value, requestSeq, salesOrderListStatus() === "order_day");
+    var rows = salesOrderListStatus() === "order_day" ? await fetchSalesOrderReceiptDay(input.value) : await fetchSalesOrderShipmentDay(input.value, requestSeq);
     if (requestSeq !== salesOrderListSeq) return;
     salesOrderDashboardRows = rows;
   } catch (error) {
     if (requestSeq !== salesOrderListSeq) return;
-    salesOrderDashboardError = t(salesOrderListStatus() === "order_day" ? "sales_order_day_load_error" : "sales_order_shipment_load_error");
+    salesOrderDashboardError = t(error && error.message === "order_day_limit" ? "sales_order_day_limit" :
+      (salesOrderListStatus() === "order_day" ? "sales_order_day_load_error" : "sales_order_shipment_load_error"));
   }
   salesOrderDashboardLoading = false;
   renderSalesOrderShipmentDay();
