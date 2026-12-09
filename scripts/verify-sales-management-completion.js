@@ -12,7 +12,8 @@ function requireText(target, value, message) {
 }
 
 [
-  '<option value="shipment_day" selected>出荷登録日別</option>',
+  '<option value="order_day" selected>受注日別</option>',
+  '<option value="shipment_day">出荷登録日別</option>',
   '<option value="work_queue">当日業務</option>',
   '<option value="sales_pending">売上未処理</option>',
   '<option value="sales_registered">売上登録済み</option>',
