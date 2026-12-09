@@ -573,6 +573,7 @@ var TRANSLATIONS = {
     claim_case_mgmt_desc: "連絡メモ・問い合わせ・クレームを受け付け、必要に応じて代替対応へ進みます。",
     sales_order_shipment_count: "出荷登録件数",
     sales_order_workflow_heading: "業務状況",
+    sales_order_day_load_error: "受注日の一覧を読み込めませんでした。",
     sales_order_shipment_load_error: "出荷登録の一覧を読み込めませんでした。",
     sales_order_mgmt_title: "受注・出荷管理",
     fax_order_help_popup_blocked: "ヘルプの別ウィンドウを開けませんでした。ブラウザでこのサイトのポップアップを許可して、もう一度［ヘルプ］を押してください。",
@@ -3692,6 +3693,7 @@ var TRANSLATIONS = {
     claim_case_mgmt_desc: "Record customer contacts and inquiries, then continue to replacement handling when needed.",
     sales_order_shipment_count: "Registered shipments",
     sales_order_workflow_heading: "Order status",
+    sales_order_day_load_error: "Could not load orders for the selected date.",
     sales_order_shipment_load_error: "Could not load registered shipments.",
     sales_order_mgmt_title: "Orders / Shipping",
     fax_order_help_popup_blocked: "The help window could not be opened. Allow pop-ups for this site, then select Help again.",
@@ -6755,6 +6757,7 @@ var TRANSLATIONS = {
     claim_case_mgmt_desc: "记录客户联系、咨询与投诉，并在需要时转入替换处理。",
     sales_order_shipment_count: "已登记发货数",
     sales_order_workflow_heading: "业务状态",
+    sales_order_day_load_error: "无法加载所选日期的订单。",
     sales_order_shipment_load_error: "无法加载发货登记。",
     sales_order_mgmt_title: "订单・出货管理",
     fax_order_help_popup_blocked: "无法打开帮助窗口。请允许此网站弹出窗口，然后重新点击帮助。",
@@ -16800,7 +16803,7 @@ async function loadSalesOrderShipmentDay(input) {
     salesOrderDashboardRows = rows;
   } catch (error) {
     if (requestSeq !== salesOrderListSeq) return;
-    salesOrderDashboardError = t("sales_order_shipment_load_error");
+    salesOrderDashboardError = t(salesOrderListStatus() === "order_day" ? "sales_order_day_load_error" : "sales_order_shipment_load_error");
   }
   salesOrderDashboardLoading = false;
   renderSalesOrderShipmentDay();
