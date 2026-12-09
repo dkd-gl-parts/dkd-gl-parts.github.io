@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=32#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=33#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=32#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=33#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -1109,7 +1109,7 @@ async function verifyCancelledOrderVisibility(browser, output) {
   const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const screen = html.match(/<div id="screen-sales-order-mgmt"[\s\S]*?\n<\/div>/)[0];
-  const names = new Set(["loadSalesOrders", "salesOrderListStatus", "salesOrderDashboardStage", "salesOrderDashboardCounts", "renderSalesOrderDashboard", "renderSalesOrderList", "salesOrderListRowHtml", "clearSalesOrderDetailSelection", "salesOrderAccountingApplies", "salesOrderAccountingStatus", "selectSalesOrderDashboardStatus", "refreshSalesOrderManagement", "loadSalesOrderDashboard", "fetchSalesOrderShipmentDay", "loadSalesOrderShipmentDay", "renderSalesOrderShipmentDay", "salesOrderTokyoToday"]);
+  const names = new Set(["loadSalesOrders", "salesOrderListStatus", "salesOrderDashboardStage", "salesOrderDashboardCounts", "renderSalesOrderDashboard", "renderSalesOrderList", "salesOrderListRowHtml", "clearSalesOrderDetailSelection", "salesOrderAccountingApplies", "salesOrderAccountingStatus", "selectSalesOrderDashboardStatus", "refreshSalesOrderManagement", "loadSalesOrderDashboard", "fetchSalesOrderShipmentDay", "fetchSalesOrderReceiptDay", "loadSalesOrderShipmentDay", "renderSalesOrderShipmentDay", "salesOrderTokyoToday"]);
   const source = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && names.has(n.id.name)).map(n => app.slice(n.start,n.end));
   assert.equal(source.length, names.size);
   for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
@@ -1123,6 +1123,12 @@ async function verifyCancelledOrderVisibility(browser, output) {
         const rows = ["cancelled","cancelled","shipping_ready","shipping_ready","shipping_ready","completed"].map((status,i) => ({id:i+1, status, sales_management_status:"registered", customer_name:"QA"}));
         Object.assign(window, {salesOrderDashboardSeq:0, salesOrderShipmentDayStage:"all",salesOrderDashboardRows:rows, salesOrderDashboardLoading:false, salesOrderDashboardError:"", salesOrderSelectedId:1, salesOrderDetail:{id:1}, salesOrderDetailSeq:0, salesOrderListSeq:0, salesOrderRows:[], salesOrderCheckedIdsState:new Set(),
           sb:{rpc:async (name,q)=>{
+            if (name==="list_sales_orders" && q.target_limit===1000) return {data:[
+              {id:8,status:"submitted",ordered_at:"2026-12-01T15:00:00.000Z"},
+              {id:9,status:"submitted",ordered_at:"2026-12-01T14:59:59.999Z"},
+              {id:10,status:"accepted",ordered_at:"2026-12-02T14:59:59.999Z"},
+              {id:11,status:"submitted",ordered_at:"2026-12-02T15:00:00.000Z"}
+            ]};
             if (name==="get_sales_order_detail") return {data:{id:7,status:"shipped",customer_name:"QA"}};
             if (name==="get_sales_order_accounting_status") return {data:{sales_management_status:"not_exported"}};
             return {data:rows.filter(row=>(!q.target_status || q.target_status===row.status) && (!q.target_search || String(row.id)===q.target_search))};
@@ -1137,7 +1143,15 @@ async function verifyCancelledOrderVisibility(browser, output) {
       const tile = key => page.locator('[data-sales-order-dashboard-status="'+key+'"]');
       const rowIds = () => page.locator("[data-sales-order-open]").evaluateAll(rows=>rows.map(row=>row.dataset.salesOrderOpen));
       const date = page.locator("#sales-order-shipment-day");
-      assert.equal(await page.locator("#sales-order-status").inputValue(),"shipment_day");
+      assert.equal(await page.locator("#sales-order-status").inputValue(),"order_day");
+      await date.fill("2026-12-02");
+      await page.evaluate(()=>{salesOrderShipmentDayStage="submitted";return refreshSalesOrderManagement()});
+      assert.deepEqual(await rowIds(),["8"]);
+      assert.equal(await tile("submitted").getAttribute("aria-pressed"),"true");
+      await tile("accepted").click();
+      assert.deepEqual(await rowIds(),["10"]);
+      await page.locator("#sales-order-status").selectOption("shipment_day");
+      await page.evaluate(()=>{salesOrderShipmentDayStage="all"});
       assert.equal(await page.evaluate(()=>salesOrderTokyoToday(new Date("2026-12-01T15:00:00Z"))),"2026-12-02");
       await date.fill("2026-12-02");
       await page.evaluate(()=>refreshSalesOrderManagement());

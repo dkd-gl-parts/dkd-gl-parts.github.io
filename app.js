@@ -573,6 +573,8 @@ var TRANSLATIONS = {
     claim_case_mgmt_desc: "連絡メモ・問い合わせ・クレームを受け付け、必要に応じて代替対応へ進みます。",
     sales_order_shipment_count: "出荷登録件数",
     sales_order_workflow_heading: "業務状況",
+    sales_order_day_load_error: "受注日の一覧を読み込めませんでした。",
+    sales_order_day_limit: "直近1,000件でこの日の全件を確認できません。状態を選択して検索してください。",
     sales_order_shipment_load_error: "出荷登録の一覧を読み込めませんでした。",
     sales_order_mgmt_title: "受注・出荷管理",
     fax_order_help_popup_blocked: "ヘルプの別ウィンドウを開けませんでした。ブラウザでこのサイトのポップアップを許可して、もう一度［ヘルプ］を押してください。",
@@ -3692,6 +3694,8 @@ var TRANSLATIONS = {
     claim_case_mgmt_desc: "Record customer contacts and inquiries, then continue to replacement handling when needed.",
     sales_order_shipment_count: "Registered shipments",
     sales_order_workflow_heading: "Order status",
+    sales_order_day_load_error: "Could not load orders for the selected date.",
+    sales_order_day_limit: "The latest 1,000 orders do not cover this date. Select a status to search.",
     sales_order_shipment_load_error: "Could not load registered shipments.",
     sales_order_mgmt_title: "Orders / Shipping",
     fax_order_help_popup_blocked: "The help window could not be opened. Allow pop-ups for this site, then select Help again.",
@@ -6755,6 +6759,8 @@ var TRANSLATIONS = {
     claim_case_mgmt_desc: "记录客户联系、咨询与投诉，并在需要时转入替换处理。",
     sales_order_shipment_count: "已登记发货数",
     sales_order_workflow_heading: "业务状态",
+    sales_order_day_load_error: "无法加载所选日期的订单。",
+    sales_order_day_limit: "最近的1,000笔订单未涵盖此日期。请选择状态进行搜索。",
     sales_order_shipment_load_error: "无法加载发货登记。",
     sales_order_mgmt_title: "订单・出货管理",
     fax_order_help_popup_blocked: "无法打开帮助窗口。请允许此网站弹出窗口，然后重新点击帮助。",
@@ -9487,7 +9493,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1449";
+var APP_VERSION       = "v1.1.1450";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -16688,10 +16694,11 @@ function renderSalesOrderDashboard() {
   if (!dashboard || !summary) return;
   var counts = salesOrderDashboardCounts();
   var activeStatus = salesOrderListStatus();
-  var dayMode = activeStatus === "shipment_day";
+  var orderDay = activeStatus === "order_day";
+  var dayMode = orderDay || activeStatus === "shipment_day";
   if (dayMode) activeStatus = salesOrderShipmentDayStage;
   var title = document.getElementById("sales-order-dashboard-title");
-  if (title) title.textContent = dayMode ? t("sales_order_shipment_count") : t("sales_order_workflow_heading");
+  if (title) title.textContent = orderDay ? "受注件数" : dayMode ? t("sales_order_shipment_count") : t("sales_order_workflow_heading");
   dashboard.classList.toggle("loading", salesOrderDashboardLoading);
   dashboard.classList.toggle("error", !!salesOrderDashboardError);
   if (salesOrderDashboardLoading) summary.textContent = "集計中";
@@ -16737,6 +16744,24 @@ function salesOrderTokyoToday(now) {
   return new Date((now || new Date()).getTime() + 9 * 3600000).toISOString().slice(0, 10);
 }
 
+async function fetchSalesOrderReceiptDay(day) {
+  var limit = 1000;
+  var result = await sb.rpc("list_sales_orders", { target_status: null, target_search: null, target_limit: limit });
+  if (result.error) throw result.error;
+  var data = result.data || {};
+  var orders = Array.isArray(data) ? data : data.orders || [];
+  var start = Date.parse(day + "T00:00:00+09:00");
+  var end = start + 86400000;
+  // The RPC returns the most recent orders first. Never show incomplete day totals.
+  if (orders.length >= limit && Date.parse(orders[orders.length - 1].ordered_at) >= start) {
+    throw new Error("order_day_limit");
+  }
+  return orders.filter(function(order) {
+    var timestamp = Date.parse(order.ordered_at);
+    return timestamp >= start && timestamp < end;
+  });
+}
+
 async function fetchSalesOrderShipmentDay(day, requestSeq) {
   var start = new Date(day + "T00:00:00+09:00");
   var end = new Date(start.getTime() + 86400000);
@@ -16775,7 +16800,8 @@ async function fetchSalesOrderShipmentDay(day, requestSeq) {
 
 function renderSalesOrderShipmentDay() {
   salesOrderRows = salesOrderDashboardRows.filter(function(order) {
-    return salesOrderShipmentDayStage === "all" || salesOrderDashboardStage(order) === salesOrderShipmentDayStage;
+    var stage = salesOrderDashboardStage(order);
+    return salesOrderShipmentDayStage === "all" ? stage !== "cancelled" : stage === salesOrderShipmentDayStage;
   });
   salesOrderCheckedIdsState = new Set();
   if (!salesOrderDashboardLoading && (salesOrderDetail || salesOrderSelectedId != null) && !salesOrderRows.some(function(row) { return String(row.id) === String(salesOrderSelectedId); })) clearSalesOrderDetailSelection();
@@ -16792,12 +16818,13 @@ async function loadSalesOrderShipmentDay(input) {
   renderSalesOrderShipmentDay();
   if (!input.value) input.value = salesOrderTokyoToday();
   try {
-    var rows = await fetchSalesOrderShipmentDay(input.value, requestSeq);
+    var rows = salesOrderListStatus() === "order_day" ? await fetchSalesOrderReceiptDay(input.value) : await fetchSalesOrderShipmentDay(input.value, requestSeq);
     if (requestSeq !== salesOrderListSeq) return;
     salesOrderDashboardRows = rows;
   } catch (error) {
     if (requestSeq !== salesOrderListSeq) return;
-    salesOrderDashboardError = t("sales_order_shipment_load_error");
+    salesOrderDashboardError = t(error && error.message === "order_day_limit" ? "sales_order_day_limit" :
+      (salesOrderListStatus() === "order_day" ? "sales_order_day_load_error" : "sales_order_shipment_load_error"));
   }
   salesOrderDashboardLoading = false;
   renderSalesOrderShipmentDay();
@@ -16810,7 +16837,9 @@ async function loadSalesOrderShipmentDay(input) {
 async function refreshSalesOrderManagement() {
   var input = document.getElementById("sales-order-shipment-day");
   var search = document.getElementById("sales-order-search");
-  var dayMode = salesOrderListStatus() === "shipment_day";
+  var orderDay = salesOrderListStatus() === "order_day";
+  var dayMode = orderDay || salesOrderListStatus() === "shipment_day";
+  if (input) input.setAttribute("aria-label", orderDay ? "受注日" : "出荷登録日");
   if (input) input.hidden = !dayMode;
   if (search) search.hidden = dayMode;
   if (dayMode) return loadSalesOrderShipmentDay(input);
@@ -16821,7 +16850,7 @@ function selectSalesOrderDashboardStatus(status) {
   var select = document.getElementById("sales-order-status");
   var search = document.getElementById("sales-order-search");
   if (!select || !Array.from(select.options).some(function(option) { return option.value === status; })) return;
-  if (select.value === "shipment_day") {
+  if (select.value === "shipment_day" || select.value === "order_day") {
     salesOrderShipmentDayStage = status;
     renderSalesOrderShipmentDay();
     return;
@@ -18374,10 +18403,12 @@ async function enterSalesOrderMgmt(options) {
       : String(salesOrderSelectedId);
     if (orderStatus) orderStatus.value = "all";
   } else {
-    if (orderStatus) orderStatus.value = "shipment_day";
+    if (orderStatus) orderStatus.value = "order_day";
     if (orderSearch) orderSearch.value = "";
   }
-  salesOrderShipmentDayStage = "all";
+  salesOrderDetailSeq += 1;
+  renderSalesOrderDetail();
+  salesOrderShipmentDayStage = salesOrderSelectedId ? "all" : "submitted";
   var shipmentDay = document.getElementById("sales-order-shipment-day");
   if (shipmentDay) shipmentDay.value = salesOrderTokyoToday();
   var slipReaderButton = document.getElementById("sales-order-slips-readonly");
@@ -63904,11 +63935,11 @@ document.getElementById("shipping-document-b2-reissue-overlay").addEventListener
 document.getElementById("sales-order-reload").addEventListener("click", refreshSalesOrderManagement);
 document.getElementById("sales-order-search").addEventListener("keydown", function(e) { if (e.key === "Enter") refreshSalesOrderManagement(); });
 document.getElementById("sales-order-status").addEventListener("change", function() {
-  salesOrderShipmentDayStage = "all";
+  salesOrderShipmentDayStage = salesOrderListStatus() === "order_day" ? "submitted" : "all";
   refreshSalesOrderManagement();
 });
 document.getElementById("sales-order-shipment-day").addEventListener("change", function() {
-  salesOrderShipmentDayStage = "all";
+  salesOrderShipmentDayStage = salesOrderListStatus() === "order_day" ? "submitted" : "all";
   refreshSalesOrderManagement();
 });
 document.querySelectorAll("[data-sales-order-dashboard-status]").forEach(function(button) {
