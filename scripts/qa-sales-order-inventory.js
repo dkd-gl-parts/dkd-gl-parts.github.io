@@ -1123,10 +1123,11 @@ async function verifyCancelledOrderVisibility(browser, output) {
         const rows = ["cancelled","cancelled","shipping_ready","shipping_ready","shipping_ready","completed"].map((status,i) => ({id:i+1, status, sales_management_status:"registered", customer_name:"QA"}));
         Object.assign(window, {salesOrderDashboardSeq:0, salesOrderShipmentDayStage:"all",salesOrderDashboardRows:rows, salesOrderDashboardLoading:false, salesOrderDashboardError:"", salesOrderSelectedId:1, salesOrderDetail:{id:1}, salesOrderDetailSeq:0, salesOrderListSeq:0, salesOrderRows:[], salesOrderCheckedIdsState:new Set(),
           sb:{rpc:async (name,q)=>{
-            if (name==="get_sales_order_detail") return {data:{id:7,status:"shipped",customer_name:"QA"}};
+            if (name==="get_sales_order_detail") return {data:{id:Number(q.target_order_id),status:Number(q.target_order_id)===7?"shipped":"submitted",customer_name:"QA"}};
             if (name==="get_sales_order_accounting_status") return {data:{sales_management_status:"not_exported"}};
             return {data:rows.filter(row=>(!q.target_status || q.target_status===row.status) && (!q.target_search || String(row.id)===q.target_search))};
-          },from:()=>{let start,end;return {select(){return this},eq(){return this},gte(k,v){start=v;return this},lt(k,v){end=v;return this},gt(){return this},order(){return this},limit(){
+          },from:table=>{let start,end;return {select(){return this},eq(){return this},gte(k,v){start=v;return this},lt(k,v){end=v;return this},gt(){return this},order(){return this},limit(){
+            if (table === "customer_orders") return {data:[{id:8,at:"2026-12-01T15:00:00.000Z"},{id:9,at:"2026-12-01T14:59:59.999Z"}].filter(r=>r.at>=start&&r.at<end)};
             return {data:[{id:1,order_id:6,at:"2026-12-01T15:00:00.000Z"},{id:2,order_id:6,at:"2026-12-02T14:00:00.000Z"},{id:3,order_id:7,at:"2026-12-01T14:59:59.999Z"}].filter(r=>r.at>=start&&r.at<end)};
           }}}},
           t:String, esc:String, customerOrderCurrency:()=>"¥0", customerOrderSourceBadgeHtml:()=>"", salesOrderNextOperationLabel:row=>row.status,
@@ -1137,7 +1138,13 @@ async function verifyCancelledOrderVisibility(browser, output) {
       const tile = key => page.locator('[data-sales-order-dashboard-status="'+key+'"]');
       const rowIds = () => page.locator("[data-sales-order-open]").evaluateAll(rows=>rows.map(row=>row.dataset.salesOrderOpen));
       const date = page.locator("#sales-order-shipment-day");
-      assert.equal(await page.locator("#sales-order-status").inputValue(),"shipment_day");
+      assert.equal(await page.locator("#sales-order-status").inputValue(),"order_day");
+      await date.fill("2026-12-02");
+      await page.evaluate(()=>{salesOrderShipmentDayStage="submitted";return refreshSalesOrderManagement()});
+      assert.deepEqual(await rowIds(),["8"]);
+      assert.equal(await tile("submitted").getAttribute("aria-pressed"),"true");
+      await page.locator("#sales-order-status").selectOption("shipment_day");
+      await page.evaluate(()=>{salesOrderShipmentDayStage="all"});
       assert.equal(await page.evaluate(()=>salesOrderTokyoToday(new Date("2026-12-01T15:00:00Z"))),"2026-12-02");
       await date.fill("2026-12-02");
       await page.evaluate(()=>refreshSalesOrderManagement());
