@@ -16678,10 +16678,11 @@ function salesOrderDashboardStage(order) {
 }
 
 function salesOrderDashboardCounts() {
-  var counts = { all: 0, work_queue: 0, submitted: 0, accepted: 0, shipping_ready: 0, shipped: 0, completed: 0, sales_pending: 0, sales_registered: 0, cancelled: 0 };
+  var counts = { all: 0, work_queue: 0, submitted: 0, accepted: 0, shipping_ready: 0, shipped: 0, completed: 0, sales_pending: 0, sales_registered: 0 };
   salesOrderDashboardRows.forEach(function(order) {
     var stage = salesOrderDashboardStage(order);
-    if (stage !== "cancelled") counts.all += 1;
+    if (stage === "cancelled") return;
+    counts.all += 1;
     if (Object.prototype.hasOwnProperty.call(counts, stage)) counts[stage] += 1;
     if (["submitted", "accepted", "shipping_ready", "shipped", "sales_pending"].indexOf(stage) >= 0) counts.work_queue += 1;
   });
