@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=33#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=34#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=33#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=34#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -1174,13 +1174,15 @@ async function verifyCancelledOrderVisibility(browser, output) {
       await tile("all").click();
       assert.deepEqual(await rowIds(), ["3","4","5","6"]);
       assert.equal(await tile("all").locator("[data-sales-order-dashboard-count]").innerText(), "4");
-      assert.equal(await tile("cancelled").locator("[data-sales-order-dashboard-count]").innerText(), "2");
+      assert.equal(await tile("cancelled").count(), 0);
       assert.equal(await page.evaluate(()=>salesOrderSelectedId), null);
       await page.screenshot({path:path.join(output, "sales-orders-exclude-cancelled-"+width+".png")});
       await page.locator("#sales-order-search").fill("1");
       await page.evaluate(()=>loadSalesOrders());
       assert.deepEqual(await rowIds(), []);
-      await tile("cancelled").click();
+      await page.locator("#sales-order-status").selectOption({label:"取消一覧"});
+      await page.locator("#sales-order-search").fill("");
+      await page.evaluate(()=>refreshSalesOrderManagement());
       assert.deepEqual(await rowIds(), ["1","2"]);
     } finally { await page.close(); }
   }

@@ -734,7 +734,7 @@
         <div class="sales-order-search-controls" role="search" aria-label="受注を検索">
           <input id="sales-order-shipment-day" type="date" aria-label="出荷登録日">
           <input hidden id="sales-order-search" type="search" autocomplete="off" placeholder="注文番号・得意先・品番で検索">
-          <select id="sales-order-status" aria-label="注文状態"><option value="order_day" selected>受注日別</option><option value="shipment_day">出荷登録日別</option><option value="work_queue">当日業務</option><option value="all">すべて（取消を除く）</option><option value="submitted">受付待ち</option><option value="accepted">受付済み</option><option value="shipping_ready">出荷処理中</option><option value="shipped">出荷済み</option><option value="sales_pending">売上未処理</option><option value="sales_registered">売上登録済み</option><option value="completed">完了</option><option value="cancelled">取消</option></select>
+          <select id="sales-order-status" aria-label="注文状態"><option value="order_day" selected>受注日別</option><option value="shipment_day">出荷登録日別</option><option value="work_queue">当日業務</option><option value="all">すべて（取消を除く）</option><option value="submitted">受付待ち</option><option value="accepted">受付済み</option><option value="shipping_ready">出荷処理中</option><option value="shipped">出荷済み</option><option value="sales_pending">売上未処理</option><option value="sales_registered">売上登録済み</option><option value="completed">完了</option><option value="cancelled">取消一覧</option></select>
           <button type="button" class="btn-primary" id="sales-order-reload">検索</button>
         </div>
         <div class="sales-order-selection-controls" aria-label="選択した受注の処理">
@@ -752,7 +752,7 @@
               <button type="button" class="sales-order-postal-settings-button" id="sales-order-postal-settings-open" hidden data-i18n="sales_order_postal_settings_action">住所検索設定</button>
             </div>
           </details>
-          <a class="sales-order-help-link" id="sales-order-fax-help" data-fax-help-section="orders" href="assets/help/fax-order.html?v=33" target="_blank" rel="noopener noreferrer" aria-label="ヘルプ（別ウィンドウ）">ヘルプ</a>
+          <a class="sales-order-help-link" id="sales-order-fax-help" data-fax-help-section="orders" href="assets/help/fax-order.html?v=34" target="_blank" rel="noopener noreferrer" aria-label="ヘルプ（別ウィンドウ）">ヘルプ</a>
         </div>
         <input type="file" id="sales-order-import-b2-file" accept=".csv,text/csv" hidden>
         <span class="sales-order-batch-message" id="sales-order-batch-message" aria-live="polite"></span>
@@ -800,7 +800,6 @@
         <button type="button" class="sales-order-dashboard-metric shipped" data-sales-order-dashboard-status="shipped" aria-pressed="false"><span>出荷済み</span><strong data-sales-order-dashboard-count="shipped">-</strong></button>
         <button type="button" class="sales-order-dashboard-metric sales-pending" data-sales-order-dashboard-status="sales_pending" aria-pressed="false"><span>売上未処理</span><strong data-sales-order-dashboard-count="sales_pending">-</strong></button>
         <button type="button" class="sales-order-dashboard-metric sales-registered" data-sales-order-dashboard-status="sales_registered" aria-pressed="false"><span>売上登録済み</span><strong data-sales-order-dashboard-count="sales_registered">-</strong></button>
-        <button type="button" class="sales-order-dashboard-metric cancelled" data-sales-order-dashboard-status="cancelled" aria-pressed="false"><span>取消</span><strong data-sales-order-dashboard-count="cancelled">-</strong></button>
       </div>
     </section>
     <section class="sales-order-workspace">

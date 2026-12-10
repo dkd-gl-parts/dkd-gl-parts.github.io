@@ -18,7 +18,9 @@ function sourceBetween(startText, endText) {
   return source.slice(start, end);
 }
 
-const statuses = ["all", "submitted", "accepted", "shipping_ready", "shipped", "sales_pending", "sales_registered", "cancelled"];
+const statuses = ["all", "submitted", "accepted", "shipping_ready", "shipped", "sales_pending", "sales_registered"];
+requireFragment(html, 'value="cancelled">取消一覧</option>', "cancellation history");
+if (html.includes('data-sales-order-dashboard-status="cancelled"')) throw new Error("Cancellation history must stay outside the dashboard");
 for (const status of statuses) {
   requireFragment(html, `data-sales-order-dashboard-status="${status}"`, "dashboard status action");
   requireFragment(html, `data-sales-order-dashboard-count="${status}"`, "dashboard status count");
@@ -46,7 +48,7 @@ const counts = vm.runInNewContext(
 const stageTotal = counts.submitted + counts.accepted + counts.shipping_ready + counts.shipped +
   counts.sales_pending + counts.sales_registered;
 if (counts.all !== 7 || counts.work_queue !== 6 || counts.submitted !== 2 || counts.accepted !== 1 ||
-    counts.shipping_ready !== 1 || counts.shipped !== 1 || counts.completed !== 0 || counts.cancelled !== 1 ||
+    counts.shipping_ready !== 1 || counts.shipped !== 1 || counts.completed !== 0 || "cancelled" in counts ||
     counts.sales_pending !== 1 || counts.sales_registered !== 1 || stageTotal !== counts.all) {
   throw new Error(`dashboard status counts are incorrect: ${JSON.stringify(counts)}`);
 }

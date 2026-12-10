@@ -38,7 +38,7 @@ function requireText(target, value, message) {
   ".sales-order-accounting-status.registration-pending",
   ".sales-order-accounting-status.registered",
   ".sales-accounting-export-registration-confirm",
-  "repeat(8, minmax(84px, 1fr))"
+  "repeat(7, minmax(84px, 1fr))"
 ].forEach((value) => requireText(css, value));
 
 if (/confirm\([^)]*販売管理/.test(app)) {
