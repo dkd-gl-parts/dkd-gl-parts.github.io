@@ -25496,7 +25496,7 @@ function renderSalesOrderB2Import() {
     " / 要確認 " + errorCount + " 件";
   table.innerHTML = rows.length ? "<div class='sales-order-b2-import-row head'><span>行</span><span>注文・得意先</span><span>区分</span><span>送り状番号</span><span>出荷日・便</span><span>判定</span></div>" + rows.map(function(row) {
     return "<div class='sales-order-b2-import-row " + esc(row.status || "invalid") + "'>" +
-      "<span>" + esc(row.source_row_number || "-") + "</span>" +
+      "<span>" + esc(row.source_row_number ? row.source_row_number - (salesOrderB2ImportState.auditRowOffset || 0) : "-") + "</span>" +
       "<span><strong>" + esc(row.order_number || row.customer_management_number || "照合なし") + "</strong><small>" + esc(row.customer_name || "-") + "</small></span>" +
       "<span>" + esc(salesOrderB2DirectionLabel(row.direction)) + "</span>" +
       "<span class='tracking'>" + esc(row.tracking_number || "-") + "</span>" +
@@ -25539,6 +25539,9 @@ async function previewSalesOrderB2ImportFile(file) {
     var buffer = await file.arrayBuffer();
     var parsedRows = salesOrderB2RowsFromCsv(parseSalesOrderB2Csv(decodeSalesOrderB2Csv(buffer)));
     if (!parsedRows.length) throw new Error("発送データがありません。");
+    // The import audit reserves row 1 for titles, including for untitled files.
+    var auditRowOffset = parsedRows[0].source_row_number === 1 ? 1 : 0;
+    if (auditRowOffset) parsedRows.forEach(function(row) { row.source_row_number += auditRowOffset; });
     var hash = await salesOrderB2FileSha256(buffer);
     var result = await sb.rpc("preview_sales_order_b2_shipments", { target_rows: parsedRows });
     if (salesOrderB2ImportState !== pending) return;
@@ -25555,6 +25558,7 @@ async function previewSalesOrderB2ImportFile(file) {
       fileName: file.name || "B2発行済データ.csv",
       fileSha256: hash,
       rows: parsedRows,
+      auditRowOffset: auditRowOffset,
       preview: preview,
       resultMessage: "内容を確認し、発送データを反映してください。"
     };
