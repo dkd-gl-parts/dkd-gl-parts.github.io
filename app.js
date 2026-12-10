@@ -9493,7 +9493,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1450";
+var APP_VERSION       = "v1.1.1451";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -25238,7 +25238,7 @@ function decodeSalesOrderB2Csv(buffer) {
   var utf8Text = "";
   try {
     utf8Text = new TextDecoder("utf-8", { fatal: true }).decode(bytes).replace(/^\ufeff/, "");
-    if (utf8Text.indexOf("お客様管理番号") >= 0 && utf8Text.indexOf("伝票番号") >= 0) return utf8Text;
+    return utf8Text;
   } catch (error) {}
   return new TextDecoder("shift_jis").decode(bytes).replace(/^\ufeff/, "");
 }
@@ -25288,16 +25288,29 @@ function salesOrderB2DateValue(value) {
 }
 
 function salesOrderB2RowsFromCsv(rows) {
-  if (!Array.isArray(rows) || rows.length < 2) throw new Error("発送データがありません。");
+  if (!Array.isArray(rows) || !rows.length) throw new Error("発送データがありません。");
   var headers = rows[0].map(function(value) { return String(value || "").trim().replace(/^\ufeff/, ""); });
   function column(name) { return headers.indexOf(name); }
   var required = ["お客様管理番号", "伝票番号", "送り状種類", "クール区分", "出荷予定日"];
   var missing = required.filter(function(name) { return column(name) < 0; });
-  if (missing.length) throw new Error("B2発行済データの列が不足しています: " + missing.join("、"));
-  if (rows.length - 1 > 1000) throw new Error("1回に取り込める発送データは1000件までです。");
-  return rows.slice(1).map(function(values, index) {
+  var firstDataRow = 1;
+  if (missing.length === required.length) {
+    // B2 issued-data export without titles: the verified layout has 97 fields.
+    var standardLayout = rows.every(function(values) {
+      return values.length === 97 && /^[0-9A-Z]$/i.test(values[1]) &&
+        /^[012]?$/.test(values[2]) && /^\d{11,12}$/.test(values[3]) &&
+        !!salesOrderB2DateValue(values[4]);
+    });
+    if (!standardLayout) throw new Error("B2発行済データの列を識別できません。「1行目に見出しを出力する」にチェックして再出力してください。");
+    headers = ["お客様管理番号", "送り状種類", "クール区分", "伝票番号", "出荷予定日"];
+    firstDataRow = 0;
+  } else if (missing.length) {
+    throw new Error("B2発行済データの列が不足しています: " + missing.join("、"));
+  }
+  if (rows.length - firstDataRow > 1000) throw new Error("1回に取り込める発送データは1000件までです。");
+  return rows.slice(firstDataRow).map(function(values, index) {
     return {
-      source_row_number: index + 2,
+      source_row_number: index + firstDataRow + 1,
       customer_management_number: String(values[column("お客様管理番号")] || "").trim(),
       tracking_number: String(values[column("伝票番号")] || "").replace(/[^0-9]/g, ""),
       waybill_type: String(values[column("送り状種類")] || "").trim(),

@@ -236,6 +236,18 @@ if (rows.length !== 1 || rows[0].customer_management_number !== "DC20260807-0000
     rows[0].source_row_number !== 2) {
   throw new Error("B2 issued-data CSV must be parsed by Japanese header name and normalized safely");
 }
+const assertCsv = require("node:assert/strict");
+const untitled = Array(97).fill("");
+untitled.splice(0, 5, "000000001O", "0", "0", "012345678901", "2026/01/02");
+const parseIssued = sandbox.result.salesOrderB2RowsFromCsv;
+const single = parseIssued([untitled]);
+assertCsv.equal(single.length, 1);
+assertCsv.equal(single[0].source_row_number, 1);
+assertCsv.equal(single[0].tracking_number, untitled[3]);
+assertCsv.equal(single[0].customer_management_number, untitled[0]);
+assertCsv.equal(parseIssued([untitled, untitled])[1].source_row_number, 2);
+assertCsv.throws(() => parseIssued([untitled, untitled.slice(1)]), /見出し/);
+assertCsv.throws(() => parseIssued(Array(1001).fill(untitled)), /1000件/);
 if (!source.includes('new TextDecoder("shift_jis")') || !source.includes('new TextDecoder("utf-8", { fatal: true })')) {
   throw new Error("B2 import must support both Yamato Shift-JIS and D-CATS UTF-8 CSV files");
 }
