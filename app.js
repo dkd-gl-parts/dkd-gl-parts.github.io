@@ -9493,7 +9493,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1453";
+var APP_VERSION       = "v1.1.1454";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -18536,6 +18536,8 @@ function updateSalesAccountingExportSelection() {
   }).length;
   var summary = document.getElementById("sales-accounting-export-selected-summary");
   var createButton = document.getElementById("sales-accounting-export-create");
+  var dayButton = document.getElementById("sales-accounting-day-download");
+  if (dayButton) dayButton.disabled = salesAccountingExportSaving || salesAccountingExportLoading;
   if (summary) summary.textContent = salesAccountingExportLoading
     ? t("sales_accounting_issue_loading")
     : tf("sales_accounting_issue_count", { count: issueCount });
@@ -18766,6 +18768,13 @@ function renderSalesAccountingExportCandidates() {
 
 function renderSalesAccountingExportHistory() {
   var state = ensureSalesAccountingExportState();
+  var daily = document.getElementById("sales-accounting-day-controls");
+  if (daily) {
+    daily.hidden = state.targetSystem !== "hanbaiou";
+    var day = document.getElementById("sales-accounting-export-day");
+    if (!day.value) day.value = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(new Date());
+    document.getElementById("sales-accounting-day-download").onclick = function() { redownloadHanbaiouSalesDay(day.value); };
+  }
   var host = document.getElementById("sales-accounting-export-history-list");
   if (!host) return;
   if (salesAccountingExportLoading && !state.batches.length) {
@@ -19240,6 +19249,35 @@ async function createSalesAccountingExport() {
   await loadSalesAccountingExportData({ preserveMessage: true });
   await refreshSalesOrderManagement();
   if (salesOrderSelectedId) await loadSalesOrderDetail(salesOrderSelectedId);
+}
+
+async function redownloadHanbaiouSalesDay(day) {
+  if (!canManageSalesOrders() || salesAccountingExportSaving || ensureSalesAccountingExportState().targetSystem !== "hanbaiou") return;
+  if (!day) {
+    setSalesAccountingExportMessage("発行日を選択してください。", true);
+    return;
+  }
+  salesAccountingExportSaving = true;
+  updateSalesAccountingExportSelection();
+  try {
+    var directory = await prepareDcatsHanbaiouExportDirectory();
+    setSalesAccountingExportMessage(day + " 発行分を取得しています。", false);
+    var result = await sb.rpc("get_hanbaiou_sales_day_download", { export_day: day });
+    if (result.error) throw result.error;
+    try {
+      await downloadSalesAccountingExportFile(result.data, directory);
+    } catch (writeError) {
+      await resetDcatsHanbaiouExportDirectoryAfterWriteFailure();
+      throw new Error(t("business_workspace_hanbaiou_write_failed"));
+    }
+    setSalesAccountingExportMessage(day + " 発行分を保存しました（発行" + result.data.batch_count + "回、注文" + result.data.order_count + "件）。", false);
+  } catch (error) {
+    var cancelled = error && error.name === "AbortError";
+    setSalesAccountingExportMessage(cancelled ? t("business_workspace_hanbaiou_cancelled") : (error && error.message || "日別CSVを保存できませんでした。"), !cancelled);
+  } finally {
+    salesAccountingExportSaving = false;
+    updateSalesAccountingExportSelection();
+  }
 }
 
 async function redownloadSalesAccountingExport(batchId) {
