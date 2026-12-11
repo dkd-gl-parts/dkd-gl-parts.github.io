@@ -9493,7 +9493,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1452";
+var APP_VERSION       = "v1.1.1453";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -42685,11 +42685,11 @@ function renderFinishedShipmentHistory() {
   var pickingHtml = finishedShipmentPickingHistoryRows.map(function(row) {
     var status = finishedShipmentPickingHistoryStatus(row);
     var assignedAt = row.assigned_at ? customerOrderDateTimeText(row.assigned_at) : "-";
-    var meta = [row.dispatch_number, row.order_number, row.customer_name, assignedAt].filter(Boolean).join(" / ");
+    var meta = [row.manufacturing_serial, row.order_number, row.customer_name, assignedAt].filter(Boolean).join(" / ");
     var actualPart = row.actual_part_number || row.ordered_part_number || "-";
-    var partMeta = row.match_type === "compatible" && row.ordered_part_number
-      ? actualPart + " / " + t("finished_shipping_compatible_badge") + " (" + tf("finished_shipping_ordered_part", { part: row.ordered_part_number }) + ")"
-      : actualPart;
+    if (row.match_type === "compatible" && row.ordered_part_number) {
+      meta = t("finished_shipping_compatible_badge") + " (" + tf("finished_shipping_ordered_part", { part: row.ordered_part_number }) + ") / " + meta;
+    }
     var stockHtml = row.assignment_status === "assigned"
       ? "<div class='finished-shipment-picking-stock'>" +
           "<div><span>" + esc(t("finished_shipping_inventory_physical")) + "</span><strong>" + esc(String(row.physical_stock_qty == null ? "-" : row.physical_stock_qty)) + "</strong><small>" + esc(t("finished_shipping_inventory_unit")) + "</small></div>" +
@@ -42699,7 +42699,7 @@ function renderFinishedShipmentHistory() {
       : "";
     var canResume = row.assignment_status === "assigned" && ["preparing", "ready"].indexOf(row.dispatch_status) >= 0;
     return "<article class='finished-shipment-history-row finished-shipment-picking-row'>" +
-      "<div class='finished-shipment-history-head'><div><strong>" + esc(row.manufacturing_serial || "-") + "</strong><span>" + esc(partMeta) + "</span></div>" +
+      "<div class='finished-shipment-history-head'><div class='picking-history-identifiers'><strong>" + esc(row.dispatch_number || "-") + "</strong><strong>" + esc(actualPart) + "</strong></div>" +
       "<span class='finished-shipment-status " + esc(status.className) + "'>" + esc(t(status.key)) + "</span></div>" +
       "<div class='finished-shipment-history-meta'>" + esc(meta || "-") + "</div>" +
       stockHtml +
