@@ -6496,6 +6496,9 @@ body.finished-label-setup-guide-open { overflow: hidden; }
 .finished-shipment-history-row { border: 1px solid #e3e8ef; border-radius: 8px; padding: 10px; background: #fff; }
 .finished-shipment-picking-row { border-left: 4px solid #c58a27; }
 .finished-shipment-history-head > div { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.finished-shipment-picking-row .finished-shipment-history-head { align-items: flex-start; flex-wrap: wrap; }
+.finished-shipment-history-head .picking-history-identifiers { min-width: 0; max-width: 100%; justify-content: flex-start; text-align: left; }
+.finished-shipment-history-head .picking-history-identifiers strong { font-size: 18px; line-height: 1.25; min-width: 0; overflow-wrap: anywhere; }
 .finished-shipment-history-head strong { color: #18243a; font-size: 13px; }
 .finished-shipment-history-head div span { color: #566176; font-size: 12px; font-weight: 700; }
 .finished-shipment-warranty { display: inline-flex; margin-top: 7px; border-radius: 5px; padding: 3px 7px; font-size: 10px; font-weight: 800; }
