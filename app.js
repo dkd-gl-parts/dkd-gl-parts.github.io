@@ -26125,7 +26125,7 @@ function renderSalesShippingEstimate(loadError) {
 
   var html = "<div class='sales-shipping-profile'><span>" + esc(t("sales_shipping_profile")) + "</span><strong>" + esc(shippingProfileText(salesShippingProfile)) + "</strong></div>";
   html += "<details class='sales-shipping-method'><summary>" + esc(t("sales_shipping_size_only_summary")) + "</summary><div class='sales-shipping-message manual'>" + esc(t("sales_shipping_size_only_note")) + "</div></details>";
-  if (!profileHasSize) html += "<div class='sales-shipping-message manual'>" + esc(t("sales_shipping_manual_size_note")) + "</div>";
+  if (!profileHasSize && !selectedPackage) html += "<div class='sales-shipping-message manual'>" + esc(t("sales_shipping_manual_size_note")) + "</div>";
   html += "<div class='sales-shipping-controls'>";
   html += "<label><span>" + esc(t("sales_shipping_destination")) + "</span><select id='sales-shipping-prefecture'><option value=''>" + esc(t("sales_shipping_select_prefecture")) + "</option>" + shippingPrefectureOptionsHtml(salesShippingPrefectureCode, false) + "</select></label>";
   html += "<label class='sales-shipping-size-control'><span>" + esc(t("shipping_package_size")) + "</span><select id='sales-shipping-package-size'><option value=''>" + esc(t("sales_shipping_select_size")) + "</option>" + packages.map(function(row) { var key = shippingPackageKey(row); return "<option value='" + esc(key) + "'" + (key === salesShippingPackageKeyValue ? " selected" : "") + ">" + esc(salesShippingPackageOptionLabel(row)) + "</option>"; }).join("") + "</select></label>";
