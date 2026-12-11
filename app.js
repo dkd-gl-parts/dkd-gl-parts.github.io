@@ -18476,6 +18476,8 @@ function ensureSalesAccountingExportState() {
 }
 
 function setSalesAccountingExportMessage(message, isError) {
+  var dailyStatus = document.getElementById("sales-accounting-day-message");
+  if (dailyStatus) dailyStatus.textContent = message || "";
   var host = document.getElementById("sales-accounting-export-message");
   if (!host) return;
   host.textContent = message || "";
@@ -18768,7 +18770,7 @@ function renderSalesAccountingExportCandidates() {
 
 function renderSalesAccountingExportHistory() {
   var state = ensureSalesAccountingExportState();
-  var daily = document.getElementById("sales-accounting-day-controls");
+  var daily = document.getElementById("sales-accounting-day-open");
   if (daily) {
     daily.hidden = state.targetSystem !== "hanbaiou";
     var day = document.getElementById("sales-accounting-export-day");

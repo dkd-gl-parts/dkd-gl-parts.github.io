@@ -12963,3 +12963,20 @@ html[data-product-3d-paused] :is(
 }
 #finished-shipment-camera-feedback[data-state="ok"] { background: #12613b; }
 #finished-shipment-camera-feedback[data-state="error"] { background: #9d2424; }
+
+#sales-accounting-day-open { width: auto; padding-inline: 8px; }
+#sales-accounting-day-controls {
+  box-sizing: border-box;
+  width: min(26rem, calc(100vw - 24px));
+  margin: auto;
+  padding: 18px;
+  border: 1px solid #bccbd0;
+  border-radius: 8px;
+  color: #243842;
+  background: #fff;
+}
+#sales-accounting-day-controls:popover-open { display: grid; gap: 12px; }
+#sales-accounting-day-controls::backdrop { background: rgb(23 36 42 / 30%); }
+#sales-accounting-day-controls h4 { margin: 0; }
+.sales-accounting-day-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#sales-accounting-day-message:empty { display: none; }
