@@ -3,6 +3,11 @@
 
   const pageSize = 5;
   const labels = {
+    marketHeading: ["Recycle＋ 最安値（運賃込）", "Recycle+ lowest incl. freight", "Recycle+ 最低价（含运费）"],
+    marketLowest: ["他社最安値（運賃込）", "Lowest offer incl. freight", "其他商家最低价（含运费）"],
+    marketNoOffer: ["比較対象なし", "No comparable offer", "无可比报价"],
+    marketNotChecked: ["未調査", "Not checked", "尚未调查"],
+    marketUnavailable: ["取得できません", "Unavailable", "无法获取"],
     part: ["部品", "Part", "零件"], pricing: ["価格・送料", "Price & shipping", "价格和运费"],
     vehicle: ["車両", "Vehicle", "车辆"], office: ["事業所", "Office", "营业所"], stock: ["在庫", "Inventory", "库存"],
     condition: ["状態・保証", "Condition & warranty", "状态和保修"],
@@ -225,7 +230,7 @@
   const fieldLabel = key => document.documentElement.lang === "ja" ? allFields[key] || key.replace(/^追加[．・]/, "") : key.replace(/^追加[．・]/, "").replace(/_/g, " ");
 
   async function rpc(name, args) {
-    const allowed = name === "read" && args.p_karte && args.p_detail === true && !args.p_product ? canLookup :
+    const allowed = name === "market_price" ? canReadMarket : (name === "lowest_price" || (name === "read" && args.p_karte && args.p_detail === true && !args.p_product)) ? canLookup :
       name === "read_related" ? canReadRelated : canShow;
     if (!allowed()) throw Object.assign(new Error("Access denied"), {code:"42501"});
     const run = epoch;
@@ -323,7 +328,81 @@
     }
   }
 
+  const marketWrap = $("ec-mall-price-summary-wrap");
+  let quote = null;
+
+  function canReadMarket() {
+    return canLookup() && userCompanyCode(userProfile) === "daiko" &&
+      canSeeSalesPrice() && canViewPriceResearchHistory();
+  }
+
+  function marketPart() {
+    const normalize = value => normalizeNumber(value || "").toUpperCase();
+    const parts = [currentProduct.genuine_part_number, currentProduct.genuine_part_number_2]
+      .map(normalize).filter(value => /^[A-Z0-9-]{2,40}$/.test(value));
+    const selected = normalize(selectedPartNumber());
+    return parts.includes(selected) ? selected : parts[0] || "";
+  }
+
+  function showQuote(state, observation, failed = false) {
+    let amount = tr(failed ? "marketUnavailable" : "marketNotChecked");
+    let checked = "";
+    if (observation) {
+      const {minimum_yen:yen, checked_at:date} = observation;
+      if (!date || !Number.isFinite(Date.parse(date)) ||
+          (yen !== null && (!Number.isSafeInteger(yen) || yen < 0))) throw new Error("Invalid observation");
+      amount = yen === null ? tr("marketNoOffer") :
+        new Intl.NumberFormat(document.documentElement.lang || "ja",
+          {style:"currency", currency:"JPY", maximumFractionDigits:0}).format(yen);
+      checked = new Intl.DateTimeFormat(document.documentElement.lang || "ja",
+        {timeZone:"Asia/Tokyo", dateStyle:"short", timeStyle:"short", hourCycle:"h23"}).format(new Date(date));
+    }
+    state.price.textContent = amount;
+    state.info.textContent = [state.part, checked].filter(Boolean).join(" · ");
+  }
+
+  function syncMarket() {
+    const id = marketWrap && market.open && canReadMarket() && currentId();
+    const part = id && marketPart();
+    const key = part && JSON.stringify([id, part, epoch, document.documentElement.lang]);
+    if (quote && (quote.key !== key || quote.actor !== userProfile)) {
+      quote.row.remove();
+      quote.fallback.remove();
+      quote = null;
+    }
+    if (!key) return;
+    if (!quote) {
+      const price = element("div", {className:"ec-mall-detail-price", text:"…"});
+      const info = element("div", {className:"ec-mall-detail-seller", text:part});
+      const row = element("div", {className:"ec-mall-detail-row recycle-market-quote", "aria-live":"polite"},
+        element("div", {className:"ec-mall-detail-type", text:tr("marketHeading")}), price, info);
+      const fallback = element("div", {className:"ec-mall-detail-list"});
+      const state = quote = {key, part, actor:userProfile, price, info, row, fallback};
+      const current = () => state === quote && canReadMarket() && state.actor === userProfile &&
+        market.open && currentId() === id && marketPart() === part;
+      rpc("market_price", {p_oe:part}).then(data => {
+        if (current()) showQuote(state, data);
+      }).catch(error => {
+        if (!current()) return;
+        if (error?.code === "42501" || error?.code === "closed") {
+          state.denied = true;
+          row.remove();
+          fallback.remove();
+        } else showQuote(state, null, true);
+      });
+    }
+    if (quote.denied) return;
+    const list = marketWrap.querySelector(".ec-mall-detail-list") || quote.fallback;
+    if (!list.parentNode) marketWrap.prepend(list);
+    if (quote.row.parentNode !== list) list.prepend(quote.row);
+  }
+
+  market.addEventListener("toggle", syncMarket);
+  if (marketWrap) new MutationObserver(syncMarket).observe(marketWrap, {childList:true});
+  new MutationObserver(syncMarket).observe(document.documentElement, {attributes:true, attributeFilter:["lang"]});
+
   function syncWorkspace(refresh = false) {
+    syncMarket();
     const enabled = canShow();
     const lookupEnabled = canLookup();
     if ((!lookupEnabled && !searchForm.hidden) || (!enabled && !options.hidden)) reset();
@@ -970,6 +1049,32 @@
     body.replaceChildren(element("div", {className:"recycle-karte-detail-layout"}, gallery, record));
     body.parentElement.scrollTop = 0;
     void renderDetailGallery(row, gallery);
+    void addLowestPrice(row.karte_number, summary.children[1]);
+  }
+
+  async function addLowestPrice(number, priceCell) {
+    if (!priceCell || !canLookup() || userCompanyCode(userProfile) !== "daiko") return;
+    let value;
+    try {
+      const observation = await rpc("lowest_price", {p_karte:number});
+      if (!observation) value = tr("marketNotChecked");
+      else {
+        const date = new Intl.DateTimeFormat(document.documentElement.lang || "ja", {
+          timeZone:"Asia/Tokyo", year:"numeric", month:"2-digit", day:"2-digit"
+        }).format(new Date(observation.checked_at));
+        const amount = observation.minimum_yen == null ? tr("marketNoOffer") :
+          new Intl.NumberFormat(document.documentElement.lang || "ja", {
+            style:"currency", currency:"JPY", maximumFractionDigits:0
+          }).format(observation.minimum_yen);
+        value = amount + " · " + date;
+      }
+    } catch (error) {
+      if (error?.code === "42501" || error?.code === "closed") return;
+      value = tr("marketUnavailable");
+    }
+    if (priceCell.isConnected && canLookup() && displayedDetail?.karte_number === number) {
+      priceCell.append(element("dt", {text:tr("marketLowest")}), element("dd", {text:value}));
+    }
   }
 
   function partDetailField(row, keys, name) {

@@ -29,6 +29,8 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
       status:scenario === "suspended" ? "suspended" : "active",
       permission_overrides:{"product_search.view":scenario !== "blocked"}
     };
+    const canSeeSalesPrice = () => true;
+    const canViewPriceResearchHistory = () => true;
     let currentProduct = null;
     const productDkdId = p => p.id;
     const productKindLabel = kind => kind || "";
@@ -58,6 +60,15 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
       auth:{onAuthStateChange(handler) { signedHandler = handler; }},
       async rpc(name, args) {
         rpcCalls.push([name, args]);
+        if (name === "dcats_recycle_karte_market_price") {
+          if (args.p_oe === "TEST-000") return {data:null};
+          if (args.p_oe === "TEST-403") return {error:{code:"42501"}};
+          if (args.p_oe === "TEST-500") return {error:{code:"500"}};
+          return {data:{checked_at:"2026-12-11T20:00:00Z",minimum_yen:args.p_oe === "TEST-111" ? null : 7500}};
+        }
+        if (name === "dcats_recycle_karte_lowest_price") {
+          return {data:{checked_at:"2026-12-11T20:00:00Z",minimum_yen:7500},error:null};
+        }
         if (name.endsWith("_read_related")) return {data:{items:[{karte_number:"00000-000000000022",oe_part_number:"TEST-321",maker_part_number:"M-123"}],total:1,part_match:false},error:null};
         const card = {karte_number:args.p_karte, fields:{
           oe_part_number:{value:"TEST-321"}, part_name:{value:"検証用部品"}, vehicle_model:{value:"長い型式-TEST-123456789012345678901234567890"}
@@ -108,7 +119,10 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
       const modal = page.locator("dialog[open]");
       await modal.getByText("検証用部品", {exact:true}).waitFor();
       assert.ok((await modal.textContent()).includes("00000-000000000022"));
-      assert.deepEqual(await page.evaluate(() => rpcCalls.map(([name]) => name)), ["dcats_recycle_karte_read"]);
+      await modal.getByText("他社最安値（運賃込）", {exact:true}).waitFor();
+      assert.match(await modal.textContent(), /7,500.*2026\/12\/12/);
+      assert.deepEqual(await page.evaluate(() => rpcCalls.map(([name]) => name)),
+        ["dcats_recycle_karte_read","dcats_recycle_karte_lowest_price"]);
       for (const target of [form, modal]) {
         assert.ok(await target.evaluate(el => el.scrollWidth <= el.clientWidth + 1), role + " " + width);
       }
@@ -146,6 +160,30 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
       assert.equal(await number.inputValue(), "");
       assert.equal(await part.inputValue(), "A007TA3491");
 
+      if (role === "sales_staff" || role === "sales_viewer") {
+        const select = oe => page.evaluate(value => {
+          currentProduct = {id:42, genuine_part_number:value};
+          document.getElementById("panel-topbar-title").textContent = value;
+          document.getElementById("sales-conditions-market").open = true;
+        }, oe);
+        const quote = page.locator(".recycle-market-quote");
+        await select("TEST-321");
+        await quote.getByText(/7,500/).waitFor({state:"attached"});
+        assert.match(await quote.textContent(), /TEST-321.*5:00/);
+        await page.evaluate(() => {
+          document.getElementById("ec-mall-price-summary-wrap").innerHTML =
+            '<div class="ec-mall-detail-list"><div class="ec-mall-detail-row">EC</div></div>';
+        });
+        assert.equal(await page.locator(".ec-mall-detail-list .ec-mall-detail-row").count(), 2);
+        for (const [part, label] of [["TEST-000","未調査"],["TEST-111","比較対象なし"],["TEST-500","取得できません"]]) {
+          await select(part);
+          await quote.getByText(label).waitFor({state:"attached"});
+        }
+        await select("TEST-403");
+        await quote.waitFor({state:"detached"});
+        await select("TEST-321");
+        await quote.getByText(/7,500/).waitFor({state:"attached"});
+      }
       await number.fill("23");
       await form.locator('button[type="submit"]').click();
       assert.equal(await part.inputValue(), "");
@@ -154,6 +192,7 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
       await page.evaluate(() => signedHandler("SIGNED_OUT"));
       assert.equal(await form.isVisible(), false);
       assert.equal(await modal.count(), 0);
+      assert.equal(await page.locator(".recycle-market-quote").count(), 0);
     } finally {
       await page.close();
     }
