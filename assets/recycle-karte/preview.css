@@ -413,3 +413,55 @@ html[lang="en"] #screen-search .recycle-karte-sidebar { --recycle-karte-row-heig
 }
 
 .recycle-karte-sidebar-open { padding: 0; border: 0; background: none; color: var(--dcats-link, #315f9f); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+
+#screen-search .sales-conditions-market .ec-mall-detail-list:has(.recycle-market-quote) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 172px), 1fr));
+}
+#screen-search .sales-conditions-market .recycle-market-quote {
+  border-color: #a8d6ca;
+  background: #f2fbf8;
+}
+#screen-search .sales-conditions-market .recycle-market-quote .ec-mall-detail-price {
+  color: #076350;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  #screen-search .sales-conditions-market .ec-mall-detail-list:has(.recycle-market-quote) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #screen-search .sales-conditions-market .ec-mall-detail-list:has(.recycle-market-quote) .ec-mall-detail-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1px;
+  }
+  #screen-search .sales-conditions-market .ec-mall-detail-list:has(.recycle-market-quote) .ec-mall-detail-price {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: left;
+  }
+  #screen-search .sales-conditions-market .ec-mall-detail-list:has(.recycle-market-quote) .ec-mall-detail-seller {
+    grid-row: 3;
+  }
+}
+
+/* On short phones, the open comparison and the sales form share one space. */
+@media (max-width: 600px) and (max-height: 740px) {
+  #screen-search #panel-right:has(> .sales-conditions-market[open] .recycle-market-quote) {
+    padding: 4px 8px;
+    row-gap: 3px;
+  }
+  #screen-search #panel-right:has(> .sales-conditions-market[open] .recycle-market-quote) > :is(section, .recycle-karte-shipping-column) {
+    display: none !important;
+  }
+  #screen-search .sales-conditions-market[open]:has(.recycle-market-quote) > summary::after {
+    content: " · Back to sales terms";
+    color: #185497;
+  }
+  :lang(ja) #screen-search .sales-conditions-market[open]:has(.recycle-market-quote) > summary::after {
+    content: " · 販売条件に戻る";
+  }
+  :lang(zh) #screen-search .sales-conditions-market[open]:has(.recycle-market-quote) > summary::after {
+    content: " · 返回销售条件";
+  }
+}
