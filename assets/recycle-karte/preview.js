@@ -3,6 +3,10 @@
 
   const pageSize = 5;
   const labels = {
+    marketLowest: ["他社最安値（運賃込）", "Lowest offer incl. freight", "其他商家最低价（含运费）"],
+    marketNoOffer: ["比較対象なし", "No comparable offer", "无可比报价"],
+    marketNotChecked: ["未調査", "Not checked", "尚未调查"],
+    marketUnavailable: ["取得できません", "Unavailable", "无法获取"],
     part: ["部品", "Part", "零件"], pricing: ["価格・送料", "Price & shipping", "价格和运费"],
     vehicle: ["車両", "Vehicle", "车辆"], office: ["事業所", "Office", "营业所"], stock: ["在庫", "Inventory", "库存"],
     condition: ["状態・保証", "Condition & warranty", "状态和保修"],
@@ -225,7 +229,7 @@
   const fieldLabel = key => document.documentElement.lang === "ja" ? allFields[key] || key.replace(/^追加[．・]/, "") : key.replace(/^追加[．・]/, "").replace(/_/g, " ");
 
   async function rpc(name, args) {
-    const allowed = name === "read" && args.p_karte && args.p_detail === true && !args.p_product ? canLookup :
+    const allowed = (name === "lowest_price" || (name === "read" && args.p_karte && args.p_detail === true && !args.p_product)) ? canLookup :
       name === "read_related" ? canReadRelated : canShow;
     if (!allowed()) throw Object.assign(new Error("Access denied"), {code:"42501"});
     const run = epoch;
@@ -970,6 +974,32 @@
     body.replaceChildren(element("div", {className:"recycle-karte-detail-layout"}, gallery, record));
     body.parentElement.scrollTop = 0;
     void renderDetailGallery(row, gallery);
+    void addLowestPrice(row.karte_number, summary.children[1]);
+  }
+
+  async function addLowestPrice(number, priceCell) {
+    if (!priceCell || !canLookup() || userCompanyCode(userProfile) !== "daiko") return;
+    let value;
+    try {
+      const observation = await rpc("lowest_price", {p_karte:number});
+      if (!observation) value = tr("marketNotChecked");
+      else {
+        const date = new Intl.DateTimeFormat(document.documentElement.lang || "ja", {
+          timeZone:"Asia/Tokyo", year:"numeric", month:"2-digit", day:"2-digit"
+        }).format(new Date(observation.checked_at));
+        const amount = observation.minimum_yen == null ? tr("marketNoOffer") :
+          new Intl.NumberFormat(document.documentElement.lang || "ja", {
+            style:"currency", currency:"JPY", maximumFractionDigits:0
+          }).format(observation.minimum_yen);
+        value = amount + " · " + date;
+      }
+    } catch (error) {
+      if (error?.code === "42501" || error?.code === "closed") return;
+      value = tr("marketUnavailable");
+    }
+    if (priceCell.isConnected && canLookup() && displayedDetail?.karte_number === number) {
+      priceCell.append(element("dt", {text:tr("marketLowest")}), element("dd", {text:value}));
+    }
   }
 
   function partDetailField(row, keys, name) {
