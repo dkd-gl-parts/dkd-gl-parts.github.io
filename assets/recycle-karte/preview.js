@@ -3,8 +3,6 @@
 
   const pageSize = 5;
   const labels = {
-    marketMore: ["ほか{n}社", "+{n} more", "另有{n}家"],
-    marketSellers: ["最安値の出品者", "Sellers at this price", "最低价卖家"],
     marketHeading: ["Recycle＋ 最安値（運賃込）", "Recycle+ lowest incl. freight", "Recycle+ 最低价（含运费）"],
     marketLowest: ["他社最安値（運賃込）", "Lowest offer incl. freight", "其他商家最低价（含运费）"],
     marketNoOffer: ["比較対象なし", "No comparable offer", "无可比报价"],
@@ -361,19 +359,9 @@
     }
     state.price.textContent = amount;
     state.meta.textContent = checked;
-    const names = observation?.minimum_yen != null && Array.isArray(observation.sellers) ?
-      [...new Set(observation.sellers.filter(s => typeof s === "string" && s.trim()))] : [];
-    state.info.textContent = names[0] || "";
-    if (names.length > 1) {
-      const id = "recycle-market-sellers";
-      const label = tr("marketSellers");
-      state.info.append(" ", element("button", {type:"button", className:"recycle-market-more",
-        popovertarget:id, text:tr("marketMore").replace("{n}", String(names.length - 1))}),
-        element("div", {id, popover:"auto", role:"dialog", "aria-label":label},
-          element("strong", {text:label}),
-          element("ul", {}, ...names.map(text => element("li", {text}))),
-          element("button", {type:"button", popovertarget:id, popovertargetaction:"hide", text:tr("close")})));
-    }
+    const seller = observation?.minimum_yen != null && Array.isArray(observation.sellers) ?
+      observation.sellers[0] : null;
+    state.info.textContent = typeof seller === "string" ? seller : "";
   }
 
   function syncMarket() {
