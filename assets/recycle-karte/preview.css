@@ -475,3 +475,22 @@ html[lang="en"] #screen-search .recycle-karte-sidebar { --recycle-karte-row-heig
     display: none;
   }
 }
+
+#screen-search .sales-conditions-market .ec-mall-detail-row {
+  align-content: stretch;
+  grid-template-rows: auto 1fr auto;
+}
+#screen-search .sales-conditions-market .ec-mall-detail-meta {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  align-self: end;
+  margin-top: 0;
+  color: #485971;
+}
+#screen-search .sales-conditions-market .ec-mall-detail-seller { align-self: start; }
+@media (max-width: 600px) {
+  #screen-search .sales-conditions-market .ec-mall-detail-list:has(.recycle-market-quote) .ec-mall-detail-row {
+    grid-template-rows: auto auto 1fr auto;
+  }
+  #screen-search .sales-conditions-market .ec-mall-detail-list:has(.recycle-market-quote) .ec-mall-detail-meta { grid-row: 4; }
+}
