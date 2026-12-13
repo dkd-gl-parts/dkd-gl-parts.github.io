@@ -21633,7 +21633,7 @@ function shippingDocumentShipmentDocumentsHtml(order) {
       numberAction: order.core_return_required && returnMethod === "handwritten" && !returnPrintBusy ? "return" : "",
       number: waybill.tracking_number,
       state: returnState, ready: !!order.core_return_required,
-      actions: order.core_return_required ? (returnMethod === "dot_matrix" ? "<button type='button' class='primary' data-shipping-document-return-print" + (returnCanPrint ? "" : " disabled") + ">" + (returnDone && returnDone === returnSheets.length ? esc(t("shipping_sheet_reissue")) : esc(t("shipping_sheet_open"))) + "</button>" : "<button type='button' class='primary' data-shipping-document-handwritten='return_waybill'" + (returnCanHandwrite ? "" : " disabled") + ">手書き内容を表示（" + returnWaybillCopyCount + "枚）</button>") + "<button type='button' data-shipping-document-open-settings='return'>" + esc(t("shipping_document_return_settings")) + "</button>" : "<span class='shipping-document-no-action'>発行不要</span>"
+      actions: order.core_return_required ? (returnMethod === "dot_matrix" ? "<button type='button' class='primary' data-shipping-document-return-print" + (returnCanPrint ? "" : " disabled") + ">" + (returnDone && (returnDone === returnSheets.length || order.status === "shipped") ? esc(t("shipping_sheet_reissue")) : esc(t("shipping_sheet_open"))) + "</button>" : "<button type='button' class='primary' data-shipping-document-handwritten='return_waybill'" + (returnCanHandwrite ? "" : " disabled") + ">手書き内容を表示（" + returnWaybillCopyCount + "枚）</button>") + "<button type='button' data-shipping-document-open-settings='return'>" + esc(t("shipping_document_return_settings")) + "</button>" : "<span class='shipping-document-no-action'>発行不要</span>"
     }
   ];
   return "<section class='shipping-document-section shipping-document-required-documents'><div class='shipping-document-section-head'><div><h3>帳票の状態と発行</h3><p>" + esc(t("shipping_document_issuance_guidance")) + "</p></div><span class='shipping-document-ready-state " + (documentsPrinted ? "ready" : "pending") + "'>" + esc(documentsPrinted ? "印刷済み" : "未印刷 " + pendingDocumentCount + "件") + "</span></div>" +
@@ -23155,7 +23155,7 @@ function bindShippingDocumentReturnSheet(form, order) {
     var state = returnPrinterSetupState();
     var canCheck = state === "unpaired" && returnLocalCheckCurrent(returnLocalCheck) && !!returnLocalCheck.id;
     var verifying = !!(returnLocalCheck && returnLocalCheck.onPrintReady);
-    var blockedJob = sheets.some(function(s) { return s.job && ["queued", "claimed"].includes(s.job.status); });
+    var blockedJob = shippingDocumentReturnSheets(order).some(function(s) { return s.job && ["queued", "claimed"].includes(s.job.status); });
     if (!sameNumber && number && !browser && state !== "ready" && !canCheck) {
       message = t(verifying || state === "waiting" ? "local_print_waiting" : "printer_pc_check_settings");
     }
