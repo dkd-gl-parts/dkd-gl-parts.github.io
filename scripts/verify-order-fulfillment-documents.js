@@ -1147,11 +1147,11 @@ for (const fragment of [
 ]) requireFragment(i18n, fragment, `B2 reissue translation is missing: ${fragment}`);
 
 for (const fragment of [
-  'content="v1.1.1461"',
-  'styles.css?v=1.1.1461',
-  'app.js?v=1.1.1461'
+  'content="v1.1.1462"',
+  'styles.css?v=1.1.1462',
+  'app.js?v=1.1.1462'
 ]) requireFragment(html, fragment);
-requireFragment(source, 'var APP_VERSION       = "v1.1.1461"');
+requireFragment(source, 'var APP_VERSION       = "v1.1.1462"');
 requireFragment(source, 'sales_management_registered: "売上登録済"');
 requireFragment(source, 'sales_management_unknown: "売上確認不可"');
 
@@ -1274,6 +1274,13 @@ async function verifyRevisedDispatchPreview() {
   const job = {document_type:'dispatch', status:'cancelled', last_error:'受注修正のため再発行が必要です。'};
   const order = {cancellation_flow:'before_picking', print_jobs:[job]};
   assert.equal(ctx.shippingDocumentPrintJob(order, 'dispatch'), null);
+  const warranty = {...job, document_type:'warranty', printed_at:'2026-12-11T05:37:02Z'};
+  const display = (row, extra={}) => ctx.shippingDocumentPrintJob({print_jobs:[row], ...extra}, 'warranty');
+  assert.equal(display(warranty).status, 'printed');
+  assert.equal(warranty.status, 'cancelled');
+  assert.equal(display({...warranty,printed_at:null}), null);
+  assert.equal(display({...warranty,last_error:'other'}).status, 'cancelled');
+  assert.equal(display(warranty,{status:'cancelled'}).status, 'cancelled');
   assert.equal(ctx.shippingDocumentPrintJob({...order,cancellation_flow:'after_picking'}, 'dispatch'), job);
   assert.equal(ctx.shippingDocumentPrintJob({...order,print_jobs:[{...job,last_error:'other'}]}, 'dispatch').status, 'cancelled');
 }

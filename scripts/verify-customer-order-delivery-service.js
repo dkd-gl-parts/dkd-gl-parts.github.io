@@ -121,8 +121,8 @@ assert(salesOrderScheduleUi.includes('typeof salesOrderCanRevise !== "function" 
 assert(salesOrderScheduleUi.includes('sb.rpc("update_sales_order_scheduled_shipping_date"'), "shipping-date changes must use the guarded server RPC");
 assert(salesOrderScheduleUi.includes("target_scheduled_shipping_date: shippingDate") && salesOrderScheduleUi.includes("target_expected_version: order.version"), "shipping-date updates must send the date and optimistic-lock version");
 assert(salesOrderScheduleUi.includes("shippingDate < today"), "the frontend must reject past shipping dates before calling the server");
-assert(salesOrderScheduleUi.includes('t("sales_order_shipping_date_updated")'), "shipping-date changes must show the translated reissue warning");
-assert(source.includes('sales_order_shipping_date_updated: "発送予定日を変更しました。B2 CSVと帳票は変更後の日付で再発行してください。"'), "Japanese shipping-date confirmation must require outbound artifact reissue");
+assert(salesOrderScheduleUi.includes('t("sales_order_shipping_date_updated")'), "shipping-date changes must show the translated confirmation");
+assert(source.includes('sales_order_shipping_date_updated: "発送予定日を変更しました。"'), "Japanese shipping-date confirmation must not require outbound artifact reissue");
 assert(source.includes("salesOrderShippingScheduleHtml(order)"), "sales-order detail must render the shipping-date editor with delivery details");
 const salesOrderDetail = sourceBetween("function renderSalesOrderDetail", "async function openSalesOrderSerialWarranty");
 assert(salesOrderDetail.indexOf("salesOrderDestinationHtml(address)") < salesOrderDetail.indexOf('"<dl>" + deliveryFacts'), "the destination must precede the outbound shipping facts");
