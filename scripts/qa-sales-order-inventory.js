@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=36#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=37#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=36#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=37#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -442,7 +442,7 @@ async function verifyBrowserReturnSheet(browser, output) {
   for(const match of source.matchAll(/^    (browser_(?:rotation_\w+|sheet_(?:print|close|confirm|hint|test_hint))): ("(?:[^"\\]|\\.)*"),?$/gm)){
     if(!(match[1] in labels))labels[match[1]]=JSON.parse(match[2]);
   }
-  const names=new Set(["returnSheetPrintMethod","shippingDocumentReturnPrintHtml","bindReturnPrinterEditor","browserReturnPrinterKey","browserReturnPrinterName","browserReturnPrinterRegistrationHtml","bindBrowserReturnPrinterRegistration","returnPrinterEditorHtml","returnPrinterSetupHtml","openShippingDocumentSettings","renderShippingDocumentSettingsOverlay","bindPreviousReturnReceipt","drawBrowserReturnSheet","bindBrowserReturnOrientation","openBrowserReturnSheet","openBrowserReturnTestSheet","shippingReturnIssueNotice","shippingReturnHandwrittenComplete","shippingDocumentReturnSheetForm","bindShippingDocumentReturnSheet","shippingDocumentReturnSheetNumber"]);
+  const names=new Set(["returnSheetPrintMethod","shippingDocumentReturnPrintHtml","bindReturnPrinterEditor","browserReturnPrinterKey","browserReturnPrinterName","browserReturnPrinterRegistrationHtml","bindBrowserReturnPrinterRegistration","returnPrinterEditorHtml","returnPrinterSetupHtml","openShippingDocumentSettings","renderShippingDocumentSettingsOverlay","bindPreviousReturnReceipt","drawBrowserReturnSheet","bindBrowserReturnOrientation","openBrowserReturnSheet","openBrowserReturnTestSheet","shippingReturnEligibleSheets","shippingReturnIssueNotice","shippingReturnHandwrittenComplete","shippingDocumentReturnSheetForm","bindShippingDocumentReturnSheet","shippingDocumentReturnSheetNumber"]);
   const selected=acorn.parse(source,{ecmaVersion:"latest"}).body.filter(n=>n.type==="FunctionDeclaration"&&names.has(n.id.name));
   assert.equal(selected.length,names.size);
   const context=await browser.newContext({viewport:{width:1024,height:600}});
@@ -650,7 +650,7 @@ async function verifyReturnPrinterSetup(browser, output) {
   const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const overlay = html.match(/<div class="form-overlay" id="shipping-document-settings-overlay"[\s\S]*?\n<\/div>/)[0];
-  const functions = new Set(["openShippingWaybillEntry","shippingDocumentOutboundWaybillHtml","saveShippingDocumentOutboundWaybill","saveShippingDocumentReturnWaybill","shippingDocumentWaybillNumberIsValid","shippingDocumentWaybillDigits","returnSheetPrintMethod","shippingDocumentReturnPrintHtml","browserReturnPrinterKey","browserReturnPrinterName","browserReturnPrinterRegistrationHtml","bindBrowserReturnPrinterRegistration","returnLocalCheckCurrent", "returnPrinterSetupState", "shippingReturnIssueNotice", "shippingReturnHandwrittenComplete", "refreshReturnPrinterSetup", "returnPrinterSetupHtml",
+  const functions = new Set(["openShippingWaybillEntry","shippingDocumentOutboundWaybillHtml","saveShippingDocumentOutboundWaybill","saveShippingDocumentReturnWaybill","shippingDocumentWaybillNumberIsValid","shippingDocumentWaybillDigits","returnSheetPrintMethod","shippingDocumentReturnPrintHtml","browserReturnPrinterKey","browserReturnPrinterName","browserReturnPrinterRegistrationHtml","bindBrowserReturnPrinterRegistration","returnLocalCheckCurrent", "returnPrinterSetupState", "shippingReturnEligibleSheets","shippingReturnIssueNotice", "shippingReturnHandwrittenComplete", "refreshReturnPrinterSetup", "returnPrinterSetupHtml",
     "shippingDocumentReturnSheetNumber", "shippingDocumentReturnSheetForm", "bindShippingDocumentReturnSheet", "returnPrinterEditorHtml", "bindReturnPrinterEditor", "refreshReturnPrinterEditor", "shippingDocumentReturnWaybillHtml", "bindShippingDocumentSettingsActions", "pollReturnLocalCheck", "openShippingDocumentSettings", "renderShippingDocumentSettingsOverlay", "bindPreviousReturnReceipt", "clearReturnLocalCheck"]);
   const statements = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && functions.has(n.id.name));
   assert.equal(statements.length, functions.size);
@@ -911,10 +911,20 @@ async function verifyReturnPrinterSetup(browser, output) {
           return rpc(name,args);
         };
         window.salesOrderPrintJobStatusLabel=()=>"印刷済み";
+        testOrder.status="shipped";
+        salesOrderDispatch=()=>({id:3,status:"shipped"});
         const previousSheets=shippingDocumentReturnSheets;
-        shippingDocumentReturnSheets=order=>previousSheets(order).map(s=>({...s,job:{id:77,return_unit_id:1,status:"printed",return_sheet_tracking:"12345678901"}}));
+        shippingDocumentReturnSheets=order=>previousSheets(order).map(s=>({...s,unit:{...s.unit,status:"awaiting_return",return_tracking_number:"12345678901"},job:{id:77,return_unit_id:1,status:"printed",return_sheet_tracking:"12345678901"}}));
         openShippingDocumentSettings("return_print");
       });
+      await page.locator("#shipping-return-sheet-form").waitFor();
+      assert.match(await page.locator("#shipping-document-settings-title").innerText(),/再発行/);
+      assert.equal(await page.evaluate(()=>{
+        const sheet=shippingDocumentReturnSheets(testOrder)[0];
+        const received={...sheet,unit:{...sheet.unit,received_at:"2026-01-01"}};
+        return shippingReturnEligibleSheets(testOrder,[sheet,received,{...sheet,job:null},{...sheet,job:{...sheet.job,status:"claimed"}}]).length;
+      }),1);
+      await page.screenshot({path:path.join(output,"shipped-reissue-"+width+".png")});
       const receiptPanel=page.locator(".return-receipt-review");
       await barcode.waitFor();
       assert.equal(await direct.getAttribute("data-method"),"direct");

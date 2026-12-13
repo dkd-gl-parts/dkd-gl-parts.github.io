@@ -326,6 +326,10 @@ var TRANSLATIONS = {
     shipping_document_temporary_settings: "今回の設定",
     shipping_document_return_settings: "返送方法設定",
     shipping_sheet_open: "印刷（1枚）",
+    shipping_sheet_reissue: "再発行（1枚）",
+    shipping_sheet_reissue_title: "コア返却用複写伝票の再発行",
+    shipping_sheet_reissue_hint: "新しい用紙の送り状番号を読み取ってください。",
+    shipping_sheet_not_eligible: "出荷後は、返却待ちで印刷済みの商品だけ再発行できます。",
     shipping_sheet_title: "コア返却用複写伝票の印刷",
     shipping_sheet_unit: "印刷する商品",
     shipping_sheet_number: "用紙の送り状番号（11桁または12桁）",
@@ -3452,6 +3456,10 @@ var TRANSLATIONS = {
     shipping_document_temporary_settings: "This Issuance",
     shipping_document_return_settings: "Return Method Settings",
     shipping_sheet_open: "Print one slip",
+    shipping_sheet_reissue: "Reissue one slip",
+    shipping_sheet_reissue_title: "Reissue a core return slip",
+    shipping_sheet_reissue_hint: "Scan the number on a new slip.",
+    shipping_sheet_not_eligible: "Only printed slips for items awaiting return can be reissued after shipment.",
     shipping_sheet_title: "Print a core return slip",
     shipping_sheet_unit: "Item to print",
     shipping_sheet_number: "Number on the slip (11 or 12 digits)",
@@ -6522,6 +6530,10 @@ var TRANSLATIONS = {
     shipping_document_temporary_settings: "本次设置",
     shipping_document_return_settings: "返送方式设置",
     shipping_sheet_open: "打印（1张）",
+    shipping_sheet_reissue: "重新打印（1张）",
+    shipping_sheet_reissue_title: "补发旧件返送运单",
+    shipping_sheet_reissue_hint: "请扫描新运单上的号码。",
+    shipping_sheet_not_eligible: "发货后仅可补发已打印且尚待返还的商品运单。",
     shipping_sheet_title: "打印旧件返送运单",
     shipping_sheet_unit: "要打印的商品",
     shipping_sheet_number: "纸质运单号（11或12位）",
@@ -9508,7 +9520,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1460";
+var APP_VERSION       = "v1.1.1461";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -21621,7 +21633,7 @@ function shippingDocumentShipmentDocumentsHtml(order) {
       numberAction: order.core_return_required && returnMethod === "handwritten" && !returnPrintBusy ? "return" : "",
       number: waybill.tracking_number,
       state: returnState, ready: !!order.core_return_required,
-      actions: order.core_return_required ? (returnMethod === "dot_matrix" ? "<button type='button' class='primary' data-shipping-document-return-print" + (returnCanPrint ? "" : " disabled") + ">" + esc(t("shipping_sheet_open")) + "</button>" : "<button type='button' class='primary' data-shipping-document-handwritten='return_waybill'" + (returnCanHandwrite ? "" : " disabled") + ">手書き内容を表示（" + returnWaybillCopyCount + "枚）</button>") + "<button type='button' data-shipping-document-open-settings='return'>" + esc(t("shipping_document_return_settings")) + "</button>" : "<span class='shipping-document-no-action'>発行不要</span>"
+      actions: order.core_return_required ? (returnMethod === "dot_matrix" ? "<button type='button' class='primary' data-shipping-document-return-print" + (returnCanPrint ? "" : " disabled") + ">" + (returnDone && (returnDone === returnSheets.length || order.status === "shipped") ? esc(t("shipping_sheet_reissue")) : esc(t("shipping_sheet_open"))) + "</button>" : "<button type='button' class='primary' data-shipping-document-handwritten='return_waybill'" + (returnCanHandwrite ? "" : " disabled") + ">手書き内容を表示（" + returnWaybillCopyCount + "枚）</button>") + "<button type='button' data-shipping-document-open-settings='return'>" + esc(t("shipping_document_return_settings")) + "</button>" : "<span class='shipping-document-no-action'>発行不要</span>"
     }
   ];
   return "<section class='shipping-document-section shipping-document-required-documents'><div class='shipping-document-section-head'><div><h3>帳票の状態と発行</h3><p>" + esc(t("shipping_document_issuance_guidance")) + "</p></div><span class='shipping-document-ready-state " + (documentsPrinted ? "ready" : "pending") + "'>" + esc(documentsPrinted ? "印刷済み" : "未印刷 " + pendingDocumentCount + "件") + "</span></div>" +
@@ -22178,8 +22190,8 @@ function renderShippingDocumentSettingsOverlay() {
     description.textContent = "" + (order.order_number || ("注文 " + order.id)) + " / 運送会社と作成方法を選びます。";
     content.innerHTML = shippingDocumentOutboundWaybillHtml(order);
   } else if (mode === "return_print") {
-    title.textContent = t("shipping_sheet_title");
-    description.textContent = (order.order_number || order.id) + " / " + t("shipping_sheet_hint");
+    title.textContent = t(order.status === "shipped" ? "shipping_sheet_reissue_title" : "shipping_sheet_title");
+    description.textContent = (order.order_number || order.id) + " / " + t(order.status === "shipped" ? "shipping_sheet_reissue_hint" : "shipping_sheet_hint");
     content.innerHTML = shippingDocumentReturnPrintHtml(order);
   } else if (mode === "return") {
     title.textContent = "返送方法設定";
@@ -23063,13 +23075,28 @@ function shippingReturnHandwrittenComplete(waybill) {
   return !!waybill && waybill.handling_method === "handwritten" && (waybill.status === "printed" || !!waybill.handwritten_completed_at);
 }
 
+function shippingReturnEligibleSheets(order, sheets) {
+  var dispatch = salesOrderDispatch(order);
+  if (order.status !== "shipped" && (!dispatch || dispatch.status !== "shipped")) return sheets;
+  if (order.status !== "shipped" || !dispatch || dispatch.status !== "shipped") return [];
+  return sheets.filter(function(sheet) {
+    var unit = sheet.unit;
+    var job = sheet.job;
+    return unit.status === "awaiting_return" && !unit.received_at &&
+      job && job.status === "printed" && String(job.return_unit_id) === String(unit.id) &&
+      !!unit.return_tracking_number && job.return_sheet_tracking === unit.return_tracking_number;
+  });
+}
+
 function shippingReturnIssueNotice(order, sheets) {
   var waybill = order.return_waybill;
   var dispatch = salesOrderDispatch(order);
   var closed = { shipped: "browser_sheet_shipped", completed: "browser_sheet_closed", cancelled: "browser_sheet_cancelled" }[order.status];
   if (!closed && dispatch && dispatch.status === "shipped") closed = "browser_sheet_shipped";
   var notes = [];
-  if (closed) notes.push(t(closed));
+  var reissue = closed === "browser_sheet_shipped" && waybill && waybill.handling_method === "dot_matrix";
+  if (reissue && !sheets.length) return t("shipping_sheet_not_eligible");
+  if (closed && !reissue) notes.push(t(closed));
   if (shippingReturnHandwrittenComplete(waybill)) notes.push(t("browser_sheet_hand_done"));
   if (notes.length) return notes.join(" ");
   if (!dispatch || dispatch.status === "cancelled") return t("browser_sheet_dispatch");
@@ -23085,7 +23112,7 @@ function shippingDocumentReturnPrintHtml(order) {
 }
 
 function shippingDocumentReturnSheetForm(order, collapsible) {
-  var sheets = shippingDocumentReturnSheets(order);
+  var sheets = shippingReturnEligibleSheets(order, shippingDocumentReturnSheets(order));
   var notice = shippingReturnIssueNotice(order, sheets);
   if (notice) return "<p class='return-issue-notice'>" + esc(notice) + "</p>";
   var next = sheets.find(function(sheet) { return !sheet.job; }) || sheets[0];
@@ -23108,7 +23135,7 @@ function bindShippingDocumentReturnSheet(form, order) {
   var review = form.querySelector("[data-sheet-review]");
   var submit = form.querySelector("button[type=submit]");
   var carrier = order.return_waybill.carrier_code;
-  var sheets = shippingDocumentReturnSheets(order);
+  var sheets = shippingReturnEligibleSheets(order, shippingDocumentReturnSheets(order));
   function selected() { return sheets.find(function(sheet) { return String(sheet.unit.id) === unit.value; }); }
   function update() {
     var sheet = selected();
@@ -23128,7 +23155,7 @@ function bindShippingDocumentReturnSheet(form, order) {
     var state = returnPrinterSetupState();
     var canCheck = state === "unpaired" && returnLocalCheckCurrent(returnLocalCheck) && !!returnLocalCheck.id;
     var verifying = !!(returnLocalCheck && returnLocalCheck.onPrintReady);
-    var blockedJob = sheets.some(function(s) { return s.job && ["queued", "claimed"].includes(s.job.status); });
+    var blockedJob = shippingDocumentReturnSheets(order).some(function(s) { return s.job && ["queued", "claimed"].includes(s.job.status); });
     if (!sameNumber && number && !browser && state !== "ready" && !canCheck) {
       message = t(verifying || state === "waiting" ? "local_print_waiting" : "printer_pc_check_settings");
     }
