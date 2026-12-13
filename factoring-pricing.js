@@ -21,7 +21,7 @@
     result.rounding_unit_jpy = unit;
     return result;
   }
-  function calculate(base, settings) {
+  function priceParts(base, settings) {
     var s = normalize(settings);
     if (base == null || String(base).trim() === "" || Number(base) === 0) return null;
     if (!/^\d+$/.test(String(base)) || !Number.isSafeInteger(Number(base)) || Number(base) < 1 || Number(base) > 2147483647) throw new Error("売値区分1は1円以上の整数で入力してください。");
@@ -35,7 +35,20 @@
       return Number(result);
     }
     var trade = rounded(tradeDenominator), market = rounded(marketDenominator);
-    return { trade_price_jpy: trade, marketplace_price_jpy: market, sales_price_jpy: Math.max(trade, market) };
+    return { numerator: numerator, tradeDenominator: tradeDenominator, marketDenominator: marketDenominator,
+      result: { trade_price_jpy: trade, marketplace_price_jpy: market, sales_price_jpy: Math.max(trade, market) } };
+  }
+  function calculate(base, settings) {
+    var parts = priceParts(base, settings);
+    return parts ? parts.result : null;
+  }
+  // Show whole yen and up to four decimal places. The ceiling uses the exact fraction.
+  function decimalYen(numerator, denominator) {
+    var whole = (numerator / denominator).toLocaleString("ja-JP");
+    var fraction = String(numerator % denominator * 10000n / denominator).padStart(4, "0");
+    var more = numerator * 10000n % denominator !== 0n;
+    if (!more) fraction = fraction.replace(/0+$/, "");
+    return "¥" + whole + (fraction ? "." + fraction : "") + (more ? "…" : "");
   }
   function createController(options) {
     var doc = options.document, state = { epoch: 0, owner: "", settings: null, busy: false, pending: null, dirty: false, retry: false };
@@ -75,11 +88,63 @@
       if (!state.settings || !current(state.epoch, state.owner)) return null;
       try { return calculate(base, readFields()); } catch (_) { return null; }
     }
+    function wording(ja, en, zh) {
+      var lang = doc.documentElement.lang || "ja";
+      return lang.startsWith("en") ? en : lang.startsWith("zh") ? zh : ja;
+    }
+    function explain() {
+      if (!current(state.epoch, state.owner) || !el("explanation")) return;
+      var base = options.base(), settings, math, yen = options.yen, tr = wording;
+      if (state.settings) {
+        try { settings = readFields(); math = priceParts(base, settings); } catch (_) { math = null; }
+      }
+      var result = math && math.result;
+      var fixed = typeof salesFixedState !== "undefined" && salesFixedState ? String(salesFixedState.draft[CODE] || "").trim() : "";
+      var valid = /^[0-9]+$/.test(fixed) && Number(fixed) > 0 && Number(fixed) <= 2147483647;
+      function set(name, value) { el(name).textContent = value; }
+      function step(name, label, value, math) {
+        set(name + "-label", label); set(name + "-value", value); set(name + "-math", math);
+      }
+      set("explanation-title", "Recycle＋ " + tr("計算根拠", "Price breakdown", "计算依据"));
+      set("dismiss", tr("閉じる", "Close", "关闭"));
+      el("steps").hidden = !result;
+      var none = tr("売値区分1と計算条件を確認してください。", "Check class 1 and the calculation settings.", "请检查售价分类1和计算条件。");
+      set("method", none);
+      if (result) {
+        var unit = yen(settings.rounding_unit_jpy);
+        var factor = settings.factoring_rate_percent + "%", fee = settings.sales_fee_rate_percent + "%";
+        var tax = settings.tax_rate_percent + "%", allocation = settings.shipping_allocation_rate_percent + "%";
+        var basis = decimalYen(math.numerator, 1000000000000n);
+        var trade = yen(result.trade_price_jpy), market = yen(result.marketplace_price_jpy);
+        set("method", tr("決済手数料 " + factor + " は税抜取引額、MP販売手数料 " + fee + " は税込商品額（税率 " + tax + "）に対して計算します。各価格は" + unit + "単位で切り上げます。",
+          "Payment fee on pre-tax sales, MP fee on tax-inclusive goods. Round each price up to " + unit + ".",
+          "结算手续费按未税交易额、MP销售手续费按含税商品额计算。各价格向上取整至" + unit + "。"));
+        step("basis", tr("売値区分1 ＋ 送料配賦分", "Class 1 + shipping allocation", "售价分类1 + 运费分摊"), basis,
+          yen(Number(base)) + " × (1 + " + allocation + ")");
+        step("trade", tr("業販", "Wholesale", "批发"), trade,
+          basis + " ÷ (1 − " + factor + ") = " + decimalYen(math.numerator, math.tradeDenominator) + " → " + trade);
+        step("market", tr("モール（MP）", "Marketplace (MP)", "商城（MP）"), market,
+          basis + " ÷ (1 − " + factor + " − " + fee + " × (1 + " + tax + ")) = " + decimalYen(math.numerator, math.marketDenominator) + " → " + market);
+        step("auto", tr("自動計算額", "Automatic price", "自动计算价格"), yen(result.sales_price_jpy),
+          tr("業販とモールの高い方を採用します。", "Use the higher of the two prices.", "取两者中较高的价格。") +
+          (state.dirty || state.pending ? tr("（未保存の試算）", " (Unsaved preview)", "（未保存）") : ""));
+      }
+      var selected = fixed ? (valid ? yen(Number(fixed)) : "—") : result ? yen(result.sales_price_jpy) : "—";
+      set("adopted", tr("販売価格（税抜）", "Price before tax", "未税售价") + "  " + selected);
+      set("reason", fixed ? (valid ? tr("指定額を優先します。空欄に戻すと自動計算になります。", "Fixed price takes priority. Clear it for automatic pricing.", "优先使用指定价格，清空后恢复自动计算。")
+        : tr("指定額を正しい整数で入力してください。", "Enter a valid fixed price.", "请输入有效的整数。"))
+        : result ? tr("指定額がないため、自動計算額を使います。", "No fixed price. Using automatic pricing.", "未指定价格，采用自动计算价格。") : "");
+      if (!el("explanation").open) el("explanation").showModal();
+      el("explanation-title").focus();
+    }
     function syncPreview() {
       var result = preview(options.base());
+      if (result && el("summary")) el("summary").textContent =
+        wording("業販 ", "Wholesale ", "批发 ") + options.yen(result.trade_price_jpy) + " ／ MP " + options.yen(result.marketplace_price_jpy) +
+        wording(" → 自動 ", " → Auto ", " → 自动 ") + options.yen(result.sales_price_jpy);
       if (el("breakdown")) el("breakdown").textContent = result
-        ? "業販 " + options.yen(result.trade_price_jpy) + " ／ モール " + options.yen(result.marketplace_price_jpy) + " → 共通単価 " + options.yen(result.sales_price_jpy) + (state.dirty ? "（未保存の試算）" : "")
-        : "売値区分1と有効な計算条件がそろうと、共通単価を表示します。";
+        ? "業販 " + options.yen(result.trade_price_jpy) + " ／ モール " + options.yen(result.marketplace_price_jpy) + " → 自動計算額 " + options.yen(result.sales_price_jpy) + (state.dirty ? "（未保存の試算）" : "")
+        : "売値区分1と有効な計算条件がそろうと、自動計算額を表示します。";
     }
     function refresh() {
       syncPreview(); controls(); options.changed();
@@ -156,6 +221,15 @@
       el("save").addEventListener("click", save); el("reload").addEventListener("click", load);
       el("receipt").addEventListener("click", receipt);
       el("retry").addEventListener("click", function () { if (state.retry) sendPending(); });
+      if (el("explanation")) {
+        doc.getElementById("sales-rank-preview").addEventListener("click", function (event) {
+          if (event.target === el("explain")) explain();
+        });
+        el("dismiss").addEventListener("click", function () { el("explanation").close(); });
+        el("explanation").addEventListener("keydown", function (event) {
+          if (event.key === "Escape") event.stopPropagation();
+        });
+      }
       if (el("open")) el("open").addEventListener("click", showConditions);
       if (el("close")) el("close").addEventListener("click", hideConditions);
       if (el("dialog")) {
@@ -199,6 +273,7 @@
       state.epoch++; state.settings = null; state.owner = ""; state.busy = false; state.pending = null; state.dirty = false; state.retry = false;
       fields(null); if (el("pricing-panel")) el("pricing-panel").hidden = true; message("");
       if (el("dialog") && el("dialog").open) el("dialog").close();
+      if (el("explanation") && el("explanation").open) el("explanation").close();
       if (el("open")) el("open").hidden = true;
       options.changed();
     }
