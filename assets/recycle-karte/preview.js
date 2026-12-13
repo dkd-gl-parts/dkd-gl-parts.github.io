@@ -358,7 +358,10 @@
         {timeZone:"Asia/Tokyo", dateStyle:"short", timeStyle:"short", hourCycle:"h23"}).format(new Date(date));
     }
     state.price.textContent = amount;
-    state.info.textContent = [state.part, checked].filter(Boolean).join(" · ");
+    state.meta.textContent = checked;
+    const seller = observation?.minimum_yen != null && Array.isArray(observation.sellers) ?
+      observation.sellers[0] : null;
+    state.info.textContent = typeof seller === "string" ? seller : "";
   }
 
   function syncMarket() {
@@ -373,11 +376,12 @@
     if (!key) return;
     if (!quote) {
       const price = element("div", {className:"ec-mall-detail-price", text:"…"});
-      const info = element("div", {className:"ec-mall-detail-seller", text:part});
+      const info = element("div", {className:"ec-mall-detail-seller"});
+      const meta = element("div", {className:"ec-mall-detail-meta"});
       const row = element("div", {className:"ec-mall-detail-row recycle-market-quote", "aria-live":"polite"},
-        element("div", {className:"ec-mall-detail-type", text:tr("marketHeading")}), price, info);
+        element("div", {className:"ec-mall-detail-type", text:tr("marketHeading")}), price, info, meta);
       const fallback = element("div", {className:"ec-mall-detail-list"});
-      const state = quote = {key, part, actor:userProfile, price, info, row, fallback};
+      const state = quote = {key, part, actor:userProfile, price, info, meta, row, fallback};
       const current = () => state === quote && canReadMarket() && state.actor === userProfile &&
         market.open && currentId() === id && marketPart() === part;
       rpc("market_price", {p_oe:part}).then(data => {

@@ -9505,7 +9505,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1456";
+var APP_VERSION       = "v1.1.1457";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -56498,7 +56498,23 @@ function renderSalesRankPreview() {
     html += "</tr>";
   });
   html += "</table></div>";
-  wrap.innerHTML = html;
+  var selector = wrap.querySelector && wrap.querySelector(".sales-mobile-rank");
+  var previous = selector && selector.value;
+  var choices = displayRanks.map(function(rank) {
+    return "<option value='" + esc(rank.rank_code) + "'>" + esc(salesRankDisplayName(rank)) + "</option>";
+  }).join("");
+  wrap.innerHTML = "<select class='form-input sales-mobile-rank' aria-label='" + esc(t("sales_rank")) + "'>" + choices + "</select>" + html;
+  selector = wrap.querySelector && wrap.querySelector(".sales-mobile-rank");
+  if (selector) {
+    if (displayRanks.some(function(rank) { return rank.rank_code === previous; })) selector.value = previous;
+    var selectRank = function() {
+      wrap.querySelectorAll(".sales-rank-table tr:not(:first-child)").forEach(function(row, i) {
+        row.classList.toggle("sales-other-rank", displayRanks[i].rank_code !== selector.value);
+      });
+    };
+    selector.addEventListener("change", selectRank);
+    selectRank();
+  }
   if (salesPricingRanks.some(function(rank) { return rank.rank_code === "RECYCLE_FACTORING"; }) && window.DcatsFactoringPricing) window.DcatsFactoringPricing.syncPreview();
 }
 
@@ -56735,7 +56751,6 @@ function renderEcMallPriceSummaryForCurrent(rows) {
   }).forEach(function(row) {
     if (!bestByType[row.product_type]) bestByType[row.product_type] = row;
   });
-  var latest = rows.slice().sort(function(a, b) { return new Date(b.surveyed_at || 0) - new Date(a.surveyed_at || 0); })[0] || {};
   var types = ["rebuilt", "new", "used"].filter(function(type) { return !!bestByType[type]; });
   var html = "<div class='ec-mall-detail-list'>";
   types.forEach(function(type) {
@@ -56744,10 +56759,13 @@ function renderEcMallPriceSummaryForCurrent(rows) {
     var price = row.total_price_jpy || row.price_jpy;
     var url = safeHttpsUrl(row.item_url, ["rakuten.co.jp", "shopping.yahoo.co.jp", "yahoo.co.jp", "auctions.yahoo.co.jp"]);
     var sellerHtml = url ? "<a href='" + esc(url) + "' target='_blank' rel='noopener'>" + esc(seller) + "</a>" : esc(seller);
-    html += "<div class='ec-mall-detail-row'><div class='ec-mall-detail-type'>" + esc(ecMallProductTypeLabel(type)) + "</div><div class='ec-mall-detail-seller'>" + sellerHtml + "</div><div class='ec-mall-detail-price'>" + yen(price) + "</div></div>";
+    var label = [ecMallProductTypeLabel(type), row.provider_key && ecMallProviderLabel(row.provider_key)].filter(Boolean).join(" · ");
+    var checked = row.surveyed_at && Number.isFinite(Date.parse(row.surveyed_at)) ?
+      new Intl.DateTimeFormat(document.documentElement.lang || "ja",
+        {timeZone:"Asia/Tokyo", dateStyle:"short", timeStyle:"short", hourCycle:"h23"}).format(new Date(row.surveyed_at)) : "";
+    html += "<div class='ec-mall-detail-row'><div class='ec-mall-detail-type'>" + esc(label) + "</div><div class='ec-mall-detail-seller'>" + sellerHtml + "</div><div class='ec-mall-detail-price'>" + yen(price) + "</div><div class='ec-mall-detail-meta'>" + esc(checked) + "</div></div>";
   });
   html += "</div>";
-  html += "<div class='ec-mall-detail-meta'>" + esc([formatDateTime(latest.surveyed_at), latest.search_number || "", latest.provider_key ? ecMallProviderLabel(latest.provider_key) : ""].filter(Boolean).join(" / ")) + "</div>";
   wrap.innerHTML = html;
 }
 
@@ -57275,6 +57293,7 @@ async function openSalesPricingForCurrent() {
   if (errEl) errEl.textContent = "";
   salesFixedState = null;
   salesFixedSequence++;
+  overlay.querySelector(".sales-mobile-page").value = "base";
   overlay.classList.add("show");
   var gNumberTarget = resetReadonlyGltekPartNumber("sales-g-part-number");
   var gNumberSequence = gNumberTarget && gNumberTarget.gltekLoadSequence;
