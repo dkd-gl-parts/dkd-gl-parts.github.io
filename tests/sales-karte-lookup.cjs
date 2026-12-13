@@ -64,7 +64,7 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
           if (args.p_oe === "TEST-000") return {data:null};
           if (args.p_oe === "TEST-403") return {error:{code:"42501"}};
           if (args.p_oe === "TEST-500") return {error:{code:"500"}};
-          return {data:{checked_at:"2026-12-11T20:00:00Z",minimum_yen:args.p_oe === "TEST-111" ? null : 7500}};
+          return {data:{checked_at:"2026-12-11T20:00:00Z",minimum_yen:args.p_oe === "TEST-111" ? null : 7500,sellers:["Shop A","Shop A","Shop B"]}};
         }
         if (name === "dcats_recycle_karte_lowest_price") {
           return {data:{checked_at:"2026-12-11T20:00:00Z",minimum_yen:7500},error:null};
@@ -169,7 +169,10 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
         const quote = page.locator(".recycle-market-quote");
         await select("TEST-321");
         await quote.getByText(/7,500/).waitFor({state:"attached"});
-        assert.match(await quote.textContent(), /TEST-321.*5:00/);
+        assert.doesNotMatch(await quote.textContent(), /TEST-321/);
+        assert.match(await quote.locator(".ec-mall-detail-meta").textContent(), /5:00/);
+        assert.match(await quote.locator(".ec-mall-detail-seller").textContent(), /Shop A/);
+        assert.deepEqual(await quote.locator("li").allTextContents(), ["Shop A", "Shop B"]);
         await page.evaluate(() => {
           document.getElementById("ec-mall-price-summary-wrap").innerHTML =
             '<div class="ec-mall-detail-list"><div class="ec-mall-detail-row">EC</div></div>';

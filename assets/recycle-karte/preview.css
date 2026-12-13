@@ -475,3 +475,47 @@ html[lang="en"] #screen-search .recycle-karte-sidebar { --recycle-karte-row-heig
     display: none;
   }
 }
+
+#screen-search .sales-conditions-market .ec-mall-detail-row {
+  align-content: stretch;
+  grid-template-rows: auto 1fr auto;
+}
+#screen-search .sales-conditions-market .ec-mall-detail-meta {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  align-self: end;
+  margin-top: 0;
+  color: #485971;
+}
+#screen-search .sales-conditions-market .ec-mall-detail-seller { align-self: start; }
+#screen-search .sales-conditions-market .recycle-market-more {
+  padding: 0 3px;
+  font: inherit;
+  color: #065b51;
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+#recycle-market-sellers {
+  margin: auto;
+  width: min(320px, 85vw);
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px solid #a8d6ca;
+  border-radius: 8px;
+  box-shadow: 0 6px 30px #102b4140;
+  background: white;
+  color: #183a44;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#recycle-market-sellers ul { padding-left: 20px; margin: 8px 0; }
+#recycle-market-sellers button { padding: 4px 12px; cursor: pointer; }
+@media (max-width: 600px) {
+  #screen-search .sales-conditions-market .ec-mall-detail-list:has(.recycle-market-quote) .ec-mall-detail-row {
+    grid-template-rows: auto auto 1fr auto;
+  }
+  #screen-search .sales-conditions-market .ec-mall-detail-list:has(.recycle-market-quote) .ec-mall-detail-meta { grid-row: 4; }
+}
