@@ -494,3 +494,33 @@ html[lang="en"] #screen-search .recycle-karte-sidebar { --recycle-karte-row-heig
   }
   #screen-search .sales-conditions-market .ec-mall-detail-list:has(.recycle-market-quote) .ec-mall-detail-meta { grid-row: 4; }
 }
+
+/* Keep the EC empty state and its action beside the Recycle+ quote. */
+@media (min-width: 601px) {
+  #screen-search #ec-mall-price-summary-wrap:has(.recycle-market-quote):has(> .sales-price-summary) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 6px;
+    row-gap: 2px;
+    align-items: center;
+  }
+  #screen-search #ec-mall-price-summary-wrap:has(> .sales-price-summary) > .ec-mall-detail-list:has(.recycle-market-quote) {
+    grid-row: 1 / 3;
+  }
+  #screen-search #ec-mall-price-summary-wrap:has(.recycle-market-quote) > .sales-price-summary {
+    display: flex;
+    align-items: center;
+    padding: 2px 6px;
+    gap: 6px;
+    min-height: 0;
+  }
+  #screen-search #ec-mall-price-summary-wrap:has(.recycle-market-quote) > .sales-price-summary .sales-price-summary-main {
+    font-size: 14px;
+    margin: 0;
+    padding: 0;
+  }
+  #screen-search #ec-mall-price-summary-wrap:has(.recycle-market-quote) > .sales-price-summary .sales-price-summary-sub,
+  #screen-search #ec-mall-price-summary-wrap:has(.recycle-market-quote) > .sales-price-summary + .ec-mall-detail-actions {
+    margin: 0;
+  }
+}
