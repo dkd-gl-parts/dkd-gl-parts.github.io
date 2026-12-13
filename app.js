@@ -416,7 +416,7 @@ var TRANSLATIONS = {
     shipping_sheet_unknown: "受付結果を確認できませんでした。受注の印刷状態と用紙を確認してください。",
     shipping_sheet_legacy: "旧方式で一括印刷済み",
     shipping_sheet_pending: "未印刷",
-    shipping_return_prepare_hint: "運送会社・作成方法は番号が空欄でも保存できます。用紙の番号は［印刷（1枚）］で読み取ります。",
+    shipping_return_prepare_hint: "手書きの番号は帳票一覧で、印刷用の番号は［印刷（1枚）］で登録します。",
     shipping_return_number_pending: "ドットプリンタに設定しました。［印刷（1枚）］から用紙の番号を読み取ってください。",
     shipping_simplex_confirm: "対象は{n}枚です。次の印刷設定で［両面印刷］をオフにし、1台につき片面1枚で印刷してください。印刷設定を開きますか？",
     shipping_document_issuance_guidance: "用紙・発行方法と状態を確認し、必要な帳票を発行します。",
@@ -3542,7 +3542,7 @@ var TRANSLATIONS = {
     shipping_sheet_unknown: "Receipt could not be confirmed. Check the order status and the printed slip.",
     shipping_sheet_legacy: "Printed in an earlier batch",
     shipping_sheet_pending: "Unprinted",
-    shipping_return_prepare_hint: "Save the carrier and method with the number blank. Scan each slip from Print one slip.",
+    shipping_return_prepare_hint: "Enter handwritten numbers in the list. Scan printed slips in Print one slip.",
     shipping_return_number_pending: "Dot-matrix printing selected. Choose Print one slip to scan its number.",
     shipping_simplex_confirm: "This document has {n} pages. Turn off two-sided printing in the next dialog to print one sheet per unit. Open print settings?",
     shipping_document_issuance_guidance: "Check the format, issuance method and status, then issue the required documents.",
@@ -6612,7 +6612,7 @@ var TRANSLATIONS = {
     shipping_sheet_unknown: "无法确认受理结果。请核对订单的打印状态和纸质运单。",
     shipping_sheet_legacy: "已通过原方式批量打印",
     shipping_sheet_pending: "未打印",
-    shipping_return_prepare_hint: "运单号留空也可保存承运商和制单方式。请在［打印（1张）］中扫描运单号。",
+    shipping_return_prepare_hint: "手写单号在列表中登记，打印单号在［打印（1张）］中扫描。",
     shipping_return_number_pending: "已选择针式打印。请在［打印（1张）］中扫描运单号。",
     shipping_simplex_confirm: "共 {n} 页。请在下一步的打印设置中关闭双面打印，每台产品单面打印一张。打开打印设置吗？",
     shipping_document_issuance_guidance: "确认纸张、发行方式和状态后，发行所需单据。",
@@ -9508,7 +9508,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1459";
+var APP_VERSION       = "v1.1.1460";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -21469,27 +21469,18 @@ function shippingDocumentOutboundWaybillHtml(order) {
   var carrier = waybill.carrier_code || "yamato_prepaid";
   var dispatch = salesOrderDispatch(order);
   var printJob = shippingDocumentPrintJob(order, "outbound_waybill");
-  var printBusy = !!(printJob && ["queued", "claimed"].indexOf(printJob.status) >= 0);
   var printState = printJob ? salesOrderPrintJobStatusLabel(printJob.status) : "未発行";
   var modeLabel = method === "dot_matrix" ? "ドットプリンタ" : method === "handwritten" ? "手書き運用" : "B2クラウド";
   var guidance = !dispatch
     ? "出荷指示書を発行してから商品発送送り状を設定してください。"
-    : method === "b2_cloud"
-    ? "B2 CSVを発行し、B2クラウドで送り状を印刷します。発行済データCSVの取込で送り状番号を登録します。"
-    : method === "handwritten"
-      ? "伝票デザインに表示された内容を複写伝票へ手書きし、完了を記録します。"
-      : !shippingDocumentWaybillNumberIsValid(waybill.tracking_number)
-        ? "複写伝票の送り状番号を3-4-4（11桁）または4-4-4（12桁）で登録してください。"
-        : printBusy ? "商品発送用複写伝票を印刷端末へ送信済みです。"
-          : "ドットプリンターに元払い複写伝票をセットして印刷します。";
+    : "複写伝票は［送り状番号の登録へ］で用紙の番号を登録してから、手書きまたは印刷に進みます。";
   return "<div class='shipping-document-waybill-card' id='shipping-document-outbound-waybill-section'><div class='shipping-document-section-head'><div><h3>商品発送送り状</h3><p>B2または運送会社別の元払い複写伝票を注文単位で選択します。</p></div><span class='shipping-document-ready-state " + (order.outbound_tracking_number ? "ready" : "pending") + "'>" + esc(order.outbound_tracking_number ? "番号登録済み" : modeLabel) + "</span></div>" +
     "<div class='shipping-document-carrier-context' id='shipping-document-outbound-carrier-brand'>" + shippingCarrierBrandHtml(carrier, false) + "</div>" +
     "<div class='shipping-document-waybill-form'><label><span>運送会社</span><select id='shipping-document-outbound-carrier'><option value='yamato_prepaid'" + (carrier === "yamato_prepaid" ? " selected" : "") + ">ヤマト宅急便　元払い</option><option value='sagawa_prepaid'" + (carrier === "sagawa_prepaid" ? " selected" : "") + ">佐川急便　元払い</option></select></label>" +
     "<label><span>作成方法</span><select id='shipping-document-outbound-method'><option value='b2_cloud'" + (method === "b2_cloud" ? " selected" : "") + ">B2クラウド</option><option value='handwritten'" + (method === "handwritten" ? " selected" : "") + ">手書き運用</option><option value='dot_matrix'" + (method === "dot_matrix" ? " selected" : "") + ">ドットプリンタ</option></select></label>" +
-    "<label><span>商品発送用伝票番号</span><input id='shipping-document-outbound-tracking' type='text' inputmode='numeric' maxlength='14' autocomplete='off' value='" + esc(shippingDocumentWaybillNumberFormat(waybill.tracking_number || order.outbound_tracking_number || "")) + "' placeholder='000-0000-0000 / 0000-0000-0000'" + (method === "b2_cloud" ? " disabled" : "") + "></label>" +
     "<button type='button' id='shipping-document-outbound-save'" + (shippingDocumentSaving || !dispatch ? " disabled" : "") + ">設定を保存</button></div>" +
     "<div class='shipping-document-waybill-print-row'><div><span>複写伝票の印刷状態</span><strong class='" + esc(printJob ? printJob.status : "") + "'>" + esc(method === "b2_cloud" ? "B2で発行" : printState) + "</strong></div>" +
-    "<a href='dcats-print-settings://open'>このPCの印刷設定</a></div><p class='shipping-document-form-note'>" + esc(guidance) + "</p></div>";
+    "<a href='dcats-print-settings://open'>このPCの印刷設定</a></div><p id='outbound-method-note' class='shipping-document-form-note'>" + esc(guidance) + "</p></div>";
 }
 
 function shippingDocumentReturnWaybillCopyCount(order) {
@@ -21570,6 +21561,9 @@ function shippingDocumentShipmentDocumentsHtml(order) {
     : outboundMethod === "handwritten"
       ? { label: outboundHandwrittenComplete ? "手書き完了" : "手書き待ち", tone: outboundHandwrittenComplete ? "success" : "warning", note: "" }
       : shippingDocumentPrintStateView(outboundJob, shippingDocumentWaybillNumberIsValid(outboundWaybill.tracking_number) ? "未印刷" : "番号未登録");
+  if (outboundMethod !== "b2_cloud" && outboundWaybill.tracking_number) {
+    outboundState.note = [outboundState.note, "送り状番号 " + outboundWaybill.tracking_number].filter(Boolean).join(" · ");
+  }
   var returnState = !order.core_return_required ? { label: "不要", tone: "neutral", note: "" }
     : returnMethod === "handwritten"
       ? { label: returnHandwrittenComplete ? "手書き完了" : "手書き待ち", tone: returnHandwrittenComplete ? "success" : "warning", note: "" }
@@ -21604,6 +21598,8 @@ function shippingDocumentShipmentDocumentsHtml(order) {
     {
       key: "outbound_waybill", name: "商品発送送り状", standard: outboundModeLabel, detail: outboundCarrierLabel,
       carrierCode: outboundWaybill.carrier_code || "yamato_prepaid",
+      numberAction: outboundMethod !== "b2_cloud" && dispatch && !outboundPrintBusy ? "outbound" : "",
+      number: outboundWaybill.tracking_number,
       state: outboundState, ready: !!dispatch,
       actions: (outboundMethod === "b2_cloud" ? b2Action : (outboundMethod === "dot_matrix" ? "<button type='button' class='primary' data-shipping-document-outbound-print" + (outboundCanPrint ? "" : " disabled") + ">印刷</button>" : "<button type='button' class='primary' data-shipping-document-handwritten='outbound_waybill'" + (outboundCanHandwrite ? "" : " disabled") + ">手書き内容を表示</button>") + (b2Issued ? b2Action : "")) + "<button type='button' data-shipping-document-open-settings='outbound'>発送方法設定</button>"
     },
@@ -21622,6 +21618,8 @@ function shippingDocumentShipmentDocumentsHtml(order) {
     {
       key: "return_waybill", name: "コア返却用複写伝票", standard: (returnMethod === "dot_matrix" ? "ドットプリンタ" : "手書き運用") + " / " + returnWaybillCopyCount + "枚", detail: returnCarrierLabel + " / 1商品1枚",
       carrierCode: waybill.carrier_code || "sagawa_collect",
+      numberAction: order.core_return_required && returnMethod === "handwritten" && !returnPrintBusy ? "return" : "",
+      number: waybill.tracking_number,
       state: returnState, ready: !!order.core_return_required,
       actions: order.core_return_required ? (returnMethod === "dot_matrix" ? "<button type='button' class='primary' data-shipping-document-return-print" + (returnCanPrint ? "" : " disabled") + ">" + esc(t("shipping_sheet_open")) + "</button>" : "<button type='button' class='primary' data-shipping-document-handwritten='return_waybill'" + (returnCanHandwrite ? "" : " disabled") + ">手書き内容を表示（" + returnWaybillCopyCount + "枚）</button>") + "<button type='button' data-shipping-document-open-settings='return'>" + esc(t("shipping_document_return_settings")) + "</button>" : "<span class='shipping-document-no-action'>発行不要</span>"
     }
@@ -21630,7 +21628,9 @@ function shippingDocumentShipmentDocumentsHtml(order) {
     (reason ? "<p class='shipping-document-guidance'>" + esc(reason) + "</p>" : "") +
     shippingDocumentManualPrintNoticeHtml(order) +
     "<div class='shipping-document-required-list' role='table' aria-label='帳票の状態と発行'><div class='shipping-document-required-head' role='row'><span role='columnheader'>帳票</span><span role='columnheader'>用紙・発行方法</span><span role='columnheader'>現在の状態</span><span role='columnheader'>発行操作</span></div>" + rows.map(function(row) {
-      return "<div class='shipping-document-required-row " + (row.ready ? "ready" : "pending") + "' role='row' data-document-type='" + esc(row.key) + "' data-state='" + esc(row.state.tone) + "'><div class='shipping-document-name-cell' role='cell'><strong>" + esc(row.name) + "</strong>" + (row.carrierCode ? shippingCarrierBrandHtml(row.carrierCode, true) : "") + "</div><div class='shipping-document-standard' role='cell'><strong>" + esc(row.standard) + "</strong><small class='shipping-document-standard-detail'>" + esc(row.detail) + "</small>" + (row.temporary ? "<small class='shipping-document-temporary-note'>" + esc(row.temporary) + "</small>" : "") + "</div><div class='shipping-document-state-cell' role='cell'><em class='shipping-document-state-badge'>" + esc(row.state.label) + "</em>" + (row.state.note ? "<small>" + esc(row.state.note) + "</small>" : "") + "</div><div class='shipping-document-row-actions' role='cell'>" + row.actions + "</div></div>";
+      var numberButton = row.numberAction ? "<button type='button' data-waybill-entry='" + row.numberAction + "'" +
+        (shippingDocumentSaving ? " disabled" : "") + ">" + (row.number ? "番号変更" : "送り状番号を登録") + "</button>" : "";
+      return "<div class='shipping-document-required-row " + (row.ready ? "ready" : "pending") + "' role='row' data-document-type='" + esc(row.key) + "' data-state='" + esc(row.state.tone) + "'><div class='shipping-document-name-cell' role='cell'><strong>" + esc(row.name) + "</strong>" + (row.carrierCode ? shippingCarrierBrandHtml(row.carrierCode, true) : "") + "</div><div class='shipping-document-standard' role='cell'><strong>" + esc(row.standard) + "</strong><small class='shipping-document-standard-detail'>" + esc(row.detail) + "</small>" + (row.temporary ? "<small class='shipping-document-temporary-note'>" + esc(row.temporary) + "</small>" : "") + "</div><div class='shipping-document-state-cell' role='cell'><em class='shipping-document-state-badge'>" + esc(row.state.label) + "</em>" + (row.state.note ? "<small>" + esc(row.state.note) + "</small>" : "") + numberButton + "</div><div class='shipping-document-row-actions' role='cell'>" + row.actions + "</div></div>";
     }).join("") + "</div></section>";
 }
 
@@ -21653,7 +21653,6 @@ function shippingDocumentReturnWaybillHtml(order) {
     "<div class='shipping-document-carrier-context' id='shipping-document-return-carrier-brand'>" + shippingCarrierBrandHtml(carrier, false) + "</div>" +
     "<div class='shipping-document-waybill-form'><label><span>運送会社・サービス</span><select id='shipping-document-return-carrier'><option value='yamato_collect'" + (carrier === "yamato_collect" ? " selected" : "") + ">ヤマト宅急便　着払い</option><option value='sagawa_collect'" + (carrier === "sagawa_collect" ? " selected" : "") + ">佐川急便着払い</option></select></label>" +
     "<label><span>作成方法</span><select id='shipping-document-return-method'><option value='handwritten'" + (method === "handwritten" ? " selected" : "") + ">手書き運用</option><option value='dot_matrix'" + (method === "dot_matrix" ? " selected" : "") + ">ドットプリンタ</option></select></label>" +
-    "<label><span>返送用伝票番号</span><input id='shipping-document-return-tracking' type='text' inputmode='numeric' autocomplete='off' value='" + esc(shippingDocumentWaybillNumberFormat(waybill.tracking_number || "")) + "' placeholder='000-0000-0000 / 0000-0000-0000'></label>" +
     "<button type='button' id='shipping-document-return-save'" + (shippingDocumentSaving ? " disabled" : "") + ">設定を保存</button></div>" +
     "<div class='shipping-document-waybill-print-row'><div><span>複写伝票の印刷状態</span><strong class='" + esc(printJob ? printJob.status : "") + "'>" + esc(printState) + "</strong></div>" +
     "</div>" +
@@ -22007,7 +22006,7 @@ function returnPrinterSetupHtml(editorMode) {
 
 function shippingDocumentReturnPrintGuidance(method, tracking, carrier, dispatchReady, printBusy) {
   var carrierLabel = carrier === "sagawa_collect" ? "佐川急便着払い" : "ヤマト宅急便　着払い";
-  return method !== "dot_matrix" ? "手書き運用では、伝票デザインと記入内容を画面に表示し、完了後に伝票番号を登録できます。"
+  return method !== "dot_matrix" ? "手書きの番号は帳票一覧の［送り状番号を登録］で登録します。"
     : !dispatchReady ? "出荷指示書を発行してから印刷できます。"
     : printBusy ? "複写伝票を印刷端末へ送信済みです。"
     : t("shipping_sheet_batch");
@@ -22105,6 +22104,16 @@ function bindShippingDocumentDetailActions() {
   host.querySelectorAll("[data-shipping-document-open-settings]").forEach(function(button) {
     button.addEventListener("click", function() { openShippingDocumentSettings(button.dataset.shippingDocumentOpenSettings); });
   });
+  host.querySelectorAll("[data-waybill-entry]").forEach(function(button) {
+    button.addEventListener("click", function() {
+      var order = shippingDocumentDetail;
+      if (!order) return;
+      var returning = button.dataset.waybillEntry === "return";
+      var waybill = (returning ? order.return_waybill : order.outbound_waybill) || {};
+      openShippingWaybillEntry(order, returning, waybill.carrier_code || (returning ? "sagawa_collect" : "yamato_prepaid"),
+        waybill.handling_method || (returning ? order.return_waybill_method || "handwritten" : "b2_cloud"));
+    });
+  });
   host.querySelectorAll("[data-shipping-document-outbound-print]").forEach(function(button) {
     button.addEventListener("click", queueShippingDocumentOutboundWaybillPrint);
   });
@@ -22130,7 +22139,7 @@ function openShippingDocumentSettings(mode) {
 }
 
 function closeShippingDocumentSettings() {
-  if (shippingDocumentOverlayMode === "return_print" && shippingDocumentSaving) return;
+  if (["return_print", "waybill_entry"].includes(shippingDocumentOverlayMode) && shippingDocumentSaving) return;
   if (["return_print", "return", "return_printer"].includes(shippingDocumentOverlayMode)) clearReturnLocalCheck();
   shippingDocumentOverlayMode = "";
   var overlay = document.getElementById("shipping-document-settings-overlay");
@@ -22166,7 +22175,7 @@ function renderShippingDocumentSettingsOverlay() {
   if (!order) return;
   if (mode === "outbound") {
     title.textContent = "商品発送送り状の設定";
-    description.textContent = "" + (order.order_number || ("注文 " + order.id)) + " / 発行方法と伝票番号を変更します。";
+    description.textContent = "" + (order.order_number || ("注文 " + order.id)) + " / 運送会社と作成方法を選びます。";
     content.innerHTML = shippingDocumentOutboundWaybillHtml(order);
   } else if (mode === "return_print") {
     title.textContent = t("shipping_sheet_title");
@@ -22305,9 +22314,9 @@ function bindShippingDocumentSettingsActions() {
   var form = document.getElementById("shipping-return-sheet-form");
   if (form) bindShippingDocumentReturnSheet(form, shippingDocumentDetail);
   var saveWaybill = document.getElementById("shipping-document-return-save");
-  if (saveWaybill) saveWaybill.addEventListener("click", saveShippingDocumentReturnWaybill);
+  if (saveWaybill) saveWaybill.addEventListener("click", function() { saveShippingDocumentReturnWaybill(); });
   var saveOutbound = document.getElementById("shipping-document-outbound-save");
-  if (saveOutbound) saveOutbound.addEventListener("click", saveShippingDocumentOutboundWaybill);
+  if (saveOutbound) saveOutbound.addEventListener("click", function() { saveShippingDocumentOutboundWaybill(); });
   var outboundMethod = document.getElementById("shipping-document-outbound-method");
   if (outboundMethod) outboundMethod.addEventListener("change", syncShippingDocumentOutboundWaybillFields);
   var outboundCarrier = document.getElementById("shipping-document-outbound-carrier");
@@ -22315,16 +22324,14 @@ function bindShippingDocumentSettingsActions() {
   var returnCarrier = document.getElementById("shipping-document-return-carrier");
   if (returnCarrier) {
     var method = document.getElementById("shipping-document-return-method");
-    var tracking = document.getElementById("shipping-document-return-tracking");
     var guidance = document.getElementById("shipping-document-return-guidance");
     var refreshGuidance = function() {
       var job = shippingDocumentPrintJob(shippingDocumentDetail, "return_waybill");
-      guidance.textContent = shippingDocumentReturnPrintGuidance(method.value, tracking.value, returnCarrier.value,
+      guidance.textContent = shippingDocumentReturnPrintGuidance(method.value, null, returnCarrier.value,
         !!salesOrderDispatch(shippingDocumentDetail), !!job && ["queued", "claimed"].includes(job.status));
     };
     returnCarrier.addEventListener("change", function() { syncShippingDocumentCarrierBrand("return"); refreshGuidance(); });
     method.addEventListener("change", function() { refreshGuidance(); refreshReturnPrinterSetup(); });
-    tracking.addEventListener("input", refreshGuidance);
   }
   var applyTemporary = document.getElementById("shipping-document-temporary-apply");
   if (applyTemporary) applyTemporary.addEventListener("click", applyShippingDocumentTemporaryOutput);
@@ -22364,28 +22371,70 @@ function resetShippingDocumentTemporaryOutput() {
 function syncShippingDocumentOutboundWaybillFields() {
   var method = document.getElementById("shipping-document-outbound-method");
   var carrier = document.getElementById("shipping-document-outbound-carrier");
-  var tracking = document.getElementById("shipping-document-outbound-tracking");
-  if (!method || !carrier || !tracking) return;
+  var save = document.getElementById("shipping-document-outbound-save");
+  if (!method || !carrier || !save) return;
   var usesB2 = method.value === "b2_cloud";
   if (usesB2) carrier.value = "yamato_prepaid";
   carrier.disabled = usesB2;
-  tracking.disabled = usesB2;
-  tracking.required = !usesB2;
+  save.textContent = usesB2 ? "設定を保存" : "送り状番号の登録へ";
+  if (!save.disabled) document.getElementById("outbound-method-note").textContent = usesB2 ? "送り状番号はB2の発行済データCSVから取り込みます。" : "次の画面で用紙の番号と作成方法を一緒に登録します。";
   syncShippingDocumentCarrierBrand("outbound");
 }
 
-async function saveShippingDocumentOutboundWaybill() {
+function openShippingWaybillEntry(order, returning, carrier, method) {
+  if (order !== shippingDocumentDetail || shippingDocumentSaving) return;
+  if (returning ? !order.core_return_required || method !== "handwritten" : !["handwritten", "dot_matrix"].includes(method)) return;
+  var saved = (returning ? order.return_waybill : order.outbound_waybill) || {};
+  var sameCarrier = saved.carrier_code === carrier;
+  var current = sameCarrier && saved.handling_method !== "b2_cloud" ? saved.tracking_number : "";
+  var content = document.getElementById("shipping-document-settings-content");
+  shippingDocumentOverlayMode = "waybill_entry";
+  document.getElementById("shipping-document-settings-overlay").classList.add("show");
+  document.getElementById("shipping-document-settings-title").textContent = returning ? "コア返却用送り状番号" : "商品発送用送り状番号";
+  document.getElementById("shipping-document-settings-description").textContent = [
+    order.order_number || order.id, shippingCarrierBrandKey(carrier) === "sagawa" ? "佐川急便" : "ヤマト運輸",
+    returning ? "着払い" : "元払い", method === "handwritten" ? "手書き運用" : "ドットプリンタ"
+  ].join(" / ");
+  document.getElementById("shipping-document-settings-message").textContent = "";
+  content.innerHTML = "<div class='shipping-document-waybill-card'><div class='shipping-document-waybill-form'>" +
+    "<label><span>用紙の送り状番号（11桁・12桁）</span><input id='waybill-entry-number' type='text' inputmode='numeric' autocomplete='off' required></label>" +
+    "<button type='button'>番号を登録</button></div></div>";
+  var input = content.querySelector("input");
+  var button = content.querySelector("button");
+  input.value = shippingDocumentWaybillNumberFormat(current || "");
+  input.focus();
+  input.select();
+  button.addEventListener("click", async function() {
+    if (shippingDocumentSaving || shippingDocumentDetail !== order || !input.isConnected) return;
+    var entry = { carrier: carrier, method: method, value: input.value };
+    input.disabled = button.disabled = true;
+    try {
+      if (returning) await saveShippingDocumentReturnWaybill(entry);
+      else await saveShippingDocumentOutboundWaybill(entry);
+    } finally {
+      input.disabled = button.disabled = false;
+    }
+  });
+}
+
+async function saveShippingDocumentOutboundWaybill(entry) {
   var order = shippingDocumentDetail;
   if (!order || shippingDocumentSaving) return;
-  var carrier = (document.getElementById("shipping-document-outbound-carrier") || {}).value || "yamato_prepaid";
-  var method = (document.getElementById("shipping-document-outbound-method") || {}).value || "b2_cloud";
-  var tracking = shippingDocumentWaybillDigits((document.getElementById("shipping-document-outbound-tracking") || {}).value || "");
+  var carrier = entry ? entry.carrier : document.getElementById("shipping-document-outbound-carrier").value;
+  var method = entry ? entry.method : document.getElementById("shipping-document-outbound-method").value;
+  if (!entry && method !== "b2_cloud") return openShippingWaybillEntry(order, false, carrier, method);
+  var tracking = entry ? shippingDocumentReturnSheetNumber(entry.value) : "";
   if (method !== "b2_cloud" && !shippingDocumentWaybillNumberIsValid(tracking)) {
     setShippingDocumentMessage("商品発送用送り状番号は3-4-4（11桁）または4-4-4（12桁）で入力してください。", true);
     return;
   }
+  var saved = order.outbound_waybill;
+  if (entry && saved && saved.carrier_code === carrier && saved.handling_method === method && saved.tracking_number === tracking) {
+    closeShippingDocumentSettings();
+    return;
+  }
   shippingDocumentSaving = true;
-  renderShippingDocumentSettingsOverlay();
+  if (!entry) renderShippingDocumentSettingsOverlay();
   var result = await sb.rpc("save_sales_order_outbound_waybill", {
     target_order_id: order.id,
     target_carrier_code: carrier,
@@ -22395,7 +22444,7 @@ async function saveShippingDocumentOutboundWaybill() {
   });
   shippingDocumentSaving = false;
   if (result.error) {
-    renderShippingDocumentSettingsOverlay();
+    if (!entry) renderShippingDocumentSettingsOverlay();
     setShippingDocumentMessage(result.error.message || "商品発送送り状の設定を保存できませんでした。", true);
     return;
   }
@@ -22728,19 +22777,24 @@ async function issueShippingDocumentB2() {
   await loadShippingDocumentDetail(order.id);
 }
 
-async function saveShippingDocumentReturnWaybill() {
+async function saveShippingDocumentReturnWaybill(entry) {
   var order = shippingDocumentDetail;
   if (!order || !order.core_return_required || shippingDocumentSaving) return;
-  var carrier = (document.getElementById("shipping-document-return-carrier") || {}).value || "yamato_collect";
-  var method = (document.getElementById("shipping-document-return-method") || {}).value || "handwritten";
-  var input = ((document.getElementById("shipping-document-return-tracking") || {}).value || "").trim();
+  var saved = order.return_waybill || {};
+  var carrier = entry ? entry.carrier : document.getElementById("shipping-document-return-carrier").value;
+  var method = entry ? entry.method : document.getElementById("shipping-document-return-method").value;
+  var input = entry ? entry.value : saved.tracking_number || "";
   var tracking = shippingDocumentReturnSheetNumber(input);
-  if (input && !tracking) {
+  if ((entry || input) && !tracking) {
     setShippingDocumentMessage("返送用送り状番号は3-4-4（11桁）または4-4-4（12桁）で入力してください。", true);
     return;
   }
+  if (saved.id && saved.carrier_code === carrier && saved.handling_method === method && (saved.tracking_number || "") === tracking) {
+    closeShippingDocumentSettings();
+    return;
+  }
   shippingDocumentSaving = true;
-  renderShippingDocumentSettingsOverlay();
+  if (!entry) renderShippingDocumentSettingsOverlay();
   var result = await sb.rpc("save_sales_order_return_waybill", {
     target_order_id: order.id,
     target_carrier_code: carrier,
@@ -22750,14 +22804,14 @@ async function saveShippingDocumentReturnWaybill() {
   });
   shippingDocumentSaving = false;
   if (result.error) {
-    renderShippingDocumentSettingsOverlay();
+    if (!entry) renderShippingDocumentSettingsOverlay();
     setShippingDocumentMessage(result.error.message || "コア返却用伝票を保存できませんでした。", true);
     return;
   }
   shippingDocumentDetail = Array.isArray(result.data) ? (result.data[0] || null) : result.data;
   closeShippingDocumentSettings();
   renderShippingDocumentDetail();
-  setShippingDocumentMessage(method === "dot_matrix" && !tracking
+  setShippingDocumentMessage(entry ? "返却用送り状番号を登録しました。" : method === "dot_matrix" && !tracking
     ? t("shipping_return_number_pending")
     : "コア返却用伝票の設定を保存しました。", false);
 }

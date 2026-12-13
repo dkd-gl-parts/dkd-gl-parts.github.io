@@ -647,7 +647,7 @@ for (const fragment of [
   "B2クラウド",
   "手書き運用",
   "ドットプリンタ",
-  "商品発送用伝票番号",
+  "shipping-document-outbound-method",
   "shipping-document-outbound-carrier-brand",
   "shippingCarrierBrandHtml(carrier, false)"
 ]) requireFragment(outboundWaybill, fragment);
@@ -657,7 +657,7 @@ for (const fragment of [
   "var dispatchReady = !!dispatch",
   "出荷指示書を発行してから印刷できます。",
   't("shipping_sheet_batch")',
-  "shippingDocumentWaybillNumberFormat(waybill.tracking_number"
+  "shipping-document-return-method"
 ]) requireFragment(returnWaybill, fragment);
 for (const forbidden of [
   'dispatch.status === "shipped"',
@@ -671,7 +671,15 @@ for (const forbidden of [
 
 const returnSave = sourceBetween("async function saveShippingDocumentReturnWaybill", "async function queueShippingDocumentReturnWaybillPrint");
 requireFragment(returnSave, "target_tracking_number: tracking || null");
-requireFragment(returnSave, "if (input &&");
+requireFragment(returnSave, "if ((entry || input) && !tracking)");
+requireFragment(returnSave, 'entry ? entry.value : saved.tracking_number');
+for (const id of ["shipping-document-outbound-tracking", "shipping-document-return-tracking"]) {
+  if (source.includes(id)) throw new Error("Number input must stay out of method settings: " + id);
+}
+requireFragment(requiredDocuments, "data-waybill-entry");
+requireFragment(requiredDocuments, 'returnMethod === "handwritten" && !returnPrintBusy');
+requireFragment(requiredDocuments, 'outboundMethod !== "b2_cloud" && dispatch');
+requireFragment(source, 'id=\'waybill-entry-number\'');
 if (returnSave.includes('method === "dot_matrix" && !shippingDocumentWaybillNumberIsValid')) {
   throw new Error("A return method must be saveable before its number is registered");
 }
@@ -728,7 +736,7 @@ if (printItemRowsSource.includes("orderItem.core_return_required === true || cus
 
 const outboundSave = sourceBetween("async function saveShippingDocumentOutboundWaybill", "async function queueShippingDocumentOutboundWaybillPrint");
 for (const fragment of [
-  "shippingDocumentWaybillDigits",
+  "shippingDocumentReturnSheetNumber(entry.value)",
   "shippingDocumentWaybillNumberIsValid(tracking)",
   "3-4-4（11桁）または4-4-4（12桁）",
   'sb.rpc("save_sales_order_outbound_waybill"',
@@ -1139,11 +1147,11 @@ for (const fragment of [
 ]) requireFragment(i18n, fragment, `B2 reissue translation is missing: ${fragment}`);
 
 for (const fragment of [
-  'content="v1.1.1459"',
-  'styles.css?v=1.1.1459',
-  'app.js?v=1.1.1459'
+  'content="v1.1.1460"',
+  'styles.css?v=1.1.1460',
+  'app.js?v=1.1.1460'
 ]) requireFragment(html, fragment);
-requireFragment(source, 'var APP_VERSION       = "v1.1.1459"');
+requireFragment(source, 'var APP_VERSION       = "v1.1.1460"');
 requireFragment(source, 'sales_management_registered: "売上登録済"');
 requireFragment(source, 'sales_management_unknown: "売上確認不可"');
 

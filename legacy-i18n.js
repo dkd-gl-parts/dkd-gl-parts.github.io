@@ -9286,3 +9286,37 @@ Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.zh, {
   "印刷端末でプリンターの状態を確認してください。": "请在打印终端检查打印机状态。",
   "印刷端末で設定": "在打印终端上设置"
 });
+
+Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.en, {
+  "複写伝票は［送り状番号の登録へ］で用紙の番号を登録してから、手書きまたは印刷に進みます。": "Register the number on the multipart slip before writing or printing it.",
+  "番号変更": "Change number",
+  "手書きの番号は帳票一覧の［送り状番号を登録］で登録します。": "Use Register tracking number in the document list for handwritten slips.",
+  "/ 運送会社と作成方法を選びます。": "/ Select a carrier and method.",
+  "送り状番号の登録へ": "Continue to tracking number",
+  "送り状番号はB2の発行済データCSVから取り込みます。": "Import tracking numbers from the B2 issued data CSV.",
+  "次の画面で用紙の番号と作成方法を一緒に登録します。": "Save the slip number and method together on the next screen.",
+  "コア返却用送り状番号": "Core return tracking number",
+  "商品発送用送り状番号": "Outbound tracking number",
+  "用紙の送り状番号（11桁・12桁）": "Slip tracking number (11 or 12 digits)",
+  "番号を登録": "Register number",
+  "返却用送り状番号を登録しました。": "Return tracking number registered.",
+  "着払い": "Collect",
+  "元払い": "Prepaid"
+});
+
+Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.zh, {
+  "複写伝票は［送り状番号の登録へ］で用紙の番号を登録してから、手書きまたは印刷に進みます。": "请先登记复写运单的号码，再手写或打印。",
+  "番号変更": "修改单号",
+  "手書きの番号は帳票一覧の［送り状番号を登録］で登録します。": "手写运单请在单据列表中点击［登记运单号］。",
+  "/ 運送会社と作成方法を選びます。": "/ 请选择承运商和制单方式。",
+  "送り状番号の登録へ": "下一步：登记运单号",
+  "送り状番号はB2の発行済データCSVから取り込みます。": "从B2已发行数据CSV导入运单号。",
+  "次の画面で用紙の番号と作成方法を一緒に登録します。": "在下一步同时登记运单号和制单方式。",
+  "コア返却用送り状番号": "旧件返还运单号",
+  "商品発送用送り状番号": "商品发货运单号",
+  "用紙の送り状番号（11桁・12桁）": "纸质运单号（11或12位）",
+  "番号を登録": "登记单号",
+  "返却用送り状番号を登録しました。": "已登记退货运单号。",
+  "着払い": "到付",
+  "元払い": "寄付"
+});
