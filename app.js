@@ -2614,6 +2614,10 @@ var TRANSLATIONS = {
     sales_basis_note: "価格メモ",
     sales_basis_note_ph: "例: DKS仕切、EC相場、社内判断",
     sales_rank_preview: "売値区分別の販売価格",
+    sales_fixed_hint: "空欄は自動計算・指定額は右下の「保存」で反映",
+    sales_fixed_invalid: "1～2,147,483,647円の整数を入力してください。",
+    sales_fixed_reload: "価格を読み込めません。開き直してください。",
+    sales_fixed_label: "指定価格",
     sales_rank_save: "ランク設定を保存",
     sales_rank1_only_title: "販売価格区分1だけの価格（税抜）",
     sales_rank1_only_help: "ここで保存した価格は区分1のみに適用します。共通基準価格と他の区分は変わりません。",
@@ -2625,7 +2629,7 @@ var TRANSLATIONS = {
     sales_rank: "ランク",
     sales_customer_count: "得意先数",
     sales_rate_adjust: "掛率 / 調整 / 丸め",
-    sales_factoring_auto: "売値区分1から自動算出。「計算条件」ボタンから設定します。",    sales_rate_multiplier: "掛率",
+    sales_factoring_auto: "空欄時は売値区分1と「計算条件」から自動算出します。",    sales_rate_multiplier: "掛率",
     sales_amount_adjustment: "金額調整",
     sales_rounding_unit: "丸め単位",
     sales_rounding_method: "丸め方法",
@@ -5735,6 +5739,10 @@ var TRANSLATIONS = {
     sales_basis_note: "Price Note",
     sales_basis_note_ph: "Example: DKS cost, EC market price, internal decision",
     sales_rank_preview: "Sales Price by Rank",
+    sales_fixed_hint: "Blank = automatic. Save below to apply fixed prices.",
+    sales_fixed_invalid: "Enter whole yen from 1 to 2,147,483,647.",
+    sales_fixed_reload: "Reopen to reload prices.",
+    sales_fixed_label: "Fixed price",
     sales_rank_save: "Save Rank Settings",
     sales_rank1_only_title: "Class 1 price only (excl. tax)",
     sales_rank1_only_help: "This price applies only to class 1. The shared base price and other classes stay unchanged.",
@@ -5746,7 +5754,7 @@ var TRANSLATIONS = {
     sales_rank: "Rank",
     sales_customer_count: "Customers",
     sales_rate_adjust: "Rate / Adjustment / Rounding",
-    sales_factoring_auto: "Calculated from price class 1. Open the calculation settings to adjust.",    sales_rate_multiplier: "Rate",
+    sales_factoring_auto: "When blank, use class 1 and the calculation settings.",    sales_rate_multiplier: "Rate",
     sales_amount_adjustment: "Amount Adjustment",
     sales_rounding_unit: "Rounding Unit",
     sales_rounding_method: "Rounding Method",
@@ -8856,6 +8864,10 @@ var TRANSLATIONS = {
     sales_basis_note: "价格备注",
     sales_basis_note_ph: "例如: DKS成本、EC行情、内部判断",
     sales_rank_preview: "按销售等级的销售价格",
+    sales_fixed_hint: "留空自动计算，点击下方保存以应用指定价格",
+    sales_fixed_invalid: "请输入1至2,147,483,647的整数。",
+    sales_fixed_reload: "请重新打开以加载价格。",
+    sales_fixed_label: "指定价格",
     sales_rank_save: "保存等级设置",
     sales_rank1_only_title: "仅价格等级1（未税）",
     sales_rank1_only_help: "此价格只适用于等级1。共同基准价格及其他等级不变。",
@@ -8867,7 +8879,7 @@ var TRANSLATIONS = {
     sales_rank: "等级",
     sales_customer_count: "客户数",
     sales_rate_adjust: "倍率 / 调整 / 取整",
-    sales_factoring_auto: "按售价分类1自动计算。请点击计算条件按钮进行设置。",    sales_rate_multiplier: "倍率",
+    sales_factoring_auto: "留空时按售价分类1和计算条件自动计算。",    sales_rate_multiplier: "倍率",
     sales_amount_adjustment: "金额调整",
     sales_rounding_unit: "取整单位",
     sales_rounding_method: "取整方式",
@@ -9493,7 +9505,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1455";
+var APP_VERSION       = "v1.1.1456";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -13936,6 +13948,8 @@ async function fetchCustomerCatalogPriceMap(products) {
     .eq("is_active", true)
     .maybeSingle() : { data: null, error: null };
   var rank = rankResult.error ? null : (rankResult.data || {});
+  var fixedMap = customer.price_rank_code && customer.price_rank_code !== "HANBAIOU_URI_1" && rankResult.data
+    ? await fetchSalesFixedMap(ids) : {};
   var rank1Map = customer.price_rank_code === "HANBAIOU_URI_1"
     ? await fetchInternalRank1PriceMap(ids) : {};
   var baseMap = {};
@@ -13946,7 +13960,9 @@ async function fetchCustomerCatalogPriceMap(products) {
     var id = productDkdId(product);
     var base = baseMap[id + "|" + customerCatalogProductKind(product)];
     var rank1Price = rank1Map[id + "|" + customerCatalogProductKind(product)];
-    var value = rank1Price != null ? rank1Price
+    var fixed = fixedMap[id + "|" + customerCatalogProductKind(product)];
+    var value = base != null && fixed && fixed[customer.price_rank_code] != null ? fixed[customer.price_rank_code]
+      : rank1Price != null ? rank1Price
       : (base == null ? null : calculateSalesPriceClient(parseInt(base, 10), rank || {}));
     if (value === 0 && !customerViewerSetting("show_zero_price", false)) value = null;
     map[id] = value;
@@ -56395,6 +56411,38 @@ function calculateSalesPriceClient(basePrice, rank) {
   return Math.round(raw / unit) * unit;
 }
 
+var salesFixedState = null;
+var salesFixedSequence = 0;
+
+async function fetchSalesFixedMap(ids) {
+  var map = Object.create(null);
+  var unique = Array.from(new Set(ids.map(Number).filter(Number.isSafeInteger)));
+  // Allow up to seven kinds per ID within the API row limit.
+  for (var i = 0; i < unique.length; i += 100) {
+    var result = await sb.rpc("get_product_fixed_prices", { target_ids: unique.slice(i, i + 100) });
+    if (result.error) throw result.error;
+    (result.data || []).forEach(function(row) {
+      map[row.dkd_shohin_id + "|" + normalizeProductKind(row.product_kind)] = row.fixed_prices;
+    });
+  }
+  return map;
+}
+
+function salesFixedPayload(id, kind) {
+  var state = salesFixedState;
+  if (!state || state.key !== id + "|" + kind) throw new Error(t("sales_fixed_reload"));
+  var prices = {};
+  Object.keys(state.draft).forEach(function(code) {
+    var value = String(state.draft[code]).trim();
+    if (!value) return;
+    if (!/^[0-9]+$/.test(value) || Number(value) < 1 || Number(value) > 2147483647) {
+      throw new Error(t("sales_fixed_invalid"));
+    }
+    prices[code] = Number(value);
+  });
+  return { target_fixed_prices: prices, expected_fixed_prices: state.saved };
+}
+
 function renderSalesRankPreview() {
   var wrap = document.getElementById("sales-rank-preview");
   if (!wrap) return;
@@ -56426,7 +56474,16 @@ function renderSalesRankPreview() {
     var code = esc(rank.rank_code || "");
     html += "<tr>";
     html += "<td data-label='" + esc(t("sales_rank")) + "'><div class='price-supplier'>" + esc(salesRankDisplayName(rank)) + "</div><div class='price-country'>" + esc(rank.rank_code || "") + "</div></td>";
-    html += "<td data-label='" + esc(t("sales_result_price")) + "'><div class='price-value sales-rank-price' data-dcats-inline-style='s-1024138906a0'>" + (price === null ? "-" : esc(formatYenCurrency(price))) + "</div></td>";
+    var fixed = typeof salesFixedState !== "undefined" && salesFixedState;
+    var amount = fixed && fixed.draft[rank.rank_code];
+    var automatic = price === null ? "-" : esc(formatYenCurrency(price));
+    if (fixed && !isRank1 && canEditBasePrice()) {
+      var label = salesRankDisplayName(rank) + " " + t("sales_fixed_label");
+      html += "<td data-label='" + esc(t("sales_result_price")) + "'><input type='text' inputmode='numeric' class='form-input sales-fixed-price' data-fixed-rank='" + code + "' aria-label='" + esc(label) + "' title='" + esc(t("sales_fixed_hint")) + "' placeholder='" + automatic + "' value='" + esc(String(amount || "")) + "'></td>";
+    } else {
+      if (amount) price = Number(amount);
+      html += "<td data-label='" + esc(t("sales_result_price")) + "'><div class='price-value sales-rank-price' data-dcats-inline-style='s-1024138906a0'>" + (price === null ? "-" : esc(formatYenCurrency(price))) + "</div></td>";
+    }
     html += "<td data-label='" + esc(t("sales_customer_count")) + "'>" + esc(String(salesPricingCustomerCounts[rank.rank_code] || 0)) + "</td>";
     if (rank.rank_code === "RECYCLE_FACTORING") {
       if (showAdjustment) html += "<td colspan='" + (editable ? "4" : "1") + "' data-label='" + esc(t("sales_rate_adjust")) + "'>" + esc(t("sales_factoring_auto")) + "</td>";
@@ -56968,7 +57025,9 @@ async function fetchDetailCustomerPriceInfo(customer, dkdId) {
     .eq("is_active", true)
     .maybeSingle() : { data: null, error: null };
   if (rankR.error) throw rankR.error;
-  info.salesPrice = calculateSalesPriceClient(info.basePrice, rankR.data || {});
+  var fixedMap = rankR.data && rankCode !== "HANBAIOU_URI_1" ? await fetchSalesFixedMap([id]) : {};
+  var fixed = fixedMap[id + "|" + selectedProductKind()];
+  info.salesPrice = fixed && fixed[rankCode] != null ? fixed[rankCode] : calculateSalesPriceClient(info.basePrice, rankR.data || {});
   if (info.salesPrice === 0 && !customerViewerSetting("show_zero_price", false)) info.salesPrice = null;
   return info;
 }
@@ -57046,6 +57105,8 @@ function closeSalesPricingOverlay() {
   if (window.DcatsFactoringPricing && !window.DcatsFactoringPricing.close()) return;
   var overlay = document.getElementById("sales-pricing-overlay");
   if (overlay) overlay.classList.remove("show");
+  salesFixedState = null;
+  salesFixedSequence++;
   resetReadonlyGltekPartNumber("sales-g-part-number", "gltek_part_number_unavailable");
   currentSalesPricingDksReference = null;
   currentSalesPricingManufacturingCost = null;
@@ -57183,6 +57244,10 @@ async function saveSalesRank1Price() {
 async function loadSalesPricingCurrentBaseRow() {
   if (!currentSalesPricingDkdId) return;
   var kind = salesPricingCurrentProductKind();
+  var id = currentSalesPricingDkdId;
+  var sequence = ++salesFixedSequence;
+  salesFixedState = null;
+  document.getElementById("sales-rank-preview").textContent = t("loading");
   currentSalesPricingProductKind = kind;
   var currentR = await sb.from("product_base_prices")
     .select("id,dkd_shohin_id,product_kind,product_variant_id,base_price_jpy,tax_included,price_basis,basis_note,effective_start,effective_end,is_current,created_at,updated_at")
@@ -57191,8 +57256,15 @@ async function loadSalesPricingCurrentBaseRow() {
     .eq("is_current", true)
     .maybeSingle();
   if (currentR.error) throw currentR.error;
+  var map = await fetchSalesFixedMap([id]);
+  if (sequence !== salesFixedSequence || id !== currentSalesPricingDkdId || kind !== salesPricingCurrentProductKind()) return;
   applySalesPricingRowToForm(currentR.data || null);
   await loadSalesPricingRank1Row();
+  if (sequence !== salesFixedSequence || id !== currentSalesPricingDkdId || kind !== salesPricingCurrentProductKind()) return;
+  var key = id + "|" + kind;
+  var saved = map[key] || {};
+  salesFixedState = { key: key, saved: saved, draft: Object.assign({}, saved) };
+  renderSalesRankPreview();
 }
 
 async function openSalesPricingForCurrent() {
@@ -57201,6 +57273,8 @@ async function openSalesPricingForCurrent() {
   var overlay = document.getElementById("sales-pricing-overlay");
   var errEl = document.getElementById("sales-pricing-error");
   if (errEl) errEl.textContent = "";
+  salesFixedState = null;
+  salesFixedSequence++;
   overlay.classList.add("show");
   var gNumberTarget = resetReadonlyGltekPartNumber("sales-g-part-number");
   var gNumberSequence = gNumberTarget && gNumberTarget.gltekLoadSequence;
@@ -57319,7 +57393,10 @@ async function saveSalesPricing() {
   salesPricingSavePending = true;
   if (saveBtn) saveBtn.disabled = true;
   try {
-    var saved = await sb.rpc("save_product_sales_pricing_with_core_policy", {
+    var fixedPayload = salesFixedPayload(dkdId, productKind);
+    var saved = await sb.rpc("save_product_fixed_prices", {
+      target_fixed_prices: fixedPayload.target_fixed_prices,
+      expected_fixed_prices: fixedPayload.expected_fixed_prices,
       target_dkd_shohin_id: dkdId,
       target_product_kind: productKind,
       target_product_variant_id: productVariantId,
@@ -59086,6 +59163,9 @@ async function loadCustomerPriceListRows(customer, context) {
   var settings = Object.assign(defaultCustomerDisplaySettings(), context.settings || customerAccessSettings || {});
   var visibilityRows = context.visibilityRows || customerAccessVisibilityRows || [];
   var rank = customerPriceListRank(customer);
+  var rankCode = customer && customer.price_rank_code;
+  var fixedMap = !isFactoring && rankCode && rankCode !== "HANBAIOU_URI_1" && rank.is_active !== false
+    ? await fetchSalesFixedMap(priceRows.map(function(row) { return row.dkd_shohin_id; })) : {};
   var grouped = {};
   priceRows.forEach(function(price) {
     var product = productMap[String(price.dkd_shohin_id || "")];
@@ -59093,7 +59173,9 @@ async function loadCustomerPriceListRows(customer, context) {
     var category = String(product.category_code || product.category || "");
     if (!customerCategoryIsVisible(category, visibilityRows)) return;
     var key = String(price.dkd_shohin_id) + "|" + normalizeProductKind(price.product_kind);
-    var salesPrice = rank1Map[key] != null ? rank1Map[key]
+    var fixed = fixedMap[key];
+    var salesPrice = fixed && fixed[rankCode] != null ? fixed[rankCode]
+      : rank1Map[key] != null ? rank1Map[key]
       : (isFactoring || price.base_price_jpy == null ? null : calculateSalesPriceClient(price.base_price_jpy, rank));
     if (salesPrice === null || (salesPrice === 0 && !settings.show_zero_price)) return;
     var previous = grouped[key];
@@ -64435,6 +64517,10 @@ document.getElementById("user-permission-edit-overlay").addEventListener("click"
 document.getElementById("btn-user-auth-history-close").addEventListener("click", function(){ document.getElementById("user-auth-history-overlay").classList.remove("show"); });
 document.getElementById("btn-sales-pricing-cancel").addEventListener("click", closeSalesPricingOverlay);
 document.getElementById("btn-sales-pricing-save").addEventListener("click", saveSalesPricing);
+document.getElementById("sales-rank-preview").addEventListener("input", function(event) {
+  var code = event.target.dataset.fixedRank;
+  if (code && salesFixedState) salesFixedState.draft[code] = event.target.value;
+});
 document.getElementById("btn-sales-rank-save").addEventListener("click", saveSalesPriceRanks);
 document.querySelectorAll("input[name='sales-core-return-required']").forEach(function(input) {
   input.addEventListener("change", function() {
