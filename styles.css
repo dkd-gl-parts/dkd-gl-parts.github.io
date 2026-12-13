@@ -13045,3 +13045,6 @@ html[data-product-3d-paused] :is(
   .sales-pricing-card .sales-pricing-footer { padding: 6px 10px; }
   .sales-pricing-card .sales-mobile-page, .sales-pricing-card .sales-mobile-rank { margin-bottom: 4px; }
 }
+
+#screen-shipping-document-mgmt .shipping-document-state-cell button[data-waybill-entry] { background: transparent; border: 0; padding: 1px 0; min-height: 22px; font-size: 13px; text-decoration: underline; justify-self: start; }
+.shipping-document-settings-card .shipping-document-waybill-form > label:first-child:not(:only-of-type) + label:last-of-type { grid-column: auto; }
