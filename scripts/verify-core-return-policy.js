@@ -202,7 +202,9 @@ if (requiredValue.required !== true || requiredValue.charge !== 4800 || salesCor
 
 const salesPricingSaveSource = sourceBetween("async function saveSalesPricing", "async function enterSalesPricingMgmt");
 [
-  '.rpc("save_product_sales_pricing_with_core_policy"',
+  '.rpc("save_product_fixed_prices"',
+  "target_fixed_prices: fixedPayload.target_fixed_prices",
+  "expected_fixed_prices: fixedPayload.expected_fixed_prices",
   "target_update_core_policy: updateCorePolicy",
   "target_core_return_required: corePolicy.required",
   "target_core_charge_jpy: corePolicy.charge",
