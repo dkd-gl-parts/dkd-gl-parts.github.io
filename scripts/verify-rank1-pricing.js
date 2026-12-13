@@ -67,6 +67,9 @@ async function main() {
           saveArgs = args;
           return { data: { price_jpy: args.target_price_jpy, updated_at: 'next-revision' } };
         }
+        if (name === 'get_product_fixed_prices') return { data: [
+          { dkd_shohin_id: 11, product_kind: 'rebuilt', fixed_prices: { HANBAIOU_URI_2: 6321 } }
+        ] };
         assert.equal(name, 'get_product_rank1_prices');
         if (args.target_ids === null) return { data: [
           { dkd_shohin_id: 11, product_kind: 'rebuilt', price_jpy: 6200 },
@@ -86,7 +89,7 @@ async function main() {
     }
   };
   vm.createContext(context);
-  ['fetchInternalRank1PriceMap', 'fetchCustomerCatalogPriceMap', 'loadCustomerPriceListRows', 'saveSalesRank1Price', 'loadSalesPricingRank1Row']
+  ['fetchSalesFixedMap', 'fetchInternalRank1PriceMap', 'fetchCustomerCatalogPriceMap', 'loadCustomerPriceListRows', 'saveSalesRank1Price', 'loadSalesPricingRank1Row']
     .forEach(name => vm.runInContext(functionSource(name), context));
 
   const map = await context.fetchInternalRank1PriceMap([11, 22]);
@@ -110,11 +113,11 @@ async function main() {
     { dkd_shohin_id: 11, default_product_kind: 'rebuilt' },
     { dkd_shohin_id: 22, default_product_kind: 'rebuilt' }
   ]);
-  assert.equal(otherCatalog['11'], 9000);
+  assert.equal(otherCatalog['11'], 6321);
   assert.equal(otherCatalog['22'], null);
   const otherPriceList = await context.loadCustomerPriceListRows({ price_rank_code: 'HANBAIOU_URI_2' });
   assert.equal(otherPriceList.length, 1);
-  assert.equal(otherPriceList[0].salesPrice, 9000);
+  assert.equal(otherPriceList[0].salesPrice, 6321);
 
   await context.saveSalesRank1Price();
   await context.loadSalesPricingRank1Row();
