@@ -76,15 +76,41 @@ assert.equal(context.salesOrderRevisionEffectiveUnitPrice(coreRequired),12500);
 assert(context.salesOrderRevisionCoreChoiceHtml(coreRequired,0).includes('請求済み・返却不要'));
 const noCharge={product_core_return_required:true,core_return_required:true,core_return_handling:'standard',configured_core_charge_jpy:null,revision_unit_price_jpy:7500};
 assert(context.salesOrderRevisionCoreChoiceHtml(noCharge,1).includes('コア代金が未設定（選択不可）'));
-vm.runInNewContext(app.slice(app.indexOf('function shippingDocumentB2NeedsReissue('),app.indexOf('function shippingDocumentStageHtml(')),context);
-const changed={b2_exports:[{created_at:'2026-09-01T00:00:00Z'}],revision_history:[{created_at:'2026-09-02T00:00:00Z',waybills_need_reissue:true}]};
-assert.equal(context.shippingDocumentB2NeedsReissue(changed),true);
 const documentRows=app.slice(app.indexOf('function shippingDocumentShipmentDocumentsHtml('),app.indexOf('function shippingDocumentReturnWaybillHtml('));
-assert(documentRows.includes('shippingDocumentB2NeedsReissue(order)')&&documentRows.includes('再発行が必要'));
-changed.b2_exports.push({created_at:'2026-09-03T00:00:00Z'});
-assert.equal(context.shippingDocumentB2NeedsReissue(changed),false);
+assert(!documentRows.includes('再発行が必要') && !documentRows.includes('受注変更あり'));
+assert(documentRows.includes('b2Issued ? "CSV発行済み" : "CSV未発行"'));
+assert(documentRows.includes('B2 CSV再発行'));
+assert(!source.includes('waybills_need_reissue'));
+const changed=context.salesOrderRevisionDestinationChanged;
+const address={recipient_name:"担当者",postal_code:"123-4567",address_line_1:"テスト町1"};
+assert(!changed(address,{address_line_1:"テスト町1",recipient_name:"担当者",postal_code:"1234567",destination_type:"address",address_line_2:null}));
+for(const key of ["company_name","recipient_name","postal_code","phone_number","prefecture_code","address_line_1","address_line_2","destination_type"]) {
+  assert(changed(address,{...address,[key]:"変更"}),key);
+}
+const office={...address,destination_type:"yamato_office",yamato_office_code:"111111"};
+assert(changed(office,{...office,yamato_office_code:"222222"}));
+async function verifySaveWarning() {
+  for(const [change,failed,expected] of [[true,false,1],[false,false,0],[true,true,0]]) {
+    const notices=[],calls=[];
+    const order={id:17,status:"accepted",version:2,shipping_address:address};
+    const next=change?{...address,address_line_2:"2階"}:address;
+    const scope={salesOrderDetail:order,
+      document:{addEventListener(){},getElementById(){return {querySelectorAll(){return [];}};}},
+      window:{setTimeout,clearTimeout,alert:key=>notices.push(key)},t:key=>key,canManageSalesOrders:()=>true,
+      sb:{rpc:async(name)=>{calls.push(name);return failed?{error:new Error("failure")}:{data:{...order,shipping_address:next}};}},
+      renderSalesOrderDetail(){},refreshSalesOrderManagement:async()=>{},setSalesOrderDetailMessage(){}
+    };
+    vm.runInNewContext(source,scope);
+    Object.assign(scope,{salesOrderRevision:{order},readSalesOrderRevision:()=>({shipping_address:next,shipping_fee_jpy:500}),salesOrderRevisionMessage(){},closeSalesOrderRevisionEditor(){scope.salesOrderRevision=null;}});
+    await scope.saveSalesOrderRevision({preventDefault(){}});
+    assert.deepEqual(calls,["revise_sales_order"]);
+    assert.deepEqual(notices,expected?["sales_revision_destination_warning"]:[]);
+    assert.equal(scope.salesOrderRevision===null,!failed);
+  }
+}
 
 (async function verifyRevisionDeliveryQuoteRuntime() {
+  await verifySaveWarning();
   const fields = {
     prefecture_code:{value:'27',selectedIndex:0,options:[{textContent:'大阪府'}],disabled:false},
     outbound_shipping_method:{value:'ヤマト運輸|宅急便',innerHTML:'',disabled:false},

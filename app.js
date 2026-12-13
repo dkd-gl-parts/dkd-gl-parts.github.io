@@ -511,7 +511,9 @@ var TRANSLATIONS = {
     sales_order_shipping_date_changing: "変更中...",
     sales_order_shipping_date_checking: "配送条件を確認して発送予定日を変更しています。",
     sales_order_shipping_date_failed: "発送予定日を変更できませんでした。",
-    sales_order_shipping_date_updated: "発送予定日を変更しました。B2 CSVと帳票は変更後の日付で再発行してください。",
+    sales_order_shipping_date_updated: "発送予定日を変更しました。",
+    sales_revision_saved: "受注を修正しました。",
+    sales_revision_destination_warning: "お届け先を変更して保存しました。発行済みの送り状は再発行が必要になる場合があります。",
     sales_order_test_purge_complete: "テスト受注 {order} を完全削除しました。",
     sales_order_tracking_check: "配送状況を確認",
     customer_order_delivery_date: "お届け希望日",
@@ -3641,7 +3643,9 @@ var TRANSLATIONS = {
     sales_order_shipping_date_changing: "Updating...",
     sales_order_shipping_date_checking: "Validating delivery rules and updating the shipping date.",
     sales_order_shipping_date_failed: "Unable to update the shipping date.",
-    sales_order_shipping_date_updated: "The shipping date was updated. Reissue the B2 CSV and documents with the new date.",
+    sales_order_shipping_date_updated: "Shipping date updated.",
+    sales_revision_saved: "Order updated.",
+    sales_revision_destination_warning: "The new delivery address has been saved. You may need to reissue an existing shipping label.",
     sales_order_test_purge_complete: "Test order {order} was permanently deleted.",
     sales_order_tracking_check: "Track shipment",
     customer_order_delivery_date: "Requested Delivery Date",
@@ -6715,7 +6719,9 @@ var TRANSLATIONS = {
     sales_order_shipping_date_changing: "更新中...",
     sales_order_shipping_date_checking: "正在检查配送条件并更新发货日期。",
     sales_order_shipping_date_failed: "无法更新发货日期。",
-    sales_order_shipping_date_updated: "发货日期已更新。请使用更新后的日期重新生成B2 CSV和单据。",
+    sales_order_shipping_date_updated: "发货日期已更新。",
+    sales_revision_saved: "订单已修改。",
+    sales_revision_destination_warning: "收货信息已修改并保存。已签发的运单可能需要重新签发。",
     sales_order_test_purge_complete: "测试订单 {order} 已永久删除。",
     sales_order_tracking_check: "查看配送状态",
     customer_order_delivery_date: "希望送达日期",
@@ -9520,7 +9526,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1461";
+var APP_VERSION       = "v1.1.1462";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -21288,8 +21294,13 @@ function shippingDocumentPrintJob(order, type) {
   var latest = (Array.isArray(order && order.print_jobs) ? order.print_jobs : []).find(function(job) {
     return job.document_type === type;
   });
-  if (latest && latest.status === "cancelled" && order.cancellation_flow === "before_picking"
-      && ["受注修正のため再発行が必要です。", "受取方法の変更により再発行が必要です。"].includes(latest.last_error)) return null;
+  if (latest && latest.status === "cancelled" && !order.cancelled_at && order.status !== "cancelled"
+      && ["受注修正のため再発行が必要です。", "受取方法の変更により再発行が必要です。",
+          "発送予定日の変更により再発行が必要です。", "変更前の印刷依頼を停止しました。"].includes(latest.last_error)) {
+    // Older revisions cancelled even completed warranties. Keep the original audit record intact.
+    if (type === "warranty") return latest.printed_at ? Object.assign({}, latest, { status: "printed", last_error: null }) : null;
+    if (order.cancellation_flow === "before_picking") return null;
+  }
   return latest || null;
 }
 
@@ -21367,11 +21378,6 @@ async function refreshShippingDocumentPrintStatus() {
       setShippingDocumentMessage(t("shipping_sheet_review"), true);
     }
   }
-}
-
-function shippingDocumentB2NeedsReissue(order) {
-  var b2Issued = Array.isArray(order && order.b2_exports) && order.b2_exports.length > 0;
-  return b2Issued && (order.revision_history || []).some(function(revision) { return revision.waybills_need_reissue && !order.b2_exports.some(function(entry) { return new Date(entry.created_at) >= new Date(revision.created_at); }); });
 }
 
 function shippingDocumentStageHtml(order) {
@@ -21560,7 +21566,6 @@ function shippingDocumentShipmentDocumentsHtml(order) {
   var returnHandwrittenComplete = returnMethod === "handwritten" && (waybill.status === "printed" || !!waybill.handwritten_completed_at);
   var returnCanHandwrite = !!(dispatch && order.core_return_required && returnWaybillCopyCount > 0 && returnMethod === "handwritten" && !returnHandwrittenComplete && !shippingDocumentSaving);
   var b2Issued = Array.isArray(order.b2_exports) && order.b2_exports.length > 0;
-  var b2NeedsReissue = shippingDocumentB2NeedsReissue(order);
   var pendingDocumentCount = shippingDocumentPendingCount(order);
   var documentsPrinted = pendingDocumentCount === 0;
   var canCreateB2 = shippingDocumentCanIssueB2(order);
@@ -21569,7 +21574,7 @@ function shippingDocumentShipmentDocumentsHtml(order) {
     : salesOrderAutoPrintIsEnabled() ? "受付時に自動発行" : "出荷帳票発行で印刷";
   var outboundCarrierLabel = shippingCarrierBrandKey(outboundWaybill.carrier_code || "yamato_prepaid") === "sagawa" ? "佐川急便 元払い" : "ヤマト宅急便 元払い";
   var outboundState = outboundMethod === "b2_cloud"
-    ? { label: b2NeedsReissue ? "再発行が必要" : b2Issued ? "CSV発行済み" : "CSV未発行", tone: b2Issued && !b2NeedsReissue ? "success" : "warning", note: b2NeedsReissue ? "受注変更あり" : "" }
+    ? { label: b2Issued ? "CSV発行済み" : "CSV未発行", tone: b2Issued ? "success" : "warning", note: "" }
     : outboundMethod === "handwritten"
       ? { label: outboundHandwrittenComplete ? "手書き完了" : "手書き待ち", tone: outboundHandwrittenComplete ? "success" : "warning", note: "" }
       : shippingDocumentPrintStateView(outboundJob, shippingDocumentWaybillNumberIsValid(outboundWaybill.tracking_number) ? "未印刷" : "番号未登録");
@@ -23832,7 +23837,7 @@ function salesOrderPrintJobsHtml(order) {
   var jobs = Array.isArray(order && order.print_jobs) ? order.print_jobs : [];
   var latest = [];
   ["dispatch", "outbound_waybill", "core_return", "warranty", "return_waybill"].forEach(function(type) {
-    var job = jobs.find(function(row) { return row.document_type === type; });
+    var job = type === "warranty" ? shippingDocumentPrintJob(order, type) : jobs.find(function(row) { return row.document_type === type; });
     if (job) latest.push(job);
   });
   var rows = latest.length ? latest.map(function(job) {

@@ -305,7 +305,7 @@ function salesOrderRevisionHistoryHtml(history, order) {
         "<time datetime='" + esc(entry.created_at || "") + "'>" + esc(customerOrderDateTimeText(entry.created_at)) + "</time>" +
         "<span class='sales-order-history-kind revision'>受注修正</span>" +
         "<div class='sales-order-history-content'><strong>" + esc(entry.reason || "変更理由なし") + "</strong></div>" +
-        "<div class='sales-order-history-result'><strong>" + esc(entry.waybills_need_reissue && (!order || order.cancellation_flow !== "before_picking") ? "帳票・送り状 再発行要" : "反映済み") + "</strong></div>" +
+        "<div class='sales-order-history-result'><strong>反映済み</strong></div>" +
       "</article>";
     }).join("") + "</div>"
     : "<span>履歴はありません。</span>") + "</section>";
@@ -695,6 +695,18 @@ function readSalesOrderRevision() {
     outbound_shipping_method:outboundMethod,core_return_shipping_method:method("core_return_shipping_method"),requested_delivery_date:salesOrderRevisionValue("requested_delivery_date"),delivery_time_code:salesOrderRevisionValue("delivery_time_code"),customer_note:salesOrderRevisionValue("customer_note")};
 }
 
+function salesOrderRevisionDestinationChanged(before, after) {
+  function value(address, key) {
+    var text = String(address[key] == null ? "" : address[key]).trim();
+    if (key === "destination_type") return text || "address";
+    if (key === "postal_code" || key === "phone_number") return text.normalize("NFKC").replace(/[\s-]/g, "");
+    return text;
+  }
+  var keys = ["destination_type", "company_name", "recipient_name", "phone_number", "postal_code", "prefecture_code", "address_line_1", "address_line_2"];
+  if (after.destination_type === "yamato_office") keys.push("yamato_office_code", "yamato_office_name");
+  return keys.some(function(key) { return value(before || {}, key) !== value(after, key); });
+}
+
 async function saveSalesOrderRevision(event) {
   event.preventDefault();
   if (!salesOrderRevision || salesOrderRevisionSaving || !salesOrderCanRevise(salesOrderRevision.order)) return;
@@ -711,13 +723,16 @@ async function saveSalesOrderRevision(event) {
       new Promise(function(resolve, reject) { responseTimer = window.setTimeout(function() { reject(new Error("保存結果を確認できません。最新の受注内容を確認してください。")); }, 45000); })
     ]);
     if (result.error) throw result.error;
-    salesOrderDetail = Array.isArray(result.data) ? result.data[0] : result.data;
-    var beforePicking = salesOrderDetail && salesOrderDetail.cancellation_flow === "before_picking";
+    var savedOrder = Array.isArray(result.data) ? result.data[0] : result.data;
+    if (!savedOrder || String(savedOrder.id) !== String(state.order.id)) throw new Error("保存結果を確認できません。最新の受注内容を確認してください。");
+    salesOrderDetail = savedOrder;
+    var destinationChanged = salesOrderRevisionDestinationChanged(state.order.shipping_address, salesOrderDetail.shipping_address || revision.shipping_address);
     salesOrderRevisionSaving = false;
     closeSalesOrderRevisionEditor();
     renderSalesOrderDetail();
+    if (destinationChanged) window.alert(t("sales_revision_destination_warning"));
     await refreshSalesOrderManagement();
-    setSalesOrderDetailMessage(beforePicking ? "受注を修正しました。出荷帳票は修正後の内容で印刷できます。" : "受注を修正しました。変更前の帳票は破棄し、必要な帳票・送り状を再発行してください。", false);
+    setSalesOrderDetailMessage(t("sales_revision_saved"), false);
   } catch(error) {
     if (state === salesOrderRevision) salesOrderRevisionMessage(error.message || "保存結果を確認できません。最新の受注内容を確認してください。", true);
   } finally {
