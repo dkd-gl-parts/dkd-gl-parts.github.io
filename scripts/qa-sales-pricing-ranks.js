@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'..'),out=process.env.WARRANTY_QA_OUTPUT||path
 const app=fs.readFileSync(path.join(root,'app.js'),'utf8'),html=fs.readFileSync(path.join(root,'index.html'),'utf8'),ast=acorn.parse(app,{ecmaVersion:'latest'});
 function fn(name){const n=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);assert(n,name);return app.slice(n.start,n.end);}
 const translations=ast.body.filter(n=>n.type==='VariableDeclaration').flatMap(n=>n.declarations).find(n=>n.id.name==='TRANSLATIONS').init;
-const start=html.indexOf('<div class="form-overlay" id="sales-pricing-overlay"'),end=html.indexOf('</dialog>',start)+9;assert(start>=0&&end>start);
+const start=html.indexOf('<div class="form-overlay" id="sales-pricing-overlay"'),end=html.indexOf('</dialog>',html.indexOf('<dialog id="factoring-explanation"',start))+9;assert(start>=0&&end>start);
 const overlay=html.slice(start,end).replace('class="form-overlay"','class="form-overlay show"');
 const fixture='var TRANSLATIONS='+app.slice(translations.start,translations.end)+';\n'+String.raw`var qaLang=new URLSearchParams(location.search).get('lang')||'ja',qaMode=new URLSearchParams(location.search).get('mode')||'normal',qaCalls=[];
 var currentUser={id:'synthetic'},salesPricingCustomerCounts={HANBAIOU_URI_1:3},qaEditable=qaMode!=='readonly',qaAllowed=qaMode!=='denied';
@@ -64,6 +64,25 @@ const server=http.createServer((req,res)=>{const f=files[new URL(req.url,'http:/
   assert.match(await fixed.getAttribute('placeholder'),/8,910/);
   assert.deepEqual(await page.evaluate(()=>salesFixedPayload(1,'rebuilt').target_fixed_prices),{});
   if(width<=990) await picker.selectOption('RECYCLE_FACTORING');
+  const recycle=page.locator('[data-fixed-rank="RECYCLE_FACTORING"]');
+  const detail=page.locator('#factoring-explanation');
+  await recycle.fill('9111');
+  await page.locator('#factoring-explain').click();
+  assert.ok(await detail.isVisible());
+  assert.equal(await page.locator('#factoring-basis-value').textContent(),'¥8,181');
+  assert.match(await page.locator('#factoring-market-math').textContent(),/1 − 6% − 10% × \(1 \+ 10%\)/);
+  assert.equal(await page.locator('#factoring-trade-value').textContent(),'¥8,800');
+  assert.equal(await page.locator('#factoring-auto-value').textContent(),'¥9,900');
+  assert.match(await page.locator('#factoring-adopted').textContent(),/9,111/);
+  assert.equal(await detail.evaluate(e=>e.scrollHeight<=e.clientHeight+1 && e.scrollWidth<=e.clientWidth+1),true);
+  await page.screenshot({path:path.join(out,'recycle-price-'+width+'x'+height+'-'+lang+'.png')});
+  await page.keyboard.press('Escape');
+  assert.ok(!(await detail.isVisible()));
+  await recycle.fill('');
+  await page.locator('#factoring-explain').click();
+  assert.match(await page.locator('#factoring-adopted').textContent(),/9,900/);
+  await page.locator('#factoring-dismiss').click();
+  assert.ok(!(await detail.isVisible()));
   await page.locator('#factoring-open').scrollIntoViewIfNeeded();await page.locator('#factoring-open').click();assert.equal(await page.locator('#factoring-dialog').evaluate(n=>n.open),true);await page.keyboard.press('Escape');assert.equal(await page.locator('#factoring-dialog').evaluate(n=>n.open),false);assert.equal(await page.evaluate(()=>document.activeElement.id),'factoring-open');
   assert.deepEqual(errors,[]);assert.deepEqual(await page.evaluate(()=>qaCalls),[{name:'factoring_pricing',action:'get'}]);results.push({width,height,lang,...bounds});await page.close();
  }

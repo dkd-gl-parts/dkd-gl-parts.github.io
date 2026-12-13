@@ -2614,6 +2614,7 @@ var TRANSLATIONS = {
     sales_basis_note: "価格メモ",
     sales_basis_note_ph: "例: DKS仕切、EC相場、社内判断",
     sales_rank_preview: "売値区分別の販売価格",
+    sales_factoring_detail: "計算根拠",
     sales_fixed_hint: "空欄は自動計算・指定額は右下の「保存」で反映",
     sales_fixed_invalid: "1～2,147,483,647円の整数を入力してください。",
     sales_fixed_reload: "価格を読み込めません。開き直してください。",
@@ -5739,6 +5740,7 @@ var TRANSLATIONS = {
     sales_basis_note: "Price Note",
     sales_basis_note_ph: "Example: DKS cost, EC market price, internal decision",
     sales_rank_preview: "Sales Price by Rank",
+    sales_factoring_detail: "Price breakdown",
     sales_fixed_hint: "Blank = automatic. Save below to apply fixed prices.",
     sales_fixed_invalid: "Enter whole yen from 1 to 2,147,483,647.",
     sales_fixed_reload: "Reopen to reload prices.",
@@ -8864,6 +8866,7 @@ var TRANSLATIONS = {
     sales_basis_note: "价格备注",
     sales_basis_note_ph: "例如: DKS成本、EC行情、内部判断",
     sales_rank_preview: "按销售等级的销售价格",
+    sales_factoring_detail: "计算依据",
     sales_fixed_hint: "留空自动计算，点击下方保存以应用指定价格",
     sales_fixed_invalid: "请输入1至2,147,483,647的整数。",
     sales_fixed_reload: "请重新打开以加载价格。",
@@ -9505,7 +9508,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1458";
+var APP_VERSION       = "v1.1.1459";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -56486,7 +56489,10 @@ function renderSalesRankPreview() {
     }
     html += "<td data-label='" + esc(t("sales_customer_count")) + "'>" + esc(String(salesPricingCustomerCounts[rank.rank_code] || 0)) + "</td>";
     if (rank.rank_code === "RECYCLE_FACTORING") {
-      if (showAdjustment) html += "<td colspan='" + (editable ? "4" : "1") + "' data-label='" + esc(t("sales_rate_adjust")) + "'>" + esc(t("sales_factoring_auto")) + "</td>";
+      if (showAdjustment) html += "<td colspan='" + (editable ? "4" : "1") + "' data-label='" + esc(t("sales_rate_adjust")) + "'>" +
+        "<div class='recycle-price-summary'><span id='factoring-summary'>" + esc(t("sales_factoring_auto")) +
+        "</span><button type='button' class='btn-sm-edit' id='factoring-explain' aria-haspopup='dialog' aria-controls='factoring-explanation'>" +
+        esc(t("sales_factoring_detail")) + "</button></div></td>";
     } else if (editable) {
       html += "<td data-label='" + esc(t("sales_rate_multiplier")) + "'><input class='form-input sales-rank-rate' data-rank-code='" + code + "'" + (isRank1 ? " disabled" : "") + " type='number' min='0' step='0.0001' value='" + esc(String(rank.rate_multiplier || 1)) + "'></td>";
       html += "<td data-label='" + esc(t("sales_amount_adjustment")) + "'><input class='form-input sales-rank-amount' data-rank-code='" + code + "'" + (isRank1 ? " disabled" : "") + " type='number' step='1' value='" + esc(String(rank.amount_adjustment_jpy || 0)) + "'></td>";
