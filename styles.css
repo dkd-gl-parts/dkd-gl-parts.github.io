@@ -13048,3 +13048,15 @@ html[data-product-3d-paused] :is(
 
 #screen-shipping-document-mgmt .shipping-document-state-cell button[data-waybill-entry] { background: transparent; border: 0; padding: 1px 0; min-height: 22px; font-size: 13px; text-decoration: underline; justify-self: start; }
 .shipping-document-settings-card .shipping-document-waybill-form > label:first-child:not(:only-of-type) + label:last-of-type { grid-column: auto; }
+
+@media (max-width: 760px), (max-height: 650px) {
+  .shipping-document-settings-card:has(#shipping-document-outbound-method) :is(.shipping-document-settings-heading, #shipping-document-settings-content, .form-footer) { padding: 6px 12px; }
+  #shipping-document-outbound-waybill-section .shipping-document-section-head { flex-direction: row; align-items: flex-start; gap: 6px; margin-bottom: 4px; }
+  #shipping-document-outbound-waybill-section .shipping-document-section-head p { margin: 2px 0; }
+  #shipping-document-outbound-waybill-section .shipping-document-carrier-context { margin: 3px 0; padding: 2px 6px; }
+  #shipping-document-outbound-waybill-section .shipping-document-waybill-form { gap: 5px; }
+  #shipping-document-outbound-waybill-section .shipping-document-waybill-print-row { margin-top: 4px; padding-top: 4px; gap: 4px; }
+  #shipping-document-outbound-waybill-section .shipping-document-waybill-print-row > div { display: flex; align-items: baseline; gap: 6px; }
+  #shipping-document-outbound-waybill-section .shipping-document-form-note { margin-top: 4px; }
+  .shipping-document-settings-card:has(#shipping-document-outbound-method) .sales-order-detail-message:empty { min-height: 0; }
+}

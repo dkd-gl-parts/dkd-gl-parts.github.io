@@ -705,6 +705,7 @@ async function verifyReturnPrinterSetup(browser, output) {
         document.querySelector("#shipping-document-settings-content").innerHTML=shippingDocumentOutboundWaybillHtml(testOrder);
       });
       assert.equal(await page.locator("#shipping-document-outbound-waybill-section input").count(),0);
+      assert(await page.locator("#shipping-document-outbound-waybill-section").evaluate(el=>{const card=el.closest(".form-card");return card.scrollWidth<=card.clientWidth+1 && card.scrollHeight<=card.clientHeight+1;}),"Outbound settings must fit "+width+"x"+height);
       await page.selectOption("#shipping-document-outbound-method","handwritten");
       await page.evaluate(()=>saveShippingDocumentOutboundWaybill());
       assert.equal(await page.evaluate(()=>saved.length),0);
