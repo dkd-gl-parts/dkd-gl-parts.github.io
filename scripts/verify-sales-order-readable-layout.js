@@ -76,7 +76,7 @@ for (const fragment of [
   "sales-order-history-group sales-order-revision-history",
   "sales-order-history-row sales-order-revision-history-row",
   "sales-order-history-kind revision'>受注修正",
-  "帳票・送り状 再発行要",
+  "sales-order-history-result'><strong>反映済み</strong>",
   "反映済み"
 ]) {
   if (!revision.includes(fragment)) throw new Error(`Missing aligned revision history markup: ${fragment}`);
@@ -139,3 +139,5 @@ if (undersized) {
 }
 
 console.log("Sales order readable typography and responsive layout verification passed.");
+
+if (revision.includes("帳票・送り状 再発行要")) throw new Error("Revision history must not require reissue");
