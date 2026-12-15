@@ -1232,7 +1232,7 @@ async function verifyShippingDocumentCancelledOrders(browser, output) {
   const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const screen = html.match(/<div id="screen-shipping-document-mgmt"[\s\S]*?\n<\/div>/)[0];
-  const names = new Set(["loadShippingDocumentOrders", "loadShippingDocumentDetail", "removeCancelledShippingDocumentOrder", "lookupShippingDocumentOrder", "shippingDocumentExactOrder", "renderShippingDocumentList", "shippingDocumentStatusValue", "shippingDocumentSearchValue", "normalizeCustomerOrderReference"]);
+  const names = new Set(["shippingSheetPager", "shippingSheetLayout", "loadShippingDocumentOrders", "loadShippingDocumentDetail", "removeCancelledShippingDocumentOrder", "lookupShippingDocumentOrder", "shippingDocumentExactOrder", "renderShippingDocumentList", "shippingDocumentStatusValue", "shippingDocumentSearchValue", "normalizeCustomerOrderReference"]);
   const source = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && names.has(n.id.name)).map(n => app.slice(n.start,n.end));
   assert.equal(source.length, names.size);
   for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
@@ -1245,7 +1245,7 @@ async function verifyShippingDocumentCancelledOrders(browser, output) {
         const cancelled = {id:1,order_number:"100000001",status:"cancelled"};
         const active = {id:2,order_number:"100000002",status:"shipping_ready"};
         document.querySelector(".screen").classList.add("active");
-        Object.assign(window, {shippingDocumentListSeq:0, shippingDocumentLookupSeq:0, shippingDocumentDetailSeq:0, shippingDocumentSelectedId:1, shippingDocumentDetail:cancelled, shippingDocumentRows:[cancelled], shippingDocumentCheckedIdsState:new Set([1]), shippingDocumentHasSearched:true,
+        Object.assign(window, {shippingSheetView:{list:0,index:0,products:false,defaults:0,browsing:false}, shippingDocumentListSeq:0, shippingDocumentLookupSeq:0, shippingDocumentDetailSeq:0, shippingDocumentSelectedId:1, shippingDocumentDetail:cancelled, shippingDocumentRows:[cancelled], shippingDocumentCheckedIdsState:new Set([1]), shippingDocumentHasSearched:true,
           canManageSalesOrders:()=>true, t:String, esc:String, shippingDocumentPrintStateValue:()=>"all", shippingDocumentDateValue:()=>null,
           shippingDocumentPendingCount:()=>1, shippingDocumentDestinationContext:()=>({}), customerOrderDateTimeText:()=>"", customerOrderStatusLabel:String,
           updateShippingDocumentBatchControls:()=>{}, renderShippingDocumentDetail:()=>{}, setShippingDocumentLookupMessage:()=>{},
