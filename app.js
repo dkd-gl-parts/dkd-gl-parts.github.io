@@ -22210,6 +22210,7 @@ function renderShippingDocumentDetail() {
     shippingSheetView.browsing = true;
     shippingSheetLayout();
   };
+  if (shippingSheetObserver) shippingSheetObserver.observe(host.querySelector("#shipping-document-message"));
   shippingSheetLayout();
   bindShippingDocumentDetailActions();
   scheduleShippingDocumentPrintStatusRefresh();
@@ -22680,7 +22681,6 @@ function setShippingDocumentMessage(message, isError) {
     host.textContent = message || "";
     host.className = "sales-order-detail-message" + (isError ? " error" : "");
   });
-  shippingSheetLayout();
 }
 
 async function openShippingDocumentOrderInSalesOrderMgmt() {
