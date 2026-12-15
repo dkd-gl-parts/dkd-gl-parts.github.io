@@ -221,7 +221,9 @@ function makeSandbox(results) {
     if (shipmentUi.includes(fragment)) throw new Error(`B2 contract settings must not appear in document issuance rows: ${fragment}`);
   }
   const detailUi = between("function renderShippingDocumentDetail", "function bindShippingDocumentDetailActions");
-  if (detailUi.indexOf("shipping-document-message") >= detailUi.indexOf("shippingDocumentStageHtml(order)")) {
+  const messagePosition = detailUi.indexOf("shipping-document-message");
+  if (messagePosition < 0 || messagePosition >= detailUi.indexOf("shippingDocumentDeliveryHtml(order)") ||
+      messagePosition >= detailUi.indexOf("shippingDocumentShipmentDocumentsHtml(order)")) {
     throw new Error("Shipping-document messages must render above the detail workflow without scrolling");
   }
 

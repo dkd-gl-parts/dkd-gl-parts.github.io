@@ -9526,7 +9526,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1463";
+var APP_VERSION       = "v1.1.1464";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -14908,7 +14908,7 @@ function shippingDocumentDeliveryHtml(order) {
   var waybill = salesOrderWaybillRecord(order, "outbound");
   var trackingNumber = waybill.tracking_number || order.outbound_tracking_number || "";
   return "<section class='shipping-document-delivery " + esc(destination.type) + "'><div class='shipping-document-delivery-head'><h3>" + esc(t("shipping_document_delivery_confirmation")) + "</h3></div>" +
-    "<div class='shipping-document-delivery-grid'><div class='shipping-document-destination-card'><div class='shipping-document-destination-head'><span class='shipping-document-destination-label'>" + esc(destination.label) + "</span><span class='shipping-document-destination-badge " + esc(destination.type) + "'>" + esc(destination.badge) + "</span></div><strong>" + esc(destination.recipient) + "</strong>" +
+    "<div class='shipping-document-delivery-grid'><div class='shipping-document-destination-card'><div class='shipping-document-destination-head'><span class='shipping-document-destination-label'>" + esc(destination.label) + "</span>" + (destination.type === "office" ? "<span class='shipping-document-destination-badge " + esc(destination.type) + "'>" + esc(destination.badge) + "</span>" : "") + "</div><strong>" + esc(destination.recipient) + "</strong>" +
     (destination.recipientDetail ? "<span>" + esc(destination.recipientDetail) + "</span>" : "") +
     "<span>" + esc(destination.postalAddress) + "</span><span>" + esc(destination.phone) + "</span></div>" +
     "<dl class='shipping-document-delivery-facts'><div class='shipping-document-outbound-service'><dt>" + esc(t("shipping_document_outbound_service")) + "</dt><dd>" + esc(salesOrderWaybillCarrierLabel(order, "outbound")) + "</dd></div>" +
@@ -20987,7 +20987,7 @@ function shippingSheetLayout() {
   detail.querySelectorAll(".shipping-document-order-item,.shipping-document-required-row").forEach(function(row) { row.hidden = false; });
   if (fits()) return;
   toggle.hidden = false;
-  toggle.textContent = view.products ? "帳票の状態と発行" : "出荷商品・進捗";
+  toggle.textContent = view.products ? "帳票の状態と発行" : t("shipping_document_shipment_items");
   toggle.onclick = function() { view.products = !view.products; view.index = 0; shippingSheetLayout(); };
   products.hidden = !view.products;
   documents.hidden = view.products;
@@ -21019,7 +21019,7 @@ function renderShippingDocumentList() {
     return "<div class='shipping-document-list-row" + (selected ? " selected" : "") + "' data-shipping-document-order='" + esc(order.id) + "'>" +
       "<label class='shipping-document-row-check' aria-label='印刷対象'><input type='checkbox' data-shipping-document-check value='" + esc(order.id) + "'" + (checked ? " checked" : "") + "></label>" +
       "<span class='shipping-document-list-main'><span class='shipping-document-order-id-label'>" + esc(t("sales_order_id_label")) + "</span><strong>" + esc(order.order_number || ("注文 " + order.id)) + "</strong><small>" + esc(order.customer_name || "-") + "</small><span class='shipping-document-list-progress'>" + esc(order.dispatch_number || "指示書未発行") + (pendingCount ? " / 未印刷 " + pendingCount : " / 印刷済み") + "</span></span>" +
-      "<span class='shipping-document-list-meta'><strong class='" + esc(destination.type) + "'>" + esc(destination.badge) + "</strong><small>" + esc(destination.summary) + "</small><small>" + esc(customerOrderDateTimeText(order.ordered_at || order.created_at)) + "</small></span>" +
+      "<span class='shipping-document-list-meta'>" + (destination.type === "office" ? "<strong class='" + esc(destination.type) + "'>" + esc(destination.badge) + "</strong>" : "") + "<small>" + esc(destination.summary) + "</small><small>" + esc(customerOrderDateTimeText(order.ordered_at || order.created_at)) + "</small></span>" +
       "<span class='sales-order-status " + esc(order.status || "") + "'>" + esc(customerOrderStatusLabel(order.status)) + "</span>" +
     "</div>";
   }).join("");
@@ -21323,7 +21323,7 @@ async function lookupShippingDocumentOrder() {
   var lookupRows = await loadShippingDocumentOrders();
   if (requestSeq !== shippingDocumentLookupSeq) return;
   if (!searchValue) {
-    setShippingDocumentLookupMessage(lookupRows.length ? lookupRows.length + " 件を表示しました。" : "条件に一致する注文はありません。", !lookupRows.length);
+    setShippingDocumentLookupMessage(lookupRows.length ? "" : "条件に一致する注文はありません。", !lookupRows.length);
     return;
   }
   var exactOrder = shippingDocumentExactOrder(lookupRows, searchValue);
@@ -22201,9 +22201,9 @@ function renderShippingDocumentDetail() {
     salesOrderWorkspaceNavigationHtml("shipping-document") + "</div>" +
     "<div id='shipping-document-message' class='sales-order-detail-message' aria-live='polite'></div>" +
     shippingDocumentDeliveryHtml(order) +
-    "<div class='shipping-sheet-switch'><button type='button' data-sheet-back>受注一覧へ</button><button type='button' data-sheet-toggle hidden>出荷商品・進捗</button>" + shippingSheetPager("shipping-detail-pages") + "</div>" +
-    "<div class='shipping-document-order-summary'>" + shippingDocumentOrderContentsHtml(order) +
-    "<aside class='shipping-document-progress-panel' aria-label='" + esc(t("shipping_document_progress_summary")) + "'><h3>" + esc(t("shipping_document_progress_summary")) + "</h3>" + shippingDocumentStageHtml(order) + "</aside></div>" +
+    "<div class='shipping-sheet-switch'><button type='button' data-sheet-back>受注一覧へ</button><button type='button' data-sheet-tools aria-haspopup='dialog' aria-controls='shipping-document-tools'>" + esc(t("business_workspace_settings_menu_title")) + "</button><button type='button' data-sheet-toggle hidden>" + esc(t("shipping_document_shipment_items")) + "</button>" + shippingSheetPager("shipping-detail-pages") + "</div>" +
+    "<div class='shipping-document-order-summary'>" + shippingDocumentOrderContentsHtml(order) + "</div>" +
+
     shippingDocumentShipmentDocumentsHtml(order);
   host.querySelector("[data-sheet-back]").onclick = function() {
     screen.classList.remove("sheet-selected");
@@ -22212,6 +22212,7 @@ function renderShippingDocumentDetail() {
   };
   if (shippingSheetObserver) shippingSheetObserver.observe(host.querySelector("#shipping-document-message"));
   shippingSheetLayout();
+  if (shippingDocumentTools && shippingDocumentTools.open) renderShippingSettingsProgress();
   bindShippingDocumentDetailActions();
   scheduleShippingDocumentPrintStatusRefresh();
 }
@@ -64322,8 +64323,25 @@ document.getElementById("sales-order-print-settings-close").addEventListener("cl
 document.getElementById("sales-order-print-settings-cancel").addEventListener("click", closeSalesOrderPrinterSetup);
 document.getElementById("sales-order-print-settings-refresh").addEventListener("click", function() { refreshSalesOrderPrinterSetup(true); });
 var shippingDocumentTools = document.getElementById("shipping-document-tools");
-document.getElementById("shipping-document-tools-open").addEventListener("click", function() {
+function renderShippingSettingsProgress() {
+  var panel = document.getElementById("shipping-settings-progress");
+  var order = shippingDocumentDetail;
+  var available = order && order.status !== "cancelled" &&
+    String(order.id) === String(shippingDocumentSelectedId) &&
+    document.querySelector("#shipping-document-detail .shipping-document-detail-head");
+  panel.hidden = !available;
+  panel.innerHTML = available
+    ? "<h3>" + esc(t("shipping_document_progress_summary")) + " · " + esc(order.order_number || order.id) + "</h3>" + shippingDocumentStageHtml(order)
+    : "";
+}
+
+function openShippingDocumentTools() {
+  renderShippingSettingsProgress();
   shippingDocumentTools.showModal();
+}
+document.getElementById("shipping-document-tools-open").addEventListener("click", openShippingDocumentTools);
+document.getElementById("shipping-document-detail").addEventListener("click", function(event) {
+  if (event.target.closest("[data-sheet-tools]")) openShippingDocumentTools();
 });
 shippingDocumentTools.addEventListener("click", function(event) {
   if (event.target.closest(".shipping-document-tools-list :is(a, button)")) shippingDocumentTools.close();

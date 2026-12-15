@@ -307,8 +307,9 @@ for (const test of [
   const { document } = parseHTML(markup);
   const card = document.querySelector(".shipping-document-destination-card");
   const badge = card.querySelector(".shipping-document-destination-head > .shipping-document-destination-badge");
-  if (!badge || !badge.classList.contains(test.type) || document.querySelectorAll(".shipping-document-destination-badge").length !== 1) {
-    throw new Error(`Shipping mode must appear once inside its destination address: ${test.type}`);
+  const office = test.type === "office";
+  if ((office && !badge?.classList.contains(test.type)) || document.querySelectorAll(".shipping-document-destination-badge").length !== (office ? 1 : 0)) {
+    throw new Error(`Only office pickup should show a badge inside its destination address: ${test.type}`);
   }
   if (document.querySelector(".shipping-document-delivery-head .shipping-document-destination-badge")) {
     throw new Error("Shipping mode must not remain detached in the delivery section heading");
@@ -620,13 +621,20 @@ requireFragment(salesOrderDocumentPrint, 'type === "core_return" && !order.core_
 const detailSource = sourceBetween("function renderShippingDocumentDetail", "function bindShippingDocumentDetailActions");
 for (const fragment of [
   "shippingDocumentDefaultStateHtml()",
-  "shippingDocumentStageHtml(order)",
   "shippingDocumentOrderContentsHtml(order)",
   "shippingDocumentShipmentDocumentsHtml(order)",
   "scheduleShippingDocumentPrintStatusRefresh()",
   'salesOrderWorkspaceNavigationHtml("shipping-document")'
 ]) requireFragment(detailSource, fragment);
-for (const forbidden of ["salesOrderItemRowsHtml(order.items)", "shippingDocumentOutboundWaybillHtml(order)", "shippingDocumentReturnWaybillHtml(order)", "shipping-document-open-history", "salesOrderStatusSummaryHtml(order)"]) {
+const shippingTools = parseHTML(html).document.querySelector("#shipping-document-tools");
+if (!shippingTools?.querySelector("[data-order-print-readiness]") || !shippingTools.querySelector("#shipping-settings-progress")) {
+  throw new Error("Shipping settings must contain print readiness and progress");
+}
+const settingsSource = sourceBetween("function renderShippingSettingsProgress", "function openShippingDocumentTools");
+requireFragment(settingsSource, "shippingDocumentStageHtml(order)");
+requireFragment(settingsSource, "String(order.id) === String(shippingDocumentSelectedId)");
+requireFragment(source, 'setShippingDocumentLookupMessage(lookupRows.length ? "" : "条件に一致する注文はありません。"');
+for (const forbidden of ["shippingDocumentStageHtml(order)", "salesOrderItemRowsHtml(order.items)", "shippingDocumentOutboundWaybillHtml(order)", "shippingDocumentReturnWaybillHtml(order)", "shipping-document-open-history", "salesOrderStatusSummaryHtml(order)"]) {
   if (detailSource.includes(forbidden)) throw new Error(`Shipping document initial detail must not include the sales screen row renderer or inline waybill settings: ${forbidden}`);
 }
 
@@ -1152,11 +1160,11 @@ for (const fragment of [
 ]) requireFragment(i18n, fragment, `B2 reissue translation is missing: ${fragment}`);
 
 for (const fragment of [
-  'content="v1.1.1463"',
-  'styles.css?v=1.1.1463',
-  'app.js?v=1.1.1463'
+  'content="v1.1.1464"',
+  'styles.css?v=1.1.1464',
+  'app.js?v=1.1.1464'
 ]) requireFragment(html, fragment);
-requireFragment(source, 'var APP_VERSION       = "v1.1.1463"');
+requireFragment(source, 'var APP_VERSION       = "v1.1.1464"');
 requireFragment(source, 'sales_management_registered: "売上登録済"');
 requireFragment(source, 'sales_management_unknown: "売上確認不可"');
 
