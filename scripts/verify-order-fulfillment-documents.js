@@ -261,6 +261,11 @@ for (const fragment of [
   "shippingDocumentDeliveryHtml(order)",
   "shippingDocumentOrderContentsHtml(order)"
 ]) requireFragment(shippingDocumentDetailSource, fragment, `Shipping document detail order ID label is missing: ${fragment}`);
+if (shippingDocumentDetailSource.indexOf("shippingDocumentDeliveryHtml(order)") > shippingDocumentDetailSource.indexOf("shippingDocumentOrderContentsHtml(order)")) {
+  throw new Error("Delivery address must precede both the product list and document actions");
+}
+requireFragment(shippingDocumentDetailSource, "shippingSheetLayout()");
+requireFragment(shippingDocumentDetailSource, "shipping-detail-pages");
 if (shippingDocumentDetailSource.indexOf("shippingDocumentOrderContentsHtml(order)") > shippingDocumentDetailSource.indexOf("shippingDocumentShipmentDocumentsHtml(order)")) {
   throw new Error("Shipment items must be visible in the selected order detail above issuance actions");
 }
@@ -1147,11 +1152,11 @@ for (const fragment of [
 ]) requireFragment(i18n, fragment, `B2 reissue translation is missing: ${fragment}`);
 
 for (const fragment of [
-  'content="v1.1.1462"',
-  'styles.css?v=1.1.1462',
-  'app.js?v=1.1.1462'
+  'content="v1.1.1463"',
+  'styles.css?v=1.1.1463',
+  'app.js?v=1.1.1463'
 ]) requireFragment(html, fragment);
-requireFragment(source, 'var APP_VERSION       = "v1.1.1462"');
+requireFragment(source, 'var APP_VERSION       = "v1.1.1463"');
 requireFragment(source, 'sales_management_registered: "売上登録済"');
 requireFragment(source, 'sales_management_unknown: "売上確認不可"');
 

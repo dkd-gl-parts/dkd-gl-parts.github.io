@@ -20998,15 +20998,6 @@ function shippingSheetLayout() {
 function shippingSheetPager(id) {
   return "<nav hidden id='" + id + "' class='shipping-sheet-pages' aria-label='" + (id === "shipping-list-pages" ? "受注一覧" : "受注詳細") + "'><button type='button'>前へ</button><span aria-live='polite'></span><button type='button'>次へ</button></nav>";
 }
-window.addEventListener("resize", shippingSheetLayout);
-if (typeof ResizeObserver === "function") {
-  var shippingSheetObserver = new ResizeObserver(shippingSheetLayout);
-  ["#shipping-document-detail", ".shipping-document-list-pane", ".shipping-document-batch-panel", ".shipping-document-toolbar"].forEach(function(selector) {
-    var panel = document.querySelector(selector);
-    if (panel) shippingSheetObserver.observe(panel);
-  });
-}
-
 function renderShippingDocumentList() {
   var host = document.getElementById("shipping-document-list");
   var count = document.getElementById("shipping-document-count");
@@ -64251,6 +64242,15 @@ document.getElementById("shipping-document-reload").addEventListener("click", lo
 document.getElementById("shipping-document-search").addEventListener("keydown", function(e) {
   if (e.key === "Enter") lookupShippingDocumentOrder();
 });
+window.addEventListener("resize", shippingSheetLayout);
+if (typeof ResizeObserver === "function") {
+  var shippingSheetObserver = new ResizeObserver(shippingSheetLayout);
+  ["#shipping-document-detail", ".shipping-document-list-pane", ".shipping-document-batch-panel", ".shipping-document-toolbar"].forEach(function(selector) {
+    var panel = document.querySelector(selector);
+    if (panel) shippingSheetObserver.observe(panel);
+  });
+}
+
 document.getElementById("shipping-document-check-all").addEventListener("change", function() {
   var checked = this.checked;
   shippingDocumentRows.forEach(function(order) {
