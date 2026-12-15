@@ -266,6 +266,12 @@ if (shippingDocumentDetailSource.indexOf("shippingDocumentDeliveryHtml(order)") 
 }
 requireFragment(shippingDocumentDetailSource, "shippingSheetLayout()");
 requireFragment(shippingDocumentDetailSource, "shipping-detail-pages");
+requireFragment(shippingDocumentDetailSource, "shipping-item-pages");
+const sheetLayout = sourceBetween("function shippingSheetLayout()", "function shippingSheetPager");
+requireFragment(sheetLayout, "products.hidden = !view.products");
+requireFragment(sheetLayout, "row.hidden = i !== view.item");
+requireFragment(sheetLayout, 'paginate(documents, ".shipping-document-required-row"');
+if (sheetLayout.includes("documents.hidden")) throw new Error("Opening products must keep issuance visible");
 if (shippingDocumentDetailSource.indexOf("shippingDocumentOrderContentsHtml(order)") > shippingDocumentDetailSource.indexOf("shippingDocumentShipmentDocumentsHtml(order)")) {
   throw new Error("Shipment items must be visible in the selected order detail above issuance actions");
 }
@@ -1160,11 +1166,11 @@ for (const fragment of [
 ]) requireFragment(i18n, fragment, `B2 reissue translation is missing: ${fragment}`);
 
 for (const fragment of [
-  'content="v1.1.1464"',
-  'styles.css?v=1.1.1464',
-  'app.js?v=1.1.1464'
+  'content="v1.1.1465"',
+  'styles.css?v=1.1.1465',
+  'app.js?v=1.1.1465'
 ]) requireFragment(html, fragment);
-requireFragment(source, 'var APP_VERSION       = "v1.1.1464"');
+requireFragment(source, 'var APP_VERSION       = "v1.1.1465"');
 requireFragment(source, 'sales_management_registered: "売上登録済"');
 requireFragment(source, 'sales_management_unknown: "売上確認不可"');
 

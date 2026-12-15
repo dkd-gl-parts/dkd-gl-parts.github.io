@@ -9526,7 +9526,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1464";
+var APP_VERSION       = "v1.1.1465";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -20918,7 +20918,7 @@ function shippingDocumentPendingCount(order) {
 }
 
 // Keep the selected order and its delivery address together on every sheet.
-var shippingSheetView = { id: null, products: false, index: 0, list: 0, defaults: 0, browsing: false };
+var shippingSheetView = { id: null, products: false, item: 0, index: 0, list: 0, defaults: 0, browsing: false };
 function shippingSheetLayout() {
   var screen = document.getElementById("screen-shipping-document-mgmt");
   if (!screen || !screen.classList.contains("active")) return;
@@ -20978,25 +20978,34 @@ function shippingSheetLayout() {
   }
   var products = detail.querySelector(".shipping-document-order-summary");
   var documents = detail.querySelector(".shipping-document-required-documents");
-  var nav = detail.querySelector(".shipping-sheet-pages");
+  var nav = detail.querySelector("#shipping-detail-pages");
   var toggle = switcher.querySelector("[data-sheet-toggle]");
   var fits = function() { return detail.scrollHeight <= detail.clientHeight + 1; };
-  products.hidden = documents.hidden = false;
-  nav.hidden = true;
-  toggle.hidden = true;
-  detail.querySelectorAll(".shipping-document-order-item,.shipping-document-required-row").forEach(function(row) { row.hidden = false; });
-  if (fits()) return;
-  toggle.hidden = false;
-  toggle.textContent = view.products ? "帳票の状態と発行" : t("shipping_document_shipment_items");
-  toggle.onclick = function() { view.products = !view.products; view.index = 0; shippingSheetLayout(); };
+  var items = products.querySelectorAll(".shipping-document-order-item");
+  var itemNav = switcher.querySelector("#shipping-item-pages");
+  itemNav.hidden = true;
+  var total = products.querySelector(".shipping-document-order-contents-head > span");
+  toggle.textContent = t("shipping_document_shipment_items") + (total ? " " + total.textContent : "");
+  toggle.setAttribute("aria-expanded", String(view.products));
+  toggle.onclick = function() { view.products = !view.products; shippingSheetLayout(); };
   products.hidden = !view.products;
-  documents.hidden = view.products;
-  paginate(view.products ? products : documents, view.products ? ".shipping-document-order-item" : ".shipping-document-required-row",
-    nav, fits, "index", view.products ? "商品" : "帳票");
+  if (view.products && items.length) {
+    view.item = Math.min(view.item, items.length - 1);
+    items.forEach(function(row, i) { row.hidden = i !== view.item; });
+    itemNav.hidden = items.length < 2;
+    itemNav.querySelector("span").textContent = "商品 " + (view.item + 1) + " / " + items.length;
+    itemNav.querySelectorAll("button").forEach(function(button, i) {
+      var target = view.item + (i ? 1 : -1);
+      button.disabled = target < 0 || target >= items.length;
+      button.onclick = function() { view.item = target; shippingSheetLayout(); };
+    });
+  }
+  nav.hidden = true;
+  paginate(documents, ".shipping-document-required-row", nav, fits, "index", "帳票");
 }
 
 function shippingSheetPager(id) {
-  return "<nav hidden id='" + id + "' class='shipping-sheet-pages' aria-label='" + (id === "shipping-list-pages" ? "受注一覧" : "受注詳細") + "'><button type='button'>前へ</button><span aria-live='polite'></span><button type='button'>次へ</button></nav>";
+  return "<nav hidden id='" + id + "' class='shipping-sheet-pages' aria-label='" + (id === "shipping-list-pages" ? "受注一覧" : id === "shipping-item-pages" ? "出荷商品" : "帳票") + "'><button type='button'>前へ</button><span aria-live='polite'></span><button type='button'>次へ</button></nav>";
 }
 function renderShippingDocumentList() {
   var host = document.getElementById("shipping-document-list");
@@ -22194,6 +22203,7 @@ function renderShippingDocumentDetail() {
   if (shippingSheetView.id !== order.id) {
     shippingSheetView.id = order.id;
     shippingSheetView.products = false;
+    shippingSheetView.item = 0;
     shippingSheetView.index = 0;
   }
   screen.classList.toggle("sheet-selected", !shippingSheetView.browsing);
@@ -22201,8 +22211,8 @@ function renderShippingDocumentDetail() {
     salesOrderWorkspaceNavigationHtml("shipping-document") + "</div>" +
     "<div id='shipping-document-message' class='sales-order-detail-message' aria-live='polite'></div>" +
     shippingDocumentDeliveryHtml(order) +
-    "<div class='shipping-sheet-switch'><button type='button' data-sheet-back>受注一覧へ</button><button type='button' data-sheet-tools aria-haspopup='dialog' aria-controls='shipping-document-tools'>" + esc(t("business_workspace_settings_menu_title")) + "</button><button type='button' data-sheet-toggle hidden>" + esc(t("shipping_document_shipment_items")) + "</button>" + shippingSheetPager("shipping-detail-pages") + "</div>" +
-    "<div class='shipping-document-order-summary'>" + shippingDocumentOrderContentsHtml(order) + "</div>" +
+    "<div class='shipping-sheet-switch'><button type='button' data-sheet-back>受注一覧へ</button><button type='button' data-sheet-tools aria-haspopup='dialog' aria-controls='shipping-document-tools'>" + esc(t("business_workspace_settings_menu_title")) + "</button><button type='button' data-sheet-toggle aria-controls='shipping-products'>" + esc(t("shipping_document_shipment_items")) + "</button>" + shippingSheetPager("shipping-item-pages") + shippingSheetPager("shipping-detail-pages") + "</div>" +
+    "<div hidden id='shipping-products' class='shipping-document-order-summary'>" + shippingDocumentOrderContentsHtml(order) + "</div>" +
 
     shippingDocumentShipmentDocumentsHtml(order);
   host.querySelector("[data-sheet-back]").onclick = function() {

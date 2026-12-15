@@ -13228,3 +13228,16 @@ html[data-product-3d-paused] :is(
   #screen-shipping-document-mgmt #shipping-document-tools .order-print-readiness:not([hidden]) { grid-template-columns: 1fr; padding: 8px; }
   #shipping-document-tools .order-print-readiness-actions { display: flex; flex-direction: row; justify-content: flex-end; }
 }
+
+@media screen {
+  #screen-shipping-document-mgmt #shipping-products .shipping-document-order-contents-head { display: none; }
+  #screen-shipping-document-mgmt #shipping-products .shipping-document-order-contents { padding: 3px 8px; }
+  #screen-shipping-document-mgmt #shipping-products .shipping-document-order-items { border: none; }
+  #screen-shipping-document-mgmt [data-sheet-toggle]::after { content: " ▾"; }
+  #screen-shipping-document-mgmt [data-sheet-toggle][aria-expanded="true"]::after { content: " ▴"; }
+}
+
+@media screen and (max-width: 600px) {
+  #screen-shipping-document-mgmt .shipping-document-required-documents .shipping-document-section-head p { display:none; }
+  #screen-shipping-document-mgmt #shipping-products .shipping-document-order-item { padding: 2px 0; row-gap: 2px; }
+}
