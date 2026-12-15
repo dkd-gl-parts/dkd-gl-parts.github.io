@@ -9526,7 +9526,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1462";
+var APP_VERSION       = "v1.1.1463";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -20834,6 +20834,9 @@ async function enterShippingDocumentMgmt(options) {
   var entrySeq = ++shippingDocumentLookupSeq;
   shippingDocumentListSeq += 1;
   shippingDocumentDetailSeq += 1;
+  shippingSheetView.browsing = false;
+  shippingSheetView.list = 0;
+  document.getElementById("screen-shipping-document-mgmt").classList.remove("sheet-selected");
   shippingDocumentRows = [];
   shippingDocumentSelectedId = null;
   shippingDocumentCheckedIdsState = new Set();
@@ -20914,12 +20917,105 @@ function shippingDocumentPendingCount(order) {
   }).length;
 }
 
+// Keep the selected order and its delivery address together on every sheet.
+var shippingSheetView = { id: null, products: false, index: 0, list: 0, defaults: 0, browsing: false };
+function shippingSheetLayout() {
+  var screen = document.getElementById("screen-shipping-document-mgmt");
+  if (!screen || !screen.classList.contains("active")) return;
+  var detail = screen.querySelector("#shipping-document-detail");
+  var list = screen.querySelector("#shipping-document-list");
+  var view = shippingSheetView;
+  function paginate(container, selector, nav, fits, key, label) {
+    var rows = Array.from(container.querySelectorAll(selector));
+    if (!rows.length) return;
+    rows.forEach(function(row) { row.hidden = false; });
+    nav.hidden = true;
+    if (fits() || rows.length === 1) return;
+    nav.hidden = false;
+    rows.forEach(function(row) { row.hidden = true; });
+    var pages = [[]];
+    rows.forEach(function(row) {
+      var page = pages[pages.length - 1];
+      row.hidden = false;
+      if (page.length && !fits()) {
+        page.forEach(function(previous) { previous.hidden = true; });
+        page = [];
+        pages.push(page);
+      }
+      page.push(row);
+    });
+    var current = Math.max(0, pages.findIndex(function(page) {
+      return page.indexOf(rows[Math.min(view[key], rows.length - 1)]) >= 0;
+    }));
+    rows.forEach(function(row) { row.hidden = pages[current].indexOf(row) < 0; });
+    nav.querySelector("span").textContent = label + " " + (current + 1) + " / " + pages.length;
+    Array.from(nav.querySelectorAll("button")).forEach(function(button, i) {
+      var target = pages[current + (i ? 1 : -1)];
+      button.disabled = !target;
+      button.onclick = function() {
+        if (!target) return;
+        view[key] = rows.indexOf(target[0]);
+        shippingSheetLayout();
+      };
+    });
+  }
+  var listNav = screen.querySelector("#shipping-list-pages");
+  listNav.hidden = true;
+  if (list.clientHeight) paginate(list, ".shipping-document-list-row", listNav,
+    function() { return list.scrollHeight <= list.clientHeight + 1; }, "list", "受注");
+  var settings = screen.querySelector("#shipping-sheet-defaults");
+  if (settings) {
+    settings.hidden = !detail.querySelector(".shipping-document-default-list");
+    settings.onclick = function() { screen.classList.add("sheet-selected"); shippingSheetLayout(); };
+  }
+  var switcher = detail.querySelector(".shipping-sheet-switch");
+  if (!detail.clientHeight) return;
+  if (!switcher) {
+    var defaults = detail.querySelector(".shipping-document-default-list");
+    if (defaults) paginate(defaults, ".shipping-document-default-row", detail.querySelector(".shipping-sheet-pages"),
+      function() { return detail.scrollHeight <= detail.clientHeight + 1; }, "defaults", "標準設定");
+    return;
+  }
+  var products = detail.querySelector(".shipping-document-order-summary");
+  var documents = detail.querySelector(".shipping-document-required-documents");
+  var nav = detail.querySelector(".shipping-sheet-pages");
+  var toggle = switcher.querySelector("[data-sheet-toggle]");
+  var fits = function() { return detail.scrollHeight <= detail.clientHeight + 1; };
+  products.hidden = documents.hidden = false;
+  nav.hidden = true;
+  toggle.hidden = true;
+  detail.querySelectorAll(".shipping-document-order-item,.shipping-document-required-row").forEach(function(row) { row.hidden = false; });
+  if (fits()) return;
+  toggle.hidden = false;
+  toggle.textContent = view.products ? "帳票の状態と発行" : "出荷商品・進捗";
+  toggle.onclick = function() { view.products = !view.products; view.index = 0; shippingSheetLayout(); };
+  products.hidden = !view.products;
+  documents.hidden = view.products;
+  paginate(view.products ? products : documents, view.products ? ".shipping-document-order-item" : ".shipping-document-required-row",
+    nav, fits, "index", view.products ? "商品" : "帳票");
+}
+
+function shippingSheetPager(id) {
+  return "<nav hidden id='" + id + "' class='shipping-sheet-pages' aria-label='" + (id === "shipping-list-pages" ? "受注一覧" : "受注詳細") + "'><button type='button'>前へ</button><span aria-live='polite'></span><button type='button'>次へ</button></nav>";
+}
+window.addEventListener("resize", shippingSheetLayout);
+if (typeof ResizeObserver === "function") {
+  var shippingSheetObserver = new ResizeObserver(shippingSheetLayout);
+  ["#shipping-document-detail", ".shipping-document-list-pane", ".shipping-document-batch-panel", ".shipping-document-toolbar"].forEach(function(selector) {
+    var panel = document.querySelector(selector);
+    if (panel) shippingSheetObserver.observe(panel);
+  });
+}
+
 function renderShippingDocumentList() {
   var host = document.getElementById("shipping-document-list");
   var count = document.getElementById("shipping-document-count");
   if (!host) return;
   if (count) count.textContent = shippingDocumentRows.length + " 件 / 選択 " + shippingDocumentCheckedIdsState.size + " 件";
+  var pages = document.getElementById("shipping-list-pages");
+  if (!pages) host.insertAdjacentHTML("afterend", shippingSheetPager("shipping-list-pages"));
   if (!shippingDocumentRows.length) {
+    document.getElementById("shipping-list-pages").hidden = true;
     host.innerHTML = "<div class='sales-order-empty'>" + esc(shippingDocumentHasSearched ? "条件に一致する出荷帳票対象はありません。" : "条件を指定して検索してください。") + "</div>";
     updateShippingDocumentBatchControls();
     return;
@@ -20951,6 +21047,7 @@ function renderShippingDocumentList() {
     });
   });
   updateShippingDocumentBatchControls();
+  shippingSheetLayout();
 }
 
 function shippingDocumentSelectedTypes() {
@@ -21165,6 +21262,7 @@ async function loadShippingDocumentOrders() {
   }
   var data = result.data || [];
   var rows = Array.isArray(data) ? data : (Array.isArray(data.orders) ? data.orders : []);
+  shippingSheetView.list = 0;
   shippingDocumentRows = rows.filter(function(order) { return order.status !== "cancelled"; });
   shippingDocumentCheckedIdsState = new Set(Array.from(shippingDocumentCheckedIdsState).filter(function(id) {
     return shippingDocumentRows.some(function(order) { return String(order.id) === String(id); });
@@ -21249,6 +21347,7 @@ async function lookupShippingDocumentOrder() {
 
 async function loadShippingDocumentDetail(orderId) {
   if (!canManageSalesOrders() || !orderId) return null;
+  shippingSheetView.browsing = false;
   shippingDocumentSelectedId = orderId;
   renderShippingDocumentList();
   var requestSeq = ++shippingDocumentDetailSeq;
@@ -22089,18 +22188,38 @@ function renderShippingDocumentDetail() {
     removeCancelledShippingDocumentOrder(order.id);
     return;
   }
+  var screen = document.getElementById("screen-shipping-document-mgmt");
   if (!order) {
+    screen.classList.remove("sheet-selected");
     stopShippingDocumentPrintStatusPolling();
-    host.innerHTML = shippingDocumentDefaultStateHtml();
+    host.innerHTML = "<div class='shipping-sheet-switch-default'><button type='button' data-sheet-back>受注一覧へ</button></div>" + shippingSheetPager("shipping-default-pages") + shippingDocumentDefaultStateHtml();
+    host.querySelector("[data-sheet-back]").onclick = function() {
+      screen.classList.remove("sheet-selected");
+      shippingSheetLayout();
+    };
+    shippingSheetLayout();
     return;
   }
+  if (shippingSheetView.id !== order.id) {
+    shippingSheetView.id = order.id;
+    shippingSheetView.products = false;
+    shippingSheetView.index = 0;
+  }
+  screen.classList.toggle("sheet-selected", !shippingSheetView.browsing);
   host.innerHTML = "<div class='shipping-document-detail-head'><div><span class='shipping-document-order-id-label'>" + esc(t("sales_order_id_label")) + "</span><h2>" + esc(order.order_number || ("注文 " + order.id)) + "</h2><small class='shipping-document-detail-target'>帳票発行対象 / " + esc(customerOrderDateTimeText(order.ordered_at || order.created_at)) + "</small><strong>" + esc(order.customer_name || "-") + "</strong></div>" +
     salesOrderWorkspaceNavigationHtml("shipping-document") + "</div>" +
     "<div id='shipping-document-message' class='sales-order-detail-message' aria-live='polite'></div>" +
+    shippingDocumentDeliveryHtml(order) +
+    "<div class='shipping-sheet-switch'><button type='button' data-sheet-back>受注一覧へ</button><button type='button' data-sheet-toggle hidden>出荷商品・進捗</button>" + shippingSheetPager("shipping-detail-pages") + "</div>" +
     "<div class='shipping-document-order-summary'>" + shippingDocumentOrderContentsHtml(order) +
     "<aside class='shipping-document-progress-panel' aria-label='" + esc(t("shipping_document_progress_summary")) + "'><h3>" + esc(t("shipping_document_progress_summary")) + "</h3>" + shippingDocumentStageHtml(order) + "</aside></div>" +
-    shippingDocumentShipmentDocumentsHtml(order) +
-    shippingDocumentDeliveryHtml(order);
+    shippingDocumentShipmentDocumentsHtml(order);
+  host.querySelector("[data-sheet-back]").onclick = function() {
+    screen.classList.remove("sheet-selected");
+    shippingSheetView.browsing = true;
+    shippingSheetLayout();
+  };
+  shippingSheetLayout();
   bindShippingDocumentDetailActions();
   scheduleShippingDocumentPrintStatusRefresh();
 }
@@ -22570,6 +22689,7 @@ function setShippingDocumentMessage(message, isError) {
     host.textContent = message || "";
     host.className = "sales-order-detail-message" + (isError ? " error" : "");
   });
+  shippingSheetLayout();
 }
 
 async function openShippingDocumentOrderInSalesOrderMgmt() {
