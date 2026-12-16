@@ -13242,7 +13242,7 @@ html[data-product-3d-paused] :is(
   #screen-shipping-document-mgmt #shipping-products .shipping-document-order-item { padding: 2px 0; row-gap: 2px; }
 }
 
-#pair-dialog { box-sizing:border-box; width:min(94vw,480px); max-width:none; max-height:96dvh; padding:clamp(12px,3vw,24px); border:1px solid #ced8e5; border-radius:14px; color:#142941; background:white; box-shadow:0 16px 60px #0c274641; font:14px/1.45 system-ui,sans-serif; }
+#pair-dialog { margin:auto; box-sizing:border-box; width:min(94vw,480px); max-width:none; max-height:96dvh; padding:clamp(12px,3vw,24px); border:1px solid #ced8e5; border-radius:14px; color:#142941; background:white; box-shadow:0 16px 60px #0c274641; font:14px/1.45 system-ui,sans-serif; }
 #pair-dialog::backdrop { background:#0b203974; }
 #pair-dialog header,#pair-body>div { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; }
 #pair-title { font-size:17px; margin:0; }

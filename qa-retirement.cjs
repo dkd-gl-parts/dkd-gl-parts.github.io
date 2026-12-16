@@ -8,9 +8,9 @@ const fs = require("fs"), assert = require("assert/strict");
  p.setDefaultTimeout(4000);
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
  const html=fs.readFileSync('index.html','utf8');
- await p.route('https://test.invalid/',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="ja"><body><button id="pair-retire">retire</button><button id="pair-history">history</button><div id="part-form-overlay"></div><div id="screen-parts-mgmt"></div>'+html.match(/<dialog id="pair-dialog"[\s\S]*?<\/dialog>/)[0]+'</body></html>'}));
+ await p.route('https://test.invalid/',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="ja"><meta charset="utf-8"><body><button id="pair-retire">retire</button><button id="pair-history">history</button><div id="part-form-overlay"></div><div id="screen-parts-mgmt"></div>'+html.match(/<dialog id="pair-dialog"[\s\S]*?<\/dialog>/)[0]+'</body></html>'}));
  await p.goto('https://test.invalid/');
- await p.addStyleTag({path:'styles.css'});
+ await p.addStyleTag({path:'styles.css'});await p.addStyleTag({content:'@font-face{font-family:jp;src:url(data:font/woff2;base64,'+fs.readFileSync("node_modules/@fontsource/noto-sans-jp/files/noto-sans-jp-japanese-400-normal.woff2").toString("base64")+")} #pair-dialog, #pair-dialog *{font-family:jp, sans-serif!important}"});await p.evaluate(()=>document.fonts.load('14px jp'));
  await p.evaluate(()=>{
  const product={dkd_shohin_id:88,genuine_part_number:"TEST12345678901234567890",manufacturer_part_number:"SAMPLE1234567890123456",manufacturer:"TEST",category_code:"starter",gltek_part_number:"SAMPLE-001"};
  Object.assign(window,{currentUser:{},userProfile:{},canDeleteUnusedCoreProduct:()=>true,isBusinessInspectionProfile:()=>window.deny,unusedProductDeletionState:{context:"management",productId:77},unusedProductDeletionScopeValid:()=>true,unusedProductDeletionBusy:()=>false,allProducts:[],productionRows:[],partsMgmtData:[],resetUnusedProductDeletion:()=>{},calls:0,currentProduct:{},sb:{rpc:async(_,x)=>{
