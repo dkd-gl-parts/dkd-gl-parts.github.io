@@ -9526,7 +9526,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1466";
+var APP_VERSION       = "v1.1.1467";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -32920,6 +32920,7 @@ async function enterPartsMgmt() {
   var badgeEl = document.getElementById("parts-mgmt-role-badge");
   if (nameEl)  nameEl.textContent  = userProfile.name || userProfile.email.split("@")[0];
   if (badgeEl) { badgeEl.textContent = currentRoleDisplayLabel(); badgeEl.className = "role-badge " + roleClass(userProfile.role); }
+  document.getElementById("pair-history").hidden = !canDeleteUnusedCoreProduct() || isBusinessInspectionProfile(userProfile);
   var addBtn = document.getElementById("btn-add-part");
   var addPanel = document.getElementById("parts-mgmt-create-panel");
   if (addBtn) addBtn.disabled = !canEdit();
@@ -44124,6 +44125,8 @@ function renderUnusedProductDeletion() {
       list.appendChild(ul);
     });
   }
+  var retire = document.getElementById("pair-retire");
+  if (retire && typeof isBusinessInspectionProfile === "function") { retire.hidden = isBusinessInspectionProfile(userProfile); retire.disabled = state.busy || state.loading || !!state.pending || state.confirming; }
   var refresh = document.getElementById("btn-unused-product-refresh");
   refresh.textContent = unusedProductDeletionText(state.pending ? "result" : "refresh");
   refresh.disabled = state.busy || state.loading;
