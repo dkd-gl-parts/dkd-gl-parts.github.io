@@ -8,6 +8,7 @@ const files = [
   "_headers",
   "_routes.json",
   "app.js",
+  "wrong-pair.js",
   "claim-cases.js",
   "sales-slips-readonly.js",
   "sales-slips-readonly.css",
