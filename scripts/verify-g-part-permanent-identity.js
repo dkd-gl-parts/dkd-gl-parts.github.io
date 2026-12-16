@@ -28,7 +28,8 @@ const ensure=text('ensureGltekPartNumberIssuedForDkdId');
   const existing={dkd_shohin_id:123,manufacturer:'SAWAFUJI',manufacturer_part_number:'CORRECTED',gltek_part_number:'G0101-10020',gltek_base_manufacturer_code:'01',gltek_category_number_code:'01',gltek_serial_code:'10020'};
   const sandbox={fetchCoreProductForGltekIssue:async()=>({data:existing}),canIssueGltekPartNumber:()=>true,
    applyGltekPartNumberIssueResult:(id,result)=>{applied=result;},callGltekPartNumberIssueRpc:async()=>{calls++;throw Error('Existing number must not request issuance');}};
-  const fn=vm.runInNewContext('('+ensure+')',sandbox);
+  vm.runInNewContext(text('canAutoIssueGNumber'),sandbox);
+ const fn=vm.runInNewContext('('+ensure+')',sandbox);
   const result=await fn(123,{context});
   assert.equal(result.result.gltek_part_number,'G0101-10020');assert.equal(applied.gltek_part_number,'G0101-10020');assert.equal(calls,0);
   assert.equal((await fn(123,{context,isCurrent:()=>false})).reason,'session');
@@ -36,6 +37,7 @@ const ensure=text('ensureGltekPartNumberIssuedForDkdId');
  let calls=0;
  const sandbox={fetchCoreProductForGltekIssue:async()=>({data:{manufacturer:'DENSO',manufacturer_part_number:'PN'}}),
   canIssueGltekPartNumber:()=>true,applyGltekPartNumberIssueResult:()=>{},callGltekPartNumberIssueRpc:async()=>{calls++;return {data:{action:'issued',gltek_part_number:'G0102-10059'}};}};
+ vm.runInNewContext(text('canAutoIssueGNumber'),sandbox);
  const fn=vm.runInNewContext('('+ensure+')',sandbox);
  assert.equal((await fn(124,{context:'sales_pricing'})).result.gltek_part_number,'G0102-10059');assert.equal(calls,1);
  assert.ok(fs.readFileSync(path.join(root,'index.html'),'utf8').includes('メーカー・メーカー品番を修正しても変わりません'));
