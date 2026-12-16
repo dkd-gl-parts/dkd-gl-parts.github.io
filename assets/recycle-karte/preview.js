@@ -1,6 +1,8 @@
 (() => {
   "use strict";
 
+  // Keep lookup and related details available while the request worker is being replaced.
+  const karteActionsPaused = true;
   const pageSize = 5;
   const labels = {
     marketHeading: ["Recycle＋ 最安値（運賃込）", "Recycle+ lowest incl. freight", "Recycle+ 最低价（含运费）"],
@@ -49,6 +51,7 @@
     searchOpen: ["カルテ検索", "Karte search", "卡片查询"],
     numberExample: ["カルテ番号（例 22）", "Karte number (e.g. 22)", "卡片编号（例如 22）"],
     workspaceTools: ["カルテ操作", "Karte actions", "卡片操作"],
+    actionsPaused: ["カルテ操作は一時停止中です", "Karte actions are temporarily paused", "卡片操作已暂停"],
     productListTitle: ["Recycle+カルテ一覧", "Recycle+ Karte results", "Recycle+ 卡片列表"],
     partMatch: ["品番一致", "Part number match", "品号匹配"],
     countShort: ["{count}件", "{count} results", "{count} 条"],
@@ -230,6 +233,9 @@
   const fieldLabel = key => document.documentElement.lang === "ja" ? allFields[key] || key.replace(/^追加[．・]/, "") : key.replace(/^追加[．・]/, "").replace(/_/g, " ");
 
   async function rpc(name, args) {
+    if (karteActionsPaused && ["request", "import", "link", "source_review"].includes(name)) {
+      throw Object.assign(new Error(tr("actionsPaused")), {code:"closed"});
+    }
     const allowed = name === "market_price" ? canReadMarket : (name === "lowest_price" || (name === "read" && args.p_karte && args.p_detail === true && !args.p_product)) ? canLookup :
       name === "read_related" ? canReadRelated : canShow;
     if (!allowed()) throw Object.assign(new Error("Access denied"), {code:"42501"});
@@ -253,6 +259,7 @@
     className:"search-clear-btn recycle-karte-options", text:"…", "aria-label":tr("workspaceTools"),
     title:tr("workspaceTools"), "aria-haspopup":"dialog"
   });
+  options.disabled = karteActionsPaused;
   const searchForm = element("form", {className:"search-row recycle-karte-form", hidden:""}, input, submit, options);
   searchHeader.append(searchForm);
   const inventoryButton = button("inventoryOpen", () => openInventory(inventoryButton));
@@ -417,8 +424,8 @@
       input.setAttribute("aria-label", tr("search"));
       submit.textContent = tr("submit");
       submit.setAttribute("aria-label", tr("searchOpen"));
-      options.setAttribute("aria-label", tr("workspaceTools"));
-      options.title = tr("workspaceTools");
+      options.title = tr(karteActionsPaused ? "actionsPaused" : "workspaceTools");
+      options.setAttribute("aria-label", options.title);
       sidebarOpen.textContent = tr("productListTitle");
       ["karteNo", "oeNumber", "makerNumber", "detail"].forEach((key, i) => { sidebarHeaders[i].textContent = tr(key); });
     }
@@ -433,6 +440,7 @@
   }
 
   function openTools(origin) {
+    if (karteActionsPaused) return;
     if (!canShow()) return;
     const {body} = dialog(tr("workspaceTools"), origin);
     body.append(partLookup, tools);
@@ -857,6 +865,7 @@
 
 
   async function openRecordTools(number, origin) {
+    if (karteActionsPaused) return;
     if (!canShow()) return;
     const {body, modal} = dialog(tr("recordTools") + " · " + number, origin, true);
     body.textContent = tr("loading");
@@ -871,6 +880,7 @@
   }
 
   async function requestAutomatic(number, action) {
+    if (karteActionsPaused) throw Object.assign(new Error(tr("actionsPaused")), {code:"closed"});
     if (!canShow()) throw Object.assign(new Error("Preview closed"), {code:"closed"});
     const sessionEpoch = epoch;
     const result = await sb.functions.invoke("dcats-recycle-karte-source", {body:{karte_number:number, ...(action ? {action} : {})}});
@@ -1272,6 +1282,7 @@
   }
 
   function openInventory(origin) {
+    if (karteActionsPaused) return;
     if (!canShow()) return;
     const {body,modal} = dialog(tr("inventoryOpen"),origin);
     const message = element("p",{role:"status",className:"recycle-karte-help"});
@@ -1311,6 +1322,7 @@
   }
 
   async function openManage(origin) {
+    if (karteActionsPaused) return;
     const {body, modal} = dialog(tr("manage"), origin);
     const section = element("select", {"aria-label":tr("manage")},
       element("option", {value:"pending", text:tr("pending")}),
