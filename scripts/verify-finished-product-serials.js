@@ -153,14 +153,14 @@ assert(productSaveSource.includes('var gltekAutoIssueContext = addingProduct ? "
 assert(productSaveSource.includes('if (!isGltekAdd && !isDksManagedManufacturer(manufacturer))') && productSaveSource.includes('context: gltekAutoIssueContext'), "eligible external-product add and edit saves do not check G-number issuance");
 assert(productSaveSource.includes('gltekAutoIssueFailureText(gltekAutoIssueContext'), "G-number issuance failures do not identify whether the part number was added or edited");
 const ensureGltekSource = functionSource("ensureGltekPartNumberIssuedForDkdId");
-assert(ensureGltekSource.indexOf("if (product.gltek_part_number)") < ensureGltekSource.indexOf("if (!canIssueGltekPartNumber())"), "existing G numbers are not checked before issue permission");
+assert(ensureGltekSource.includes("if (product.gltek_part_number)") && ensureGltekSource.indexOf("if (product.gltek_part_number)") < ensureGltekSource.indexOf("if (!canAutoIssueGNumber(options.context))"), "existing G numbers are not checked before issue permission");
 const issuedPatches = [];
 let issueRpcCount = 0;
 let canIssueGNumber = false;
 let issueLookupHook = null, issueRpcHook = null;
 let issueLookupProduct = { dkd_shohin_id: 101, gltek_part_number: "G0101-00001" };
 const issueSandbox = {
-  canIssueGltekPartNumber() { return canIssueGNumber; },
+  canAutoIssueGNumber() { return canIssueGNumber; },
   async fetchCoreProductForGltekIssue() { return issueLookupHook ? issueLookupHook() : { data: issueLookupProduct, error: null }; },
   applyGltekPartNumberIssueResult(id, result) { issuedPatches.push({ id, result }); },
   gltekAutoIssuePermissionError() { return new Error("permission"); },
