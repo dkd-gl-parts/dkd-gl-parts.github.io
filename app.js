@@ -9526,7 +9526,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1466";
+var APP_VERSION       = "v1.1.1467";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -43699,10 +43699,20 @@ async function callGltekPartNumberIssueRpc(dkdId, product) {
     category_number_code: (product && product.gltek_category_number_code) || null
   };
   var r = await sb.rpc("ensure_gltek_part_number_issued", params);
-  if (r.error && shouldTryLegacyGltekIssueRpc(r.error)) {
+  if (r.error && canIssueGltekPartNumber() && shouldTryLegacyGltekIssueRpc(r.error)) {
     r = await sb.rpc("issue_gltek_part_number", params);
   }
   return r;
+}
+
+function canAutoIssueGNumber(context) {
+  if (canIssueGltekPartNumber()) return true;
+  if (!userProfile || userProfile.status !== "active" || isCustomerPortalSearchMode()) return false;
+  if (["daiko", "gltek"].indexOf(userCompanyCode(userProfile)) < 0 ||
+      !hasAccessRole(userProfile, ["master_editor", "dept_admin"]) ||
+      !userPermissionAllowed(userProfile, "gltek_part_number.issue", true)) return false;
+  if (context === "sales_pricing") return canEditSalesPricing();
+  return (context === "product_add" || context === "product_edit") && canEdit();
 }
 
 async function ensureGltekPartNumberIssuedForDkdId(dkdId, options) {
@@ -43728,7 +43738,7 @@ async function ensureGltekPartNumberIssuedForDkdId(dkdId, options) {
     applyGltekPartNumberIssueResult(id, existing);
     return { skipped: true, reason: "existing", result: existing };
   }
-  if (!canIssueGltekPartNumber()) return { error: gltekAutoIssuePermissionError(), product: product };
+  if (!canAutoIssueGNumber(options.context)) return { error: gltekAutoIssuePermissionError(), product: product };
   if (!String(product.manufacturer || "").trim() || !String(product.manufacturer_part_number || "").trim()) {
     return { error: gltekAutoIssueMissingSourceError() };
   }
