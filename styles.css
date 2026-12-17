@@ -13258,3 +13258,17 @@ html[data-product-3d-paused] :is(
 #pair-history { font-size:12px; padding:1px 6px; }
 #pair-history[hidden],#pair-retire[hidden] { display:none; }
 @media(max-height:610px) { #pair-body { gap:6px; margin-top:7px; } #pair-dialog { padding:10px; line-height:1.32; } }
+
+/* Keep the 45 x 20 mm artwork proportional on narrow preview panels. */
+@media (width < 1180px), (height < 680px) {
+  @supports (zoom: calc(1px / 1px)) {
+    .finished-label-layout-panel[data-finished-label-product-only] { container: serial-preview / inline-size; }
+    @container serial-preview (max-width: 509px) {
+      #screen-finished-label-mgmt .finished-label-layout-stage { grid-template-columns: 20px minmax(0, 450px); grid-template-rows: 20px auto; padding: 10px 6px 8px; justify-content: center; }
+      #screen-finished-label-mgmt .finished-label-layout-width { width: 100%; }
+      #screen-finished-label-mgmt .finished-label-layout-height { height: auto; white-space: nowrap; }
+      #screen-finished-label-mgmt .finished-label-layout-preview { width: 100%; height: auto; aspect-ratio: 45 / 20; }
+      #screen-finished-label-mgmt .finished-label-layout-preview .serial-label { transform: none; zoom: min(1, (100cqw - 34px) / 450px); }
+    }
+  }
+}
