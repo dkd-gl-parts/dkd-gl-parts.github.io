@@ -49,10 +49,10 @@ body {
 
 .serial-label {
   width: 45mm;
-  height: 18.5mm;
+  height: 17.5mm;
   overflow: hidden;
   border: 0;
-  padding: .9mm .75mm .25mm 3mm;
+  padding: .9mm .75mm 0 3mm;
   background: #fff;
   break-after: page;
   page-break-after: always;
@@ -90,7 +90,7 @@ body {
   grid-template-columns: 11.9mm minmax(0, 1fr);
   gap: 2.5mm;
   align-items: center;
-  height: 14mm;
+  height: 13.8mm;
 }
 
 .serial-label-qr {
@@ -166,7 +166,7 @@ body {
 
   .serial-label {
     margin: 0;
-    transform: translateY(1.5mm);
+    transform: translateY(2.5mm);
     transform-origin: top left;
   }
 }

@@ -103,18 +103,26 @@ async function verifySerialLabelGeometry(browser, base, out) {
       const frame = node.getBoundingClientRect(), qr = rect(".serial-label-qr");
       const copy = rect(".serial-label-copy"), id = rect(".serial-label-head span");
       const product = node.querySelector(".serial-label-product");
-      return { left: qr.left - frame.left, gap: copy.left - qr.right, qr: qr.width,
-        right: frame.right - id.right, bottom: frame.bottom - copy.bottom,
+      return { shift: new DOMMatrix(getComputedStyle(node).transform).m42, height: frame.height,
+        left: qr.left - frame.left, gap: copy.left - qr.right, qr: qr.width,
+        right: frame.right - id.right, bottom: frame.bottom - Math.max(copy.bottom, qr.bottom),
         fits: product.scrollWidth <= product.clientWidth + 1 };
     }));
     for (const size of sizes) {
       const mm = 96 / 25.4;
+      assert(Math.abs(size.shift - 2.5 * mm) < 0.1);
+      assert(Math.abs(size.height + size.shift - 20 * mm) < 0.1);
       assert(size.left >= 2.95 * mm && size.gap >= 2.45 * mm);
       assert(Math.abs(size.qr - 11.9 * mm) < 0.1);
       assert(size.right > 0 && size.bottom >= 0 && size.fits);
     }
     const pdf = await page.pdf({ path: path.join(out, "finished-serial-labels.pdf"), preferCSSPageSize: true });
     assert.equal((pdf.toString("latin1").match(/\/Type\s*\/Page\b/g) || []).length, 2);
+    const boxes = [...pdf.toString("latin1").matchAll(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/g)];
+    assert.equal(boxes.length, 2);
+    for (const [, width, height] of boxes) {
+      assert(Math.abs(width * 25.4 / 72 - 45) < 0.3 && Math.abs(height * 25.4 / 72 - 20) < 0.3);
+    }
     await page.screenshot({ path: path.join(out, "finished-serial-labels.png") });
   } finally {
     await page.close();
