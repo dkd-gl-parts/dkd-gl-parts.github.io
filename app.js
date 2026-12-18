@@ -12147,6 +12147,13 @@ function restoreScreenTabContext(state) {
   rakutenActiveTarget = state.rakutenActiveTarget;
 }
 function resumeScreenTab(id) {
+  if (id === "finished-product-shipping") {
+    showPickingResults(false);
+    pickingView = "today";
+    pickingIndex = 0;
+    var historyPanel = document.getElementById("finished-shipment-history");
+    if (historyPanel && historyPanel.querySelector(".pick-nav")) renderFinishedShipmentHistory();
+  }
   if (id === "api-settings" || id === "rakuten-price") relocateRakutenSections(id === "api-settings" ? "api" : "price");
   if (id === "search") configureCustomerSearchShell();
 }

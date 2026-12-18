@@ -111,6 +111,8 @@ const dispatchLoadSource = functionSource("loadFinishedShipmentDispatch");
 assert(dispatchLoadSource.includes('sb.rpc("get_sales_order_dispatch"'), "shipment instruction load RPC is not called");
 assert(dispatchLoadSource.includes("refreshFinishedShipmentContext(order)"), "loaded dispatch does not refresh the workspace");
 assert(dispatchLoadSource.includes("finished_shipping_dispatch_resumed"), "dispatch reload must report restored serial assignments");
+assert(functionSource("resumeScreenTab").includes('id === "finished-product-shipping"') &&
+  functionSource("resumeScreenTab").includes("showPickingResults(false);"), "a retained shipping tab must reopen on scan without resetting inputs");
 const enterShipmentSource = functionSource("enterFinishedProductShipping");
 assert(enterShipmentSource.includes("showPickingResults(false);"), "shipment checking must open on the scan panel from both menu and order");
 assert(enterShipmentSource.includes('pickingView = "today";'), "the results panel must still start on today");
