@@ -53,7 +53,11 @@ const fs = require("fs"), assert = require("assert/strict");
  await p.evaluate(()=>window.noRows=true);
  await p.locator('#pair-history').click();await check('empty');await p.locator('#pair-close').click();
  await p.evaluate(()=>window.histFail=true);await p.locator('#pair-history').click();await check('failure');await p.locator('#pair-close').click();
- await p.locator('#pair-close').click();await p.evaluate(()=>{window.histFail=false;window.noRows=false});
+ await p.evaluate(()=>{window.histFail=false;window.noRows=false});
+ await p.locator('#pair-history').click();
+ await p.evaluate(()=>window.userProfile={});await p.getByRole('button',{name:'詳細',exact:true}).click();
+ await check('expired');assert.ok((await p.locator('#pair-title').innerText()).includes('変わりました'));
+ await p.locator('#pair-close').click();
  async function check(name){
  assert.equal(await p.getByText('DKS重複7件を統合',{exact:true}).count(),0);
  const overflow=await p.locator('#pair-dialog').evaluate(d=>[d,...d.querySelectorAll('*')].filter(e=>e.clientWidth>0 && !(e instanceof HTMLInputElement) && (e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1)).map(e=>[e.id||e.tagName,e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight]));
