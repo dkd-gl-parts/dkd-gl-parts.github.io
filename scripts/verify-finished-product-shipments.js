@@ -318,3 +318,11 @@ vm.runInContext(`${functionSource("normalizeFinishedShipmentSerial")}; this.norm
 assert(sandbox.normalizeSerial(" m2026-0000001 ") === "M2026-0000001", "serial normalization failed");
 
 console.log("Dispatch instruction, manual fallback, stock, serial, and warranty UI checks passed.");
+
+const pickingCalendar = {};
+vm.runInNewContext(functionSource("pickingTime") + "\n" + functionSource("pickingPeriod"), pickingCalendar);
+for (const [stamp, group] of [
+  ["2026-12-31T14:59:59Z", "past"], ["2026-12-31T15:00:00Z", "today"],
+  ["2027-01-01T23:59:59+09:00", "today"], ["2027-01-01T15:00:00Z", "other"],
+  [null, "other"], ["bad", "other"]
+]) assert(pickingCalendar.pickingPeriod(stamp, "2027-01-01") === group, "JST picking period: " + stamp);
