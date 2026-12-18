@@ -91,13 +91,13 @@ const fs = require("fs"), assert = require("assert/strict");
  for(const [key,number] of [['normal','G0101-10013'],['long','STARTER-GLTEK-1234567890-0123456789']]){
  const metrics=await p.evaluate(number=>{
  window.esc=String;window.t=k=>k==='pick_dispatch'?'出荷指示':'品番';
- document.body.innerHTML='<main class="pick-card" style="padding:8px;max-width:405px;font-family:jp,sans-serif"><article class="finished-shipment-history-row finished-shipment-picking-row">'+pickingField('dispatch','D0000000027')+pickingField('part',number)+'</article></main>';
+ document.body.innerHTML='<main class="pick-card" style="padding:8px;max-width:405px;font-family:Arial,jp,sans-serif"><article class="finished-shipment-history-row finished-shipment-picking-row">'+pickingField('dispatch','D0000000027')+pickingField('part',number)+'</article></main>';
  const sizes=[...document.querySelectorAll('.pick-field strong')].map(v=>getComputedStyle(v).fontSize);
  const overflow=[...document.querySelectorAll('.pick-card,.pick-card *')].filter(el=>el.clientWidth&&(el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1||el.getBoundingClientRect().right>innerWidth||el.getBoundingClientRect().bottom>innerHeight));
- return {sizes,overflow:overflow.map(x=>x.className)};
+ return {sizes,overflow:overflow.map(x=>[x.tagName,x.className,x.scrollWidth,x.clientWidth,x.scrollHeight,x.clientHeight])};
  },number);
  await p.screenshot({path:'screens/'+width+'-pick-'+key+'.png'});
- assert.deepEqual(metrics,{sizes:['24px','24px'],overflow:[]});
+ console.log(width,key,JSON.stringify(metrics));assert.deepEqual(metrics,{sizes:['24px','24px'],overflow:[]});
  }
  assert.deepEqual(errors,[]);console.log(width,height,'passed');await p.close();
  }
