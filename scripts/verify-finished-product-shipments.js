@@ -112,6 +112,8 @@ assert(dispatchLoadSource.includes('sb.rpc("get_sales_order_dispatch"'), "shipme
 assert(dispatchLoadSource.includes("refreshFinishedShipmentContext(order)"), "loaded dispatch does not refresh the workspace");
 assert(dispatchLoadSource.includes("finished_shipping_dispatch_resumed"), "dispatch reload must report restored serial assignments");
 const enterShipmentSource = functionSource("enterFinishedProductShipping");
+assert(enterShipmentSource.includes("showPickingResults(false);"), "shipment checking must open on the scan panel from both menu and order");
+assert(enterShipmentSource.includes('pickingView = "today";'), "the results panel must still start on today");
 assert(enterShipmentSource.includes("if (dispatch) await loadFinishedShipmentDispatch()"), "opening shipment checking must refresh stale dispatch state");
 assert(enterShipmentSource.includes("setFinishedShipmentDispatchLoadVisible(!finishedShipmentOrderContext)"), "order-focused shipment checking must hide redundant dispatch loading controls");
 const dispatchLoadVisibilitySource = functionSource("setFinishedShipmentDispatchLoadVisible");
