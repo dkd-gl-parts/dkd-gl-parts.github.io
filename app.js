@@ -9580,7 +9580,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1471";
+var APP_VERSION       = "v1.1.1472";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -12719,6 +12719,7 @@ function showScreen(id) {
   var el = document.getElementById("screen-" + id);
   if (el) el.classList.add("active");
   window.scrollTo(0, 0);
+  if (id === "parts-mgmt") syncProductRetirementControls();
   logScreenOpen(id);
   if (window.DcatsNineTabs) window.DcatsNineTabs.screenChanged(id);
 }
@@ -32981,7 +32982,6 @@ async function enterPartsMgmt() {
   var badgeEl = document.getElementById("parts-mgmt-role-badge");
   if (nameEl)  nameEl.textContent  = userProfile.name || userProfile.email.split("@")[0];
   if (badgeEl) { badgeEl.textContent = currentRoleDisplayLabel(); badgeEl.className = "role-badge " + roleClass(userProfile.role); }
-  document.getElementById("pair-history").hidden = !canDeleteUnusedCoreProduct() || isBusinessInspectionProfile(userProfile);
   var addBtn = document.getElementById("btn-add-part");
   var addPanel = document.getElementById("parts-mgmt-create-panel");
   if (addBtn) addBtn.disabled = !canEdit();
@@ -33177,7 +33177,15 @@ async function loadPartsMgmt() {
   renderPartsMgmt();
 }
 
+function syncProductRetirementControls() {
+  var allowed = canDeleteUnusedCoreProduct() && !isBusinessInspectionProfile(userProfile);
+  ["pair-history","pair-batch"].forEach(function(id) {
+    var control = document.getElementById(id);
+    if (control) control.hidden = !allowed;
+  });
+}
 function renderPartsMgmt() {
+  syncProductRetirementControls();
   var list     = document.getElementById("parts-mgmt-list");
   var countEl  = document.getElementById("parts-mgmt-count");
   if (countEl) countEl.textContent = partsMgmtData.length + " 件";
