@@ -10,7 +10,7 @@
     return canDeleteUnusedCoreProduct() && !isBusinessInspectionProfile(userProfile);
   }
   function valid(s) {
-    return session === s && dialog.open && s.owner === currentUser && s.profile === userProfile &&
+    return !!s && session === s && dialog.open && s.owner === currentUser && s.profile === userProfile &&
       allowed() && (!s.form || (unusedProductDeletionScopeValid(s.form) && !unusedProductDeletionBusy()));
   }
   function element(tag, value, parent = body) {
@@ -25,7 +25,8 @@
     b.type = "button";
     b.className = danger ? "pair-danger" : "";
     b.onclick = () => {
-      if (!valid(session) || session.busy) return;
+      if (!session || session.busy || !body.contains(b)) return;
+      if (!valid(session)) { expired(false); return; }
       fn();
     };
     return b;
@@ -54,6 +55,26 @@
     element("span", text, controls);
     button("次へ", () => show(n + 1), controls).disabled = !next;
   }
+  function expired(write) {
+    page("ログイン状態が変わりました");
+    element("p",write ? "結果を表示できません。再送せず、管理者が削除履歴を確認してください。" :
+      "削除は実行していません。閉じて、管理者のログイン状態と権限を確認してください。");
+  }
+  function batchEvent(stage) {
+    if (typeof logUserActivity !== "function") return;
+    try {
+      void Promise.resolve(logUserActivity("detail_open",{
+        screen:"parts-mgmt",action:"classification_batch_"+stage
+      })).catch(()=>{});
+    } catch (_) { /* Logging must not interrupt confirmation. */ }
+  }
+  function newRequestId() {
+    if (typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+    const bytes=window.crypto.getRandomValues(new Uint8Array(16));
+    bytes[6]=(bytes[6]&15)|64;
+    bytes[8]=(bytes[8]&63)|128;
+    return Array.from(bytes,(v,i)=>([4,6,8,10].includes(i)?"-":"")+v.toString(16).padStart(2,"0")).join("");
+  }
   async function call(action, args, done, write = false) {
     const s = session;
     if (!valid(s) || s.busy) return;
@@ -69,16 +90,36 @@
     if (s !== session) return;
     close.disabled = false;
     body.inert = false;
-    if (!valid(s)) { dialog.close(); return; }
+    if (!valid(s)) { expired(write); return; }
     status.textContent = "";
     if (!result || result.error || !result.data || (write &&
         (result.data.status !== action || (action === "retire_33" ? result.data.count!==33 || result.data.request!==args.request : Number(result.data.id) !== s.id) ||
         (action === "retire" && result.data.request !== args.request)))) {
-      if (write) {
+      const code=result && result.error && result.error.code;
+      if (action==="retire_33" && ["42501","P0001","55P03","57014","23505","23503","P0002","40001","40P01"].includes(code)) {
+        batchEvent("rejected");
+        page("一括削除は成立しませんでした");
+        const why=code==="42501"?"商品削除権限を確認してください。":
+          code==="57014"?"処理時間の上限に達しました。":
+          ["55P03","40001","40P01"].includes(code)?"他の処理が商品を更新中です。":"商品状態の変更や処理済みの履歴を確認してください。";
+        element("p",why+"（"+code+"）");
+        element("p","今回の処理で削除した商品は0件です。");
+        button("履歴を確認",()=>historyPage());
+      } else if (write) {
+        if (action==="retire_33") batchEvent("unknown");
         page("処理結果の確認");
         element("p", "完了を確認できません。再送せず、履歴と商品を確認してください。");
         button("履歴を確認", () => historyPage("", 0));
-      } else if (action==="preview_33") status.textContent="33組を照合できません。権限・商品変更・処理履歴を確認してください。";
+      } else if (action==="preview_33") {
+        page("一括照合できませんでした");
+        element("p","削除は未実行です。"+(code==="42501"?"管理者の削除権限を確認してください。":
+          code==="P0001"?"対象商品や履歴が変更されています。":"通信状態とログインを確認してください。"));
+        button("履歴を確認",()=>historyPage());
+      } else if (action==="history") {
+        page("削除履歴を取得できません");
+        element("p","権限と通信状態を確認してください。");
+        button("履歴を再確認",()=>historyPage(args.q || "",0));
+      }
       else status.textContent = "照合できません。権限とメーカーを確認してください。分類が違う場合は純正品番とメーカー品番の一致が必要です。";
       return;
     }
@@ -179,6 +220,8 @@
     else status.textContent="削除対象です。別の商品を選んでください。";
   }
   function previewBatch() {
+    page("分類違い33件の一括照合");
+    batchEvent("preview");
     call("preview_33",{},data=>{
       if (data.history_id) {
         page("一括処理の履歴を確認");
@@ -202,7 +245,7 @@
         return;
       }
       function show(i) {
-        page("分類違いの照合　33件");
+        page("33件の照合（未実行）");
         for (const r of rows.slice(i*3,i*3+3)) {
           const p=element("p",r.item.manufacturer+"　純正 "+r.item.genuine_part_number);
           element("br","",p);
@@ -212,16 +255,20 @@
           element("strong","残す "+r.destination+" "+category(r.target),p);
           p.append(" "+r.target.manufacturer_part_number);
         }
-        paginate((i+1)+" / 11",i,i<10,show);
+        const pager=row();
+        button("前へ",()=>show(i-1),pager).disabled=i===0;
+        element("span",(i+1)+" / 11",pager);
+        if (i<10) button("次へ",()=>show(i+1),pager);
+        else button("最終確認へ",()=>confirmBatch(rows,()=>show(10)),pager);
         const actions=row();
         button("履歴へ戻る",()=>historyPage(),actions);
-        if (i===10) button("最終確認へ",()=>confirmBatch(rows,()=>show(10)),actions);
-        else status.textContent="保留7件は対象外です。最後のページで確定に進めます。";
+        element("span","保留7件は対象外",actions);
       }
       show(0);
     });
   }
   function confirmBatch(rows,back) {
+    batchEvent("confirm");
     page("33件の一括誤登録削除");
     element("p","スタータを残す26件、オルタネータを残す7件。保留7件は変更しません。");
     element("p","削除側の新規利用と再登録を停止します。伝票・外部コードは移動しません。復元は履歴から1件ずつ行います。");
@@ -237,9 +284,13 @@
         status.textContent="理由を入力し、確認欄にチェックしてください。";
         return;
       }
-      const request=crypto.randomUUID();
+      let request;
+      try { request=newRequestId(); }
+      catch (_) { status.textContent="受付番号を発行できません。未送信です。最新版のブラウザで開いてください。"; return; }
+      batchEvent("submit");
       call("retire_33",{request,reason:reason.value.trim(),ack:true,confirm_categories:true,
         fingerprints:rows.map(r=>r.fingerprint)},()=>{
+        batchEvent("completed");
         page("33件を誤登録削除しました");
         element("p","正しい商品33件と保留7件は変更していません。");
         button("履歴を見る",()=>historyPage());
@@ -288,16 +339,17 @@
       paginate((i+1)+"件目",i,data.length>1,n=>historyPage(q,n),historyPage);
     });
   }
-  function open(form) {
+  function open(form,batch=false) {
     if (!allowed() || dialog.open || (form && (!unusedProductDeletionScopeValid(form)||unusedProductDeletionBusy()))) return;
     session={form,owner:currentUser,profile:userProfile,id:form && form.productId};
     page("誤登録削除履歴");
     dialog.showModal();
-    if (form) search(); else historyPage();
+    if (batch) previewBatch(); else if (form) search(); else historyPage();
   }
   close.onclick=()=>dialog.close();
   dialog.oncancel=e=>{if(session.busy)e.preventDefault();};
-  dialog.onclose=()=>{ session=null; body.replaceChildren(); };
+  dialog.onclose=()=>{ if (dialog.open) return; session=null; body.replaceChildren(); };
   document.getElementById("pair-retire").onclick=()=>{ if(unusedProductDeletionState)open(unusedProductDeletionState); };
+  document.getElementById("pair-batch").onclick=()=>open(null,true);
   document.getElementById("pair-history").onclick=()=>open(null);
 })();
