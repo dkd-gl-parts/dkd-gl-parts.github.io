@@ -1518,6 +1518,24 @@ var TRANSLATIONS = {
     finished_shipping_assignment_clear_confirm: "割り当て済みの製造シリアルをすべて解除してよろしいですか？",
     finished_shipping_history: "ピッキング・出荷履歴",
     finished_shipping_history_empty: "ピッキング・出荷履歴はありません。",
+    pick_today: "今日",
+    pick_past: "昨日まで",
+    pick_ship: "出荷・保証",
+    pick_results: "ピッキング結果",
+    pick_scan: "照合・スキャン",
+    pick_none: "今日のピッキングはまだありません",
+    pick_empty: "該当する履歴はありません",
+    pick_limit: "直近100件の範囲で表示",
+    pick_unknown: "日時不明",
+    pick_part: "品番",
+    pick_serial: "製造番号",
+    pick_dispatch: "出荷指示",
+    pick_order: "受注番号",
+    pick_prev: "前へ",
+    pick_next: "次へ",
+    pick_detail: "在庫・操作",
+    pick_ops: "操作",
+    pick_other: "日付要確認",
     finished_shipping_picking_history_title: "ピッキング履歴",
     finished_shipping_shipment_history_title: "出荷確定・保証履歴",
     finished_shipping_picking_waiting: "ピッキング完了・出荷確定待ち",
@@ -4650,6 +4668,24 @@ var TRANSLATIONS = {
     finished_shipping_assignment_clear_confirm: "Release all assigned manufacturing serials?",
     finished_shipping_history: "Picking / Shipment History",
     finished_shipping_history_empty: "No picking or shipment history.",
+    pick_today: "Today",
+    pick_past: "Earlier",
+    pick_ship: "Shipments",
+    pick_results: "Pick results",
+    pick_scan: "Scan / Check",
+    pick_none: "No picks today",
+    pick_empty: "No matching records",
+    pick_limit: "Showing the latest 100 picks",
+    pick_unknown: "Unknown time",
+    pick_part: "Part",
+    pick_serial: "Serial",
+    pick_dispatch: "Dispatch",
+    pick_order: "Order",
+    pick_prev: "Prev",
+    pick_next: "Next",
+    pick_detail: "Stock / Actions",
+    pick_ops: "Actions",
+    pick_other: "Check date",
     finished_shipping_picking_history_title: "Picking History",
     finished_shipping_shipment_history_title: "Confirmed Shipment / Warranty History",
     finished_shipping_picking_waiting: "Picking Complete / Awaiting Shipment",
@@ -7793,6 +7829,24 @@ var TRANSLATIONS = {
     finished_shipping_assignment_clear_confirm: "要解除全部已分配的制造序列号吗？",
     finished_shipping_history: "拣货・出货履历",
     finished_shipping_history_empty: "没有拣货或出货履历。",
+    pick_today: "今天",
+    pick_past: "昨天及以前",
+    pick_ship: "出货・保修",
+    pick_results: "拣货结果",
+    pick_scan: "核对・扫描",
+    pick_none: "今天暂无拣货记录",
+    pick_empty: "暂无相关记录",
+    pick_limit: "仅显示最近100条拣货记录",
+    pick_unknown: "时间未知",
+    pick_part: "品号",
+    pick_serial: "序列号",
+    pick_dispatch: "出货指示",
+    pick_order: "订单号",
+    pick_prev: "上一条",
+    pick_next: "下一条",
+    pick_detail: "库存・操作",
+    pick_ops: "操作",
+    pick_other: "确认日期",
     finished_shipping_picking_history_title: "拣货履历",
     finished_shipping_shipment_history_title: "出货确认・保修履历",
     finished_shipping_picking_waiting: "拣货完成・等待出货确认",
@@ -9526,7 +9580,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1467";
+var APP_VERSION       = "v1.1.1468";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -42395,7 +42449,18 @@ async function enterFinishedProductShipping(options) {
   finishedShipmentPickingBlocked = false;
   finishedShipmentCandidateOrderItemId = null;
   finishedShipmentCandidateRows = [];
+  pickingView = "today";
+  pickingIndex = 0;
   showScreen("finished-product-shipping");
+  showPickingResults(!options.order);
+  document.querySelectorAll("[data-picking-panel]").forEach(function(button) {
+    button.onclick = function() {
+      var results = button.dataset.pickingPanel === "results";
+      showPickingResults(results);
+      if (results) updatePickingDay();
+      else focusFinishedShipmentScanner();
+    };
+  });
   setFinishedShipmentDispatchLoadVisible(!finishedShipmentOrderContext);
   setFinishedShipmentMessage("finished-shipment-dispatch-message", "", false);
   setFinishedShipmentMessage("finished-shipment-scan-message", "", false);
@@ -42857,11 +42922,51 @@ async function saveFinishedProductShipment() {
   }
 }
 
+var pickingView = "today";
+var pickingIndex = 0;
+var pickingDay = "";
+
+function pickingTime(value) {
+  var at = Date.parse(value);
+  return Number.isFinite(at) ? new Date(at + 9 * 3600000).toISOString().slice(0, 16).replace("T", " ") : "";
+}
+
+function pickingPeriod(value, today) {
+  var day = pickingTime(value).slice(0, 10);
+  if (!day || day > today) return "other";
+  return day === today ? "today" : "past";
+}
+
+function showPickingResults(visible) {
+  var screen = document.getElementById("screen-finished-product-shipping");
+  screen.classList.toggle("show-picks", visible);
+  screen.querySelectorAll("[data-picking-panel]").forEach(function(button) {
+    button.setAttribute("aria-pressed", String((button.dataset.pickingPanel === "results") === visible));
+  });
+  screen.querySelector(".finished-shipment-body").scrollTop = 0;
+}
+
+function updatePickingDay() {
+  var wrap = document.getElementById("finished-shipment-history");
+  if (wrap && wrap.offsetWidth && pickingDay && pickingDay !== salesOrderTokyoToday() && !wrap.querySelector(".loading")) {
+    pickingIndex = 0;
+    renderFinishedShipmentHistory();
+  }
+}
+document.addEventListener("visibilitychange", updatePickingDay);
+window.addEventListener("pageshow", updatePickingDay);
+setInterval(updatePickingDay, 15000);
+
+function pickingField(key, value) {
+  return "<div class='pick-field" + (key === "part" && String(value).length > 15 ? " long-part" : "") + "'><span>" + esc(t("pick_" + key)) + "</span><strong>" + esc(value || "-") + "</strong></div>";
+}
+
 async function loadFinishedShipmentHistory() {
+  pickingIndex = 0;
   var wrap = document.getElementById("finished-shipment-history");
   if (wrap) wrap.innerHTML = "<div class='loading'>" + esc(t("loading")) + "</div>";
   finishedShipmentHistoryError = "";
-  var pickingR = await sb.rpc("list_sales_order_picking_history", { target_limit: 50 });
+  var pickingR = await sb.rpc("list_sales_order_picking_history", { target_limit: 100 });
   if (pickingR.error) {
     finishedShipmentPickingHistoryRows = [];
     finishedShipmentHistoryError = pickingR.error.message || t("msg_part_err");
@@ -42939,6 +43044,7 @@ function finishedShipmentPickingHistoryStatus(row) {
 async function resumeFinishedShipmentHistory(dispatchNumber) {
   var input = document.getElementById("finished-shipment-dispatch-input");
   if (!input || !dispatchNumber) return;
+  showPickingResults(false);
   input.value = dispatchNumber;
   await loadFinishedShipmentDispatch();
 }
@@ -42946,18 +43052,25 @@ async function resumeFinishedShipmentHistory(dispatchNumber) {
 function renderFinishedShipmentHistory() {
   var wrap = document.getElementById("finished-shipment-history");
   if (!wrap) return;
-  if (!finishedShipmentPickingHistoryRows.length && !finishedShipmentHistoryRows.length && !finishedShipmentHistoryError) {
-    wrap.innerHTML = "<div class='empty'>" + esc(t("finished_shipping_history_empty")) + "</div>";
-    return;
-  }
-  var pickingHtml = finishedShipmentPickingHistoryRows.map(function(row) {
+  pickingDay = salesOrderTokyoToday();
+  var groups = { today: [], past: [], other: [], ship: finishedShipmentHistoryRows };
+  finishedShipmentPickingHistoryRows.forEach(function(row) {
+    groups[pickingPeriod(row.assigned_at, pickingDay)].push(row);
+  });
+  if (pickingView === "other" && !groups.other.length) pickingView = "today";
+  var rows = groups[pickingView];
+  pickingIndex = Math.max(0, Math.min(pickingIndex, rows.length - 1));
+  var page = rows.slice(pickingIndex, pickingIndex + 1);
+  var nav = ["today", "past", "ship"].concat(groups.other.length ? ["other"] : []).map(function(key) {
+    return "<button type='button' data-pick-view='" + key + "' aria-pressed='" + (key === pickingView) + "'>" +
+      esc(t("pick_" + key)) + " <b>" + groups[key].length + "</b></button>";
+  }).join("");
+  var pickingHtml = (pickingView === "ship" ? [] : page).map(function(row) {
     var status = finishedShipmentPickingHistoryStatus(row);
-    var assignedAt = row.assigned_at ? customerOrderDateTimeText(row.assigned_at) : "-";
-    var meta = [row.manufacturing_serial, row.order_number, row.customer_name, assignedAt].filter(Boolean).join(" / ");
+    var assignedAt = pickingTime(row.assigned_at) || t("pick_unknown");
     var actualPart = row.actual_part_number || row.ordered_part_number || "-";
-    if (row.match_type === "compatible" && row.ordered_part_number) {
-      meta = t("finished_shipping_compatible_badge") + " (" + tf("finished_shipping_ordered_part", { part: row.ordered_part_number }) + ") / " + meta;
-    }
+    var compatible = row.match_type === "compatible" && row.ordered_part_number
+      ? "<div class='pick-compatible'>" + esc(t("finished_shipping_compatible_badge") + " · " + tf("finished_shipping_ordered_part", {part: row.ordered_part_number})) + "</div>" : "";
     var stockHtml = row.assignment_status === "assigned"
       ? "<div class='finished-shipment-picking-stock'>" +
           "<div><span>" + esc(t("finished_shipping_inventory_physical")) + "</span><strong>" + esc(String(row.physical_stock_qty == null ? "-" : row.physical_stock_qty)) + "</strong><small>" + esc(t("finished_shipping_inventory_unit")) + "</small></div>" +
@@ -42967,16 +43080,16 @@ function renderFinishedShipmentHistory() {
       : "";
     var canResume = row.assignment_status === "assigned" && ["preparing", "ready"].indexOf(row.dispatch_status) >= 0;
     return "<article class='finished-shipment-history-row finished-shipment-picking-row'>" +
-      "<div class='finished-shipment-history-head'><div class='picking-history-identifiers'><strong>" + esc(row.dispatch_number || "-") + "</strong><strong>" + esc(actualPart) + "</strong></div>" +
-      "<span class='finished-shipment-status " + esc(status.className) + "'>" + esc(t(status.key)) + "</span></div>" +
-      "<div class='finished-shipment-history-meta'>" + esc(meta || "-") + "</div>" +
-      stockHtml +
-      (row.assignment_status !== "released" ? "<div class='finished-shipment-history-actions'>" +
+      "<div class='pick-state'><span class='finished-shipment-status " + status.className + "'>" + esc(t(status.key)) + "</span><time>" + esc(assignedAt) + "</time></div>" +
+      pickingField("part", actualPart) + compatible + pickingField("serial", row.manufacturing_serial) +
+      pickingField("dispatch", row.dispatch_number) + pickingField("order", row.order_number) +
+      "<div class='pick-customer'>" + esc(row.customer_name || "") + "</div>" +
+      (row.assignment_status !== "released" ? "<details><summary>" + esc(t(stockHtml ? "pick_detail" : "pick_ops")) + "</summary>" + stockHtml + "<div class='finished-shipment-history-actions'>" +
         (canResume ? "<button type='button' class='btn-sm-edit production-action-secondary' data-finished-shipment-resume='" + esc(row.dispatch_number) + "'>" + esc(t("finished_shipping_resume")) + "</button>" : "") +
-        "<button type='button' class='btn-sm-edit production-action-secondary' data-history-unlink='" + esc(String(row.assignment_id)) + "'>" + esc(t("finished_shipping_unlink")) + "</button></div>" : "") +
+        "<button type='button' class='btn-sm-edit production-action-secondary' data-history-unlink='" + esc(String(row.assignment_id)) + "'>" + esc(t("finished_shipping_unlink")) + "</button></div></details>" : "") +
     "</article>";
   }).join("");
-  var shipmentHtml = finishedShipmentHistoryRows.map(function(row) {
+  var shipmentHtml = (pickingView === "ship" ? page : []).map(function(row) {
     var active = row.status === "shipped";
     var warranty = finishedShipmentWarrantyState(row.warranty_expires_on);
     var serials = (row.units || []).map(function(unit) {
@@ -42996,10 +43109,33 @@ function renderFinishedShipmentHistory() {
     html += "</article>";
     return html;
   }).join("");
-  wrap.innerHTML =
-    (finishedShipmentHistoryError ? "<div class='finished-shipment-history-error'>" + esc(finishedShipmentHistoryError) + "</div>" : "") +
-    (pickingHtml ? "<section class='finished-shipment-history-section'><h4>" + esc(t("finished_shipping_picking_history_title")) + "</h4>" + pickingHtml + "</section>" : "") +
-    (shipmentHtml ? "<section class='finished-shipment-history-section'><h4>" + esc(t("finished_shipping_shipment_history_title")) + "</h4>" + shipmentHtml + "</section>" : "");
+  var pager = rows.length > 1 ? "<div class='pick-pager'>" +
+    "<button type='button' data-step='-1'" + (!pickingIndex ? " disabled" : "") + ">‹ " + esc(t("pick_prev")) + "</button>" +
+    "<select aria-label='" + esc(t("finished_shipping_history")) + "'>" + rows.map(function(row, i) {
+      return "<option" + (i === pickingIndex ? " selected" : "") + ">" + (i + 1) + " / " + rows.length + "</option>";
+    }).join("") + "</select><button type='button' data-step='1'" + (pickingIndex === rows.length - 1 ? " disabled" : "") + ">" + esc(t("pick_next")) + " ›</button></div>" : "";
+  wrap.innerHTML = "<div class='pick-nav'>" + nav + "</div>" +
+    (finishedShipmentHistoryError ? "<div class='finished-shipment-history-error' role='alert'>" + esc(finishedShipmentHistoryError) + "</div>" : "") +
+    (pickingView !== "ship" && finishedShipmentPickingHistoryRows.length >= 100 ? "<small>" + esc(t("pick_limit")) + "</small>" : "") +
+    pager + (pickingHtml || shipmentHtml || (finishedShipmentHistoryError ? "" : "<p class='pick-empty'>" +
+      esc(t(pickingView === "today" ? "pick_none" : "pick_empty")) + "</p>"));
+  wrap.querySelectorAll("[data-pick-view], [data-step]").forEach(function(button) {
+    button.onclick = function() {
+      if (button.dataset.pickView) {
+        pickingView = button.dataset.pickView;
+        pickingIndex = 0;
+      } else pickingIndex += Number(button.dataset.step);
+      renderFinishedShipmentHistory();
+      var selector = button.dataset.pickView ? "[aria-pressed=true]" : "[data-step='" + button.dataset.step + "']:enabled";
+      (wrap.querySelector(selector) || wrap.querySelector("select") || wrap.querySelector("[aria-pressed=true]")).focus({preventScroll:true});
+    };
+  });
+  var jump = wrap.querySelector(".pick-pager select");
+  if (jump) jump.onchange = function() {
+    pickingIndex = jump.selectedIndex;
+    renderFinishedShipmentHistory();
+    wrap.querySelector("select").focus({preventScroll:true});
+  };
   wrap.querySelectorAll("[data-history-unlink]").forEach(function(btn) {
     btn.addEventListener("click", function() {
       var row = finishedShipmentPickingHistoryRows.find(function(item) { return String(item.assignment_id) === btn.dataset.historyUnlink; });
