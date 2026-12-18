@@ -30,7 +30,7 @@ const fs = require("fs"), assert = require("assert/strict");
  const click=name=>p.getByRole('button',{name,exact:true}).click();
  await p.evaluate(()=>window.deny=true);await click('retire');assert.equal(await p.locator('dialog').isVisible(),false);await p.evaluate(()=>window.deny=false);
  await click('retire');await p.locator('#pair-body input').fill('TEST01');await click('完全一致で検索');await check('find');await click('この商品と照合');await check('review');for(const t of ['スタータ','オルタネータ','分類違い'])assert.ok((await p.locator('dialog').innerText()).includes(t));
- await p.getByText(/^構成部品 1/).click();await check('components');await click('戻る');await click('次へ');await check('confirm');await click('誤登録削除');assert.equal(await p.evaluate(()=>window.calls),0);
+ await p.getByText(/^構成部品 1/).click();await check('components');await click('戻る');await click('次へ');await check('confirm');assert.ok((await p.locator('dialog').innerText()).includes('分類の違いを確認'));await click('誤登録削除');assert.equal(await p.evaluate(()=>window.calls),0);
  await p.locator('#pair-body input[type=checkbox]').check();await p.locator('#pair-body input:not([type])').fill('入力間違い');await click('誤登録削除');await click('履歴を見る');await check('history');await click('詳細');await check('details');await click('戻る');await click('復元');await check('restore');
  assert.deepEqual(errors,[]);console.log(width,height,'passed');await p.close();
  }
