@@ -28,7 +28,7 @@ const fs = require("fs"), assert = require("assert/strict");
  if(a==='preview')return {data:{item:{...product,category_code:'alternator'},target:product,components:[{name:'試験部品',id:1,qty:1,matched:false}],codes:1,sources:3,fingerprint:'test'}};
  if(a==='history' && window.histFail)return {error:{code:'400'}};
  if(a==='history' && window.noRows)return {data:[]};
- if(a==='history')return {data:[{item_id:77,item:{...product,category_code:'alternator'},target:product,destination:88,reason:'テスト'.repeat(100),retired_at:new Date().toISOString(),actor:'01234567-0123-0123-0123-012345678901'}]};
+ if(a==='history')return {data:[{item_id:77,kind:window.merged?'dks7':null,item:{...product,category_code:'alternator'},target:product,destination:88,reason:'テスト'.repeat(100),retired_at:new Date().toISOString(),actor:'01234567-0123-0123-0123-012345678901'}]};
  if(a==='retire' && !x.p_args.confirm_categories) throw Error('missing category confirmation');window.calls++;return {data:{status:a,id:77,request:x.p_args.request}};
  }}});
  });
@@ -92,6 +92,9 @@ const fs = require("fs"), assert = require("assert/strict");
  for(let i=0;i<6;i++)await click('次へ');await click('最終確認へ');await p.locator('#pair-body input[type=checkbox]').check();await click('7件を統合する');
  await check('rejected');assert.ok((await p.locator('#pair-body').innerText()).includes('0件'));
  assert.equal(await p.evaluate(()=>window.writes),3);
+ await click('閉じる'); await p.evaluate(()=>window.merged=true);await p.locator('#pair-history').click();await check('merged');
+ assert.equal(await p.getByRole('button',{name:'復元',exact:true}).count(),0);
+ assert.equal(await p.getByRole('button',{name:'禁止解除',exact:true}).count(),0);
  assert.deepEqual(errors,[]);console.log(width,height,'passed');await p.close();
  }
  }finally{await browser.close()}
