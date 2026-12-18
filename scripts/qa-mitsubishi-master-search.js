@@ -17,7 +17,7 @@ function fixtureFiles() {
   const script = app.slice(dictionary.start,dictionary.end)+"\n"+
     ["normalizePartQuery","mitsubishiManufacturerSearchAliases","normalizeCoreProductFastRows",
      "fetchCoreProductMasterMatches","setPartsMgmtSearchPending","searchPartsMgmt","loadPartsMgmt",
-     "renderPartsMgmt","partsMgmtWeightText"].map(fn).join("\n")+"\n"+
+     "syncProductRetirementControls","renderPartsMgmt","partsMgmtWeightText"].map(fn).join("\n")+"\n"+
     support("terms")+"\n"+support("matches")+"\n"+String.raw`
 var qaLang=new URLSearchParams(location.search).get("lang")||"ja",qaMode="success",qaDaiko=true,qaCalls=[];
 var partsMgmtData=[],partsMgmtSearchInFlight=false,partsMgmtSearchFailed=false,partsMgmtWeightLoadFailed=false,partsMgmtWeightSortDirection="";
@@ -36,6 +36,9 @@ function partsMgmtWeightSortOrderLabel(){return ""}
 function partsMgmtWeightSortActionLabel(){return "重量順"}
 function partsMgmtRowsForDisplay(){return partsMgmtData}
 function togglePartsMgmtWeightSort(){}
+var userProfile={};
+function canDeleteUnusedCoreProduct(){return qaMode==="success"}
+function isBusinessInspectionProfile(profile){return profile.permission_profile_code==="business_inspection"}
 function canEdit(){return qaMode!=="readonly"}
 function openCoreProductForm(mode,row){window.qaEditId=row.dkd_shohin_id}
 function openPartForm(){}function deletePart(){throw Error("No mutations in QA")}
@@ -77,6 +80,14 @@ async function run(){
    p.on("pageerror",e=>errors.push(e.message));
    await p.goto("http://127.0.0.1:"+server.address().port+"?lang="+lang);
    await p.waitForFunction(()=>window.qaReady);
+   for(const inspection of [true,false]){
+    await p.evaluate(v=>{userProfile.permission_profile_code=v?"business_inspection":null;renderPartsMgmt()},inspection);
+    for(const id of ["pair-batch","pair-history"]){
+     const entry=p.locator("#"+id);
+     assert.equal(await entry.isVisible(),!inspection);
+     if(!inspection)assert(await entry.evaluate(b=>!b.closest("#parts-mgmt-create-panel")&&b.getBoundingClientRect().right<=innerWidth));
+    }
+   }
    const input=p.locator("#parts-mgmt-search"),button=p.locator("#btn-parts-mgmt-search");
    await p.evaluate(()=>qaReset("held"));
    await input.fill("A2TX3081");await input.press("Enter");
