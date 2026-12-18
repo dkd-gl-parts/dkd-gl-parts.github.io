@@ -1468,6 +1468,7 @@ var TRANSLATIONS = {
     finished_shipping_pick_again: "出荷指示書をもう一度読み取ってください。",
     finished_shipping_pick_partial: "続きの商品は同じ出荷指示書から照合してください。",
     finished_shipping_pick_unknown: "登録結果を確認できません。指示書を再読込して割当済みシリアルを確認してください。",
+    pick_sound: "音",
     finished_shipping_pick_camera: "連続スキャン",
     finished_shipping_lookup_camera: "保証照会のみ",
     finished_shipping_lookup_error: "商品情報を取得できません。",
@@ -4618,6 +4619,7 @@ var TRANSLATIONS = {
     finished_shipping_pick_again: "Scan the shipment instruction again.",
     finished_shipping_pick_partial: "Scan the same instruction for the remaining items.",
     finished_shipping_pick_unknown: "Assignment result unknown. Reload the instruction and check its assigned serials.",
+    pick_sound: "Sound",
     finished_shipping_pick_camera: "Continuous scan",
     finished_shipping_lookup_camera: "Warranty lookup only",
     finished_shipping_lookup_error: "Could not retrieve the product record.",
@@ -7779,6 +7781,7 @@ var TRANSLATIONS = {
     finished_shipping_pick_again: "请重新扫描出货指示单。",
     finished_shipping_pick_partial: "请重新扫描同一指示单，核对剩余商品。",
     finished_shipping_pick_unknown: "登记结果未知。请重新读取指示单并确认已分配的序列号。",
+    pick_sound: "声音",
     finished_shipping_pick_camera: "连续扫描",
     finished_shipping_lookup_camera: "仅查询保修",
     finished_shipping_lookup_error: "无法获取商品资料。",
@@ -9580,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1473";
+var APP_VERSION       = "v1.1.1474";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -11837,6 +11840,7 @@ async function applyLanguage(lang) {
   // 静的要素を更新する
   applyI18n();
   updateLangSwitchers(lang);
+  if (pickingAudio) pickingAudio.render();
   if (window.DcatsEcCostListTargets) window.DcatsEcCostListTargets.refresh();
 
   // 動的コンテンツを再描画する
@@ -42052,6 +42056,107 @@ function renderFinishedShipmentOrderContext() {
   renderFinishedShipmentWarrantySummary();
 }
 
+// Use a single output for both controls. Audio must never block a scan or a save.
+function createPickingAudio() {
+  var key = "dcats_picking_audio_v1";
+  var enabled = true;
+  var context = null;
+  var output = null;
+  var buttons = document.querySelectorAll("[data-picking-audio]");
+  var notes = {
+    dispatch: [[1047, 0, .11]],
+    match: [[1175, 0, .085], [1175, .15, .085]],
+    error: [[196, 0, .21], [165, .27, .24]],
+    complete: [[784, 0, .11], [988, .13, .11], [1319, .26, .28]]
+  };
+  try { enabled = localStorage.getItem(key) !== "off"; } catch (_) {}
+
+  function render() {
+    buttons.forEach(function(button) {
+      button.setAttribute("aria-pressed", String(enabled));
+      button.textContent = t("pick_sound") + (enabled ? " ON" : " OFF");
+    });
+  }
+
+  // Unlock synchronously during the tap or keypress, before camera or network awaits.
+  function prepare() {
+    if (!enabled) return;
+    try {
+      var Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return;
+      if (!context || context.state === "closed") context = new Audio();
+      if (context.state !== "running") context.resume().catch(function() {});
+    } catch (_) {}
+  }
+
+  function stop() {
+    if (output) {
+      try { output.disconnect(); } catch (_) {}
+      output = null;
+    }
+  }
+
+  function play(kind) {
+    if (!enabled || !context || context.state !== "running" || document.hidden || !notes[kind]) return;
+    try {
+      stop();
+      output = context.createGain();
+      output.connect(context.destination);
+      var start = context.currentTime + .008;
+      notes[kind].forEach(function(note) {
+        var tone = context.createOscillator();
+        var volume = context.createGain();
+        var at = start + note[1];
+        var end = at + note[2];
+        tone.type = kind === "error" ? "triangle" : "sine";
+        tone.frequency.value = note[0];
+        volume.gain.setValueAtTime(0, at);
+        volume.gain.linearRampToValueAtTime(kind === "error" ? .29 : .18, at + .009);
+        volume.gain.setValueAtTime(kind === "error" ? .29 : .18, end - .04);
+        volume.gain.linearRampToValueAtTime(0, end);
+        tone.connect(volume);
+        volume.connect(output);
+        tone.start(at);
+        tone.stop(end);
+      });
+    } catch (_) { stop(); }
+  }
+
+  buttons.forEach(function(button) {
+    button.addEventListener("click", function() {
+      enabled = !enabled;
+      if (enabled) prepare();
+      else stop();
+      try { localStorage.setItem(key, enabled ? "on" : "off"); } catch (_) {}
+      render();
+    });
+  });
+  document.addEventListener("visibilitychange", function() {
+    if (document.hidden) stop();
+    else if (context && enabled) prepare();
+  });
+  render();
+  return { prepare: prepare, play: play, render: render };
+}
+
+function playPickingResult(dispatchMode, accepted) {
+  if (accepted === false) return pickingAudio.play("error");
+  if (accepted !== true) return;
+  if (dispatchMode) return pickingAudio.play("dispatch");
+  var dispatch = finishedShipmentDispatch();
+  pickingAudio.play(dispatch && ["ready", "shipped"].includes(dispatch.status) ? "complete" : "match");
+}
+
+async function readPickingInput(event) {
+  pickingAudio.prepare();
+  var dispatchMode = event.currentTarget.id === "btn-finished-shipment-load-dispatch" ||
+    event.currentTarget.id === "finished-shipment-dispatch-input";
+  var session = finishedShipmentCameraSession;
+  var picking = dispatchMode || finishedShipmentAwaitingInstruction || !!finishedShipmentDispatch();
+  var accepted = dispatchMode ? await loadFinishedShipmentDispatch() : await addFinishedShipmentSerial();
+  if (picking && session === finishedShipmentCameraSession) playPickingResult(dispatchMode, accepted);
+}
+
 function setFinishedShipmentCameraStatus(key) {
   var status = document.getElementById("finished-shipment-camera-status");
   if (!status) return;
@@ -42146,6 +42251,7 @@ async function applyFinishedShipmentCameraResult(rawValue, target, session) {
     // The serial can still be in view when the camera returns to instruction mode.
     status.removeAttribute("data-i18n");
     status.textContent = t("finished_shipping_camera_invalid_dispatch");
+    if (!/^M[0-9]{4}-[0-9]{7}$/.test(value)) pickingAudio.play("error");
     return;
   }
   feedback.hidden = false;
@@ -42168,6 +42274,7 @@ async function applyFinishedShipmentCameraResult(rawValue, target, session) {
   status.textContent = message.textContent;
   feedback.dataset.state = accepted ? "ok" : "error";
   feedback.textContent = (accepted ? t(dispatchMode ? "finished_shipping_read_ok" : "finished_shipping_picking_ok") : "NG") + " · " + value;
+  playPickingResult(dispatchMode, accepted);
   if (navigator.vibrate) navigator.vibrate(accepted ? 100 : [120, 80, 120]);
   setFinishedShipmentCameraTarget(finishedShipmentAwaitingInstruction || !finishedShipmentDispatch() ? "dispatch" : "serial");
 }
@@ -42284,6 +42391,7 @@ function setFinishedShipmentCameraTarget(target) {
 
 async function openFinishedShipmentCamera(target) {
   if (target !== "dispatch" && target !== "serial") return;
+  pickingAudio.prepare();
   closeFinishedShipmentCamera();
   finishedShipmentCameraTarget = target;
   var session = ++finishedShipmentCameraSession;
@@ -42356,7 +42464,7 @@ function rejectSerialInFinishedShipmentDispatchInput(input) {
 async function loadFinishedShipmentDispatch() {
   if (!canManageFinishedProductShipping() || !canManageSalesOrders() || finishedShipmentSaving) return;
   var input = document.getElementById("finished-shipment-dispatch-input");
-  if (rejectSerialInFinishedShipmentDispatchInput(input)) return;
+  if (rejectSerialInFinishedShipmentDispatchInput(input)) return false;
   var dispatchNumber = normalizeFinishedShipmentSerial(input ? input.value : "");
   var sequence = ++finishedShipmentLoadSequence;
   finishedShipmentAwaitingInstruction = true;
@@ -42368,7 +42476,7 @@ async function loadFinishedShipmentDispatch() {
     closeFinishedShipmentCandidates();
     setFinishedShipmentMessage("finished-shipment-dispatch-message", t("finished_shipping_camera_invalid_dispatch"), true);
     if (input) input.select();
-    return;
+    return false;
   }
   finishedShipmentLoading = true;
   var result;
@@ -42384,7 +42492,7 @@ async function loadFinishedShipmentDispatch() {
     closeFinishedShipmentCandidates();
     setFinishedShipmentMessage("finished-shipment-dispatch-message", (result.error && result.error.message) || t("finished_shipping_instruction_missing"), true);
     if (input) input.select();
-    return;
+    return false;
   }
   var order = Array.isArray(result.data) ? (result.data[0] || null) : result.data;
   var previous = finishedShipmentDispatch();
@@ -65436,12 +65544,13 @@ document.getElementById("finished-label-variant-kind").addEventListener("change"
 ["btn-finished-shipment-add-serial","btn-finished-shipment-save","btn-finished-shipment-mobile-save","btn-finished-shipment-reload","btn-finished-shipment-clear"].forEach(function(id) {
   var el = document.getElementById(id);
   if (!el) return;
-  if (id === "btn-finished-shipment-add-serial") el.addEventListener("click", addFinishedShipmentSerial);
+  if (id === "btn-finished-shipment-add-serial") el.addEventListener("click", readPickingInput);
   else if (id === "btn-finished-shipment-save" || id === "btn-finished-shipment-mobile-save") el.addEventListener("click", saveFinishedProductShipment);
   else if (id === "btn-finished-shipment-reload") el.addEventListener("click", reloadFinishedShipmentWorkspace);
   else el.addEventListener("click", clearFinishedShipmentUnits);
 });
-document.getElementById("btn-finished-shipment-load-dispatch").addEventListener("click", loadFinishedShipmentDispatch);
+var pickingAudio = createPickingAudio();
+document.getElementById("btn-finished-shipment-load-dispatch").addEventListener("click", readPickingInput);
 document.getElementById("btn-finished-shipment-dispatch-camera").addEventListener("click", function() {
   openFinishedShipmentCamera("dispatch");
 });
@@ -65458,7 +65567,11 @@ document.getElementById("finished-shipment-camera-overlay").addEventListener("cl
   if (e.target === this) closeFinishedShipmentCamera();
 });
 document.getElementById("finished-shipment-dispatch-input").addEventListener("input", function(e) {
-  if (rejectSerialInFinishedShipmentDispatchInput(e.target)) e.target.dataset.serialScanRejected = "true";
+  if (rejectSerialInFinishedShipmentDispatchInput(e.target)) {
+    e.target.dataset.serialScanRejected = "true";
+    pickingAudio.prepare();
+    pickingAudio.play("error");
+  }
   else delete e.target.dataset.serialScanRejected;
 });
 document.getElementById("finished-shipment-dispatch-input").addEventListener("keydown", function(e) {
@@ -65468,7 +65581,7 @@ document.getElementById("finished-shipment-dispatch-input").addEventListener("ke
     delete e.target.dataset.serialScanRejected;
     return;
   }
-  loadFinishedShipmentDispatch();
+  readPickingInput(e);
 });
 document.getElementById("btn-finished-shipment-candidate-close").addEventListener("click", closeFinishedShipmentCandidates);
 document.getElementById("btn-finished-shipment-candidate-reload").addEventListener("click", loadFinishedShipmentCandidates);
@@ -65480,7 +65593,7 @@ document.getElementById("finished-shipment-candidate-search").addEventListener("
 document.getElementById("finished-shipment-serial-input").addEventListener("keydown", function(e) {
   if (e.key !== "Enter") return;
   e.preventDefault();
-  addFinishedShipmentSerial();
+  readPickingInput(e);
 });
 document.getElementById("btn-finished-warranty-settings").addEventListener("click", openFinishedWarrantyPolicySettings);
 document.getElementById("finished-warranty-policy-close").addEventListener("click", closeFinishedWarrantyPolicySettings);
