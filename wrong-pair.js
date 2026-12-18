@@ -43,7 +43,11 @@
     status.textContent = "";
     document.getElementById("pair-title").textContent = title;
   }
-  function label(p) { return p.genuine_part_number + " × " + p.manufacturer_part_number; }
+  function category(p) {
+    const code = (p.category_code || "").trim().toLowerCase();
+    return code === "starter" ? "スタータ" : code === "alternator" ? "オルタネータ" : code;
+  }
+  function label(p) { return (category(p) ? category(p) + "　" : "") + p.genuine_part_number + " × " + p.manufacturer_part_number; }
   function paginate(text, n, next, show) {
     const controls = row();
     button("前へ", () => show(n - 1), controls).disabled = !n;
@@ -74,7 +78,7 @@
         page("処理結果の確認");
         element("p", "完了を確認できません。再送せず、履歴と商品を確認してください。");
         button("履歴を確認", () => historyPage("", 0));
-      } else status.textContent = "照合できません。権限と商品のメーカー・分類・品番を確認してください。";
+      } else status.textContent = "照合できません。権限とメーカーを確認してください。分類が違う場合は純正品番とメーカー品番の一致が必要です。";
       return;
     }
     done(result.data);
@@ -111,7 +115,8 @@
     const ack = element("label", "");
     const check = element("input", "", ack);
     check.type = "checkbox";
-    ack.append(action === "retire" ? "履歴と構成部品を元に残し、新規利用と再登録を止めます" :
+    ack.append(action === "retire" && args.confirm_categories ? "分類の違いを確認し、削除側だけの新規利用と再登録を止めます" :
+      action === "retire" ? "履歴と構成部品を元に残し、新規利用と再登録を止めます" :
       action === "restore" ? "この商品の利用と再登録を再開します" : "商品は戻さず、再登録のみ許可します");
     const controls = row();
     button("戻る", back, controls);
@@ -121,7 +126,8 @@
     }, controls, true);
   }
   function review(p, args, back) {
-    page("誤登録削除の確認");
+    const different = Boolean(p.target.category_code) && category(p.item) !== category(p.target);
+    page(different ? "誤登録削除の確認（分類違い）" : "誤登録削除の確認");
     const text = "削除 " + args.id + "　" + label(p.item) + "（" + (p.item.gltek_part_number || "未採番") + "）";
     element("p", text);
     const target = "正しい商品 " + args.target + "　" + label(p.target);
@@ -147,7 +153,7 @@
       return;
     }
     button("次へ", () => confirmAction("retire","誤登録削除",text+" ／ "+target,
-      {...args,fingerprint:p.fingerprint,request:crypto.randomUUID()}, () => review(p,args,back)),controls);
+      {...args,confirm_categories:different,fingerprint:p.fingerprint,request:crypto.randomUUID()}, () => review(p,args,back)),controls);
   }
   function search(q="",i=0,rows) {
     page("正しい商品を選択");
@@ -162,7 +168,7 @@
     if (!rows) return;
     if (!rows.length) { status.textContent="該当商品がありません。"; return; }
     const p = rows[0];
-    element("p",p.manufacturer+"　"+p.category_code+"　ID "+p.dkd_shohin_id+"　"+(p.gltek_part_number||""));
+    element("p",p.manufacturer+"　ID "+p.dkd_shohin_id+"　"+(p.gltek_part_number||""));
     element("p",label(p));
     paginate((i+1)+"件目",i,rows.length>1,find);
     if (Number(p.dkd_shohin_id)!==session.id) button("この商品と照合",()=>{
