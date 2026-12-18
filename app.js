@@ -9580,7 +9580,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1468";
+var APP_VERSION       = "v1.1.1469";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -12147,6 +12147,13 @@ function restoreScreenTabContext(state) {
   rakutenActiveTarget = state.rakutenActiveTarget;
 }
 function resumeScreenTab(id) {
+  if (id === "finished-product-shipping") {
+    showPickingResults(false);
+    pickingView = "today";
+    pickingIndex = 0;
+    var historyPanel = document.getElementById("finished-shipment-history");
+    if (historyPanel && historyPanel.querySelector(".pick-nav")) renderFinishedShipmentHistory();
+  }
   if (id === "api-settings" || id === "rakuten-price") relocateRakutenSections(id === "api-settings" ? "api" : "price");
   if (id === "search") configureCustomerSearchShell();
 }
@@ -42452,7 +42459,7 @@ async function enterFinishedProductShipping(options) {
   pickingView = "today";
   pickingIndex = 0;
   showScreen("finished-product-shipping");
-  showPickingResults(!options.order);
+  showPickingResults(false);
   document.querySelectorAll("[data-picking-panel]").forEach(function(button) {
     button.onclick = function() {
       var results = button.dataset.pickingPanel === "results";
