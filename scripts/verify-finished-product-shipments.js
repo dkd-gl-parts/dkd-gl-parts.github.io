@@ -276,7 +276,7 @@ assert(functionSource("resumeFinishedShipmentHistory").includes("loadFinishedShi
 assert(app.includes('finished_shipping_register: "出荷を確定して在庫を減らす"'), "final shipment action must clearly state that stock is deducted");
 assert(css.includes(".finished-shipment-picking-stock"), "picking stock breakdown styles are missing");
 
-assert(app.includes('document.getElementById("btn-finished-shipment-load-dispatch").addEventListener("click", loadFinishedShipmentDispatch)'), "dispatch load button is not bound");
+assert(app.includes('document.getElementById("btn-finished-shipment-load-dispatch").addEventListener("click", readPickingInput)') && functionSource("readPickingInput").includes("await loadFinishedShipmentDispatch()"), "dispatch load button is not bound");
 assert(app.includes('document.getElementById("btn-finished-shipment-camera-scan").addEventListener("click"'), "dispatch camera button is not bound");
 assert(app.includes('document.getElementById("finished-shipment-camera-warranty").addEventListener("click"'), "serial camera button is not bound");
 assert(app.includes('id === "btn-finished-shipment-save" || id === "btn-finished-shipment-mobile-save"'), "mobile shipment confirmation button is not bound");

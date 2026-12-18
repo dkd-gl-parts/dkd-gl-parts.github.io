@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=43#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=44#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=43#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=44#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -973,7 +973,7 @@ async function verifyContinuousPicking(browser, output) {
   const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const screen = html.match(/<div id="screen-finished-product-shipping"[\s\S]*?\n<\/div>/)[0];
-  const names = new Set(["openFinishedShipmentCamera", "closeFinishedShipmentCamera", "stopFinishedShipmentCameraStream", "finishedShipmentCameraErrorKey", "setFinishedShipmentCameraStatus", "loadFinishedShipmentCameraLibrary", "startFinishedShipmentCameraCropScan", "finishedShipmentCameraCropRect", "improveFinishedShipmentCameraFocus", "rejectFinishedShipmentPick", "applyFinishedShipmentCameraResult", "setFinishedShipmentCameraTarget", "focusFinishedShipmentScanner", "rejectSerialInFinishedShipmentDispatchInput", "setFinishedShipmentDispatchLoadVisible", "loadFinishedShipmentDispatch", "assignFinishedShipmentSerial", "addFinishedShipmentSerial", "normalizeFinishedShipmentSerial"]);
+  const names = new Set(["readPickingInput", "playPickingResult", "openFinishedShipmentCamera", "closeFinishedShipmentCamera", "stopFinishedShipmentCameraStream", "finishedShipmentCameraErrorKey", "setFinishedShipmentCameraStatus", "loadFinishedShipmentCameraLibrary", "startFinishedShipmentCameraCropScan", "finishedShipmentCameraCropRect", "improveFinishedShipmentCameraFocus", "rejectFinishedShipmentPick", "applyFinishedShipmentCameraResult", "setFinishedShipmentCameraTarget", "focusFinishedShipmentScanner", "rejectSerialInFinishedShipmentDispatchInput", "setFinishedShipmentDispatchLoadVisible", "loadFinishedShipmentDispatch", "assignFinishedShipmentSerial", "addFinishedShipmentSerial", "normalizeFinishedShipmentSerial"]);
   const source = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && names.has(n.id.name)).map(n => app.slice(n.start,n.end));
   assert.equal(source.length, names.size);
   const bindings = app.match(/document.getElementById\("finished-shipment-(?:dispatch|serial)-input"\).addEventListener\("(?:keydown|input)", function\(e\) \{[\s\S]*?\n\}\);/g);
@@ -987,6 +987,7 @@ async function verifyContinuousPicking(browser, output) {
         document.querySelector(".screen").classList.add("active");
         const orders = ["D0000000001","D0000000002","D0000000003"].map(id => ({id, dispatch_number:id, status:"preparing"}));
         Object.assign(window, {
+          sounds:[], pickingAudio:{prepare(){},play(kind){window.sounds.push(kind);}},
           current:orders[0], finishedShipmentAwaitingInstruction:false, finishedShipmentCameraSession:1, finishedShipmentLoadSequence:0, finishedShipmentLoading:false, finishedShipmentSaving:false,
           finishedShipmentCandidateOrderItemId:null, assigned:[], normalizeAsciiWidth:String,
           t:key=>({finished_shipping_read_ok:"出荷指示書 読込OK",finished_shipping_picking_ok:"照合OK"}[key] || key),
@@ -1023,6 +1024,7 @@ async function verifyContinuousPicking(browser, output) {
       await waitFocus("finished-shipment-dispatch-input");
       assert.equal(await page.locator("#finished-shipment-dispatch-input").inputValue(), "D0000000001");
       assert.equal(await page.evaluate(()=>current.dispatch_number), "D0000000001");
+      assert.deepEqual(await page.evaluate(()=>sounds.splice(0)),["error","dispatch","complete","error"]);
       const cameraScan = value => page.evaluate(async code => {
         await applyFinishedShipmentCameraResult(code, finishedShipmentCameraTarget, 1);
         return finishedShipmentCameraTarget;
@@ -1043,6 +1045,17 @@ async function verifyContinuousPicking(browser, output) {
         assert.equal(await page.evaluate(()=>current.dispatch_number), "D0000000002");
         assert.equal(await page.locator("#finished-shipment-camera-feedback").getAttribute("data-state"), "ok");
       }
+      assert.deepEqual(await page.evaluate(()=>sounds.splice(0)),["dispatch","error","dispatch","complete"]);
+      assert.deepEqual(await page.evaluate(()=>{
+        const previous=current.status;
+        current.status="preparing";
+        playPickingResult(false,true);
+        current.status="shipped";
+        playPickingResult(false,true);
+        current.status=previous;
+        playPickingResult(false,undefined);
+        return sounds.splice(0);
+      }),["match","complete"]);
       assert.deepEqual(await page.evaluate(()=>assigned),[["D0000000001","M2026-0000001"],["D0000000002","M2026-0000002"]]);
       assert.equal(await page.locator("#finished-shipment-dispatch-input").inputValue(),"D0000000002");
       if (width === 390) {
