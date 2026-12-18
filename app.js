@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1477";
+var APP_VERSION       = "v1.1.1478";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -43184,7 +43184,7 @@ function renderFinishedShipmentHistory() {
   var page = rows.slice(pickingIndex, pickingIndex + 1);
   var nav = ["today", "past", "ship"].concat(groups.other.length ? ["other"] : []).map(function(key) {
     return "<button type='button' data-pick-view='" + key + "' aria-pressed='" + (key === pickingView) + "'>" +
-      esc(t("pick_" + key)) + " <b>" + groups[key].length + "</b></button>";
+      esc(t("pick_" + key)) + "</button>";
   }).join("");
   var pickingHtml = (pickingView === "ship" ? [] : page).map(function(row) {
     var status = finishedShipmentPickingHistoryStatus(row);

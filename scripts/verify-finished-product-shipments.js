@@ -346,6 +346,10 @@ vm.runInNewContext(["pickingTime", "pickingPeriod", "pickingField", "finishedShi
 for (const view of ["today", "past"]) {
   pickingPreview.pickingView = view;
   pickingPreview.renderFinishedShipmentHistory();
+  for (const tab of ["today", "past", "ship"]) {
+    assert(pickingPanel.innerHTML.includes(`data-pick-view='${tab}' aria-pressed='${tab === view}'>pick_${tab}</button>`),
+      "Show only the translated tab label and retain selection for " + tab);
+  }
   const card = pickingPanel.innerHTML.split("<article")[1];
   assert(card && card.startsWith(" class='finished-shipment-history-row finished-shipment-picking-row'>" +
     pickingPreview.pickingField("dispatch", "D0000000001") + pickingPreview.pickingField("part", "G0102-10002")), "Dispatch and part must lead the " + view + " picking card");

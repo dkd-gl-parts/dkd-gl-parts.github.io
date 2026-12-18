@@ -13287,7 +13287,6 @@ html[data-product-3d-paused] :is(
   font-family:inherit; line-height:1.25; font-size:16px; font-weight:700; min-height:44px; padding:4px; cursor:pointer;
 }
 .pick-nav button, .pick-panels button { flex:1 1 auto; }
-.pick-nav b { font-variant-numeric:tabular-nums; }
 .pick-nav [aria-pressed=true], .pick-panels [aria-pressed=true] { color:white; background:#174d89; border-color:#174d89; }
 .pick-pager button { min-width:24%; }
 .pick-pager button:disabled { color:#667587; background:white; border-color:#ddd; }
