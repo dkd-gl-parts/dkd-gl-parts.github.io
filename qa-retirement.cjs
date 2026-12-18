@@ -14,7 +14,7 @@ const fs = require("fs"), assert = require("assert/strict");
  assert.ok(sync.includes('pair-batch'));
  await p.route('https://test.invalid/',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="ja"><meta charset="utf-8"><body><button id="pair-retire">retire</button><div id="part-form-overlay"></div>'+panel+''+html.match(/<dialog id="pair-dialog"[\s\S]*?<\/dialog>/)[0]+'</body></html>'}));
  await p.goto('https://test.invalid/');
- await p.addStyleTag({path:'styles.css'});await p.addStyleTag({content:'@font-face{font-family:jp;src:url(data:font/woff2;base64,'+fs.readFileSync("node_modules/@fontsource/noto-sans-jp/files/noto-sans-jp-japanese-400-normal.woff2").toString("base64")+")} #pair-dialog, #pair-dialog *{font-family:jp, sans-serif!important}"});await p.evaluate(()=>document.fonts.load('14px jp'));
+ await p.addStyleTag({path:'styles.css'});await p.addStyleTag({content:'@font-face{font-family:jp;src:url(data:font/woff2;base64,'+fs.readFileSync("node_modules/@fontsource/noto-sans-jp/files/noto-sans-jp-japanese-400-normal.woff2").toString("base64")+")} #screen-parts-mgmt, #screen-parts-mgmt *, #pair-dialog, #pair-dialog *{font-family:jp, sans-serif!important}"});await p.evaluate(()=>document.fonts.load('14px jp'));
  await p.evaluate(()=>{
  const product={dkd_shohin_id:88,genuine_part_number:"TEST12345678901234567890",manufacturer_part_number:"SAMPLE1234567890123456",manufacturer:"TEST",category_code:"starter",gltek_part_number:"SAMPLE-001"};
  Object.assign(window,{currentUser:{},userProfile:{},canDeleteUnusedCoreProduct:()=>true,isBusinessInspectionProfile:()=>window.deny,unusedProductDeletionState:{context:"management",productId:77},unusedProductDeletionScopeValid:()=>true,unusedProductDeletionBusy:()=>false,allProducts:[],productionRows:[],partsMgmtData:[],resetUnusedProductDeletion:()=>{},calls:0,currentProduct:{},sb:{rpc:async(_,x)=>{
@@ -51,6 +51,8 @@ const fs = require("fs"), assert = require("assert/strict");
  }
  assert.ok(await p.locator('.parts-mgmt-actions').evaluate(d=>d.scrollWidth<=d.clientWidth&&d.scrollHeight<=d.clientHeight));
  await p.screenshot({path:'screens/'+width+'-entry.png'});
+ await p.evaluate(()=>{document.getElementById('parts-mgmt-create-panel').hidden=false;document.getElementById('parts-mgmt-create-panel').style.display='';});
+ await p.screenshot({path:'screens/'+width+'-admin.png'});
  await p.evaluate(()=>window.noRows=true);
  await p.locator('#pair-history').click();await check('empty');await p.locator('#pair-close').click();
  await p.evaluate(()=>window.histFail=true);await p.locator('#pair-history').click();await check('failure');await p.locator('#pair-close').click();
