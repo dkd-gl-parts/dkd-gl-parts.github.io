@@ -350,3 +350,7 @@ for (const view of ["today", "past"]) {
   assert(card && card.startsWith(" class='finished-shipment-history-row finished-shipment-picking-row'>" +
     pickingPreview.pickingField("dispatch", "D0000000001") + pickingPreview.pickingField("part", "G0102-10002")), "Dispatch and part must lead the " + view + " picking card");
 }
+
+assert(css.includes(".pick-dispatch strong, .pick-part strong { font-size:24px; }") &&
+  !/\.pick-field\.long-part strong\s*\{[^}]*font-size/.test(css),
+  "Use the same readable type size for dispatch and part numbers, including long parts");
