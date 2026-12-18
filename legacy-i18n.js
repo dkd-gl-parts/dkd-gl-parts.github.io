@@ -2,6 +2,14 @@
 // Runtime translation is local; this file makes no external requests.
 var DCATS_LEGACY_UI_TRANSLATIONS = {
   "en": {
+    "DKS移行と誤登録削除": "Transfer DKS and retire",
+    "構成は各18件。異なる本体・フロントブラケット・ヨークを含め、双方の構成とGLTEK品番を保持します。": "18 rows each. Keep both BOMs and GLTEK numbers. Assembly, front bracket and yoke differ.",
+    "在庫・受注または重複を確認してください。": "Check stock, orders or duplicates.",
+    "移行先を確認し、移行元だけを利用停止します": "I verified the destination. Disable only the source.",
+    "移行して誤登録削除": "Transfer and retire",
+    "DKS移行と誤登録削除が完了しました": "DKS transferred and source retired",
+    "DKS移行と誤登録削除は未成立です": "Transfer and retirement failed",
+    "メーカー品番の誤登録": "Incorrect manufacturer number",
     "DKS重複7件を統合": "Merge 7 DKS pairs",
     "DKS重複7件を照合中": "Checking 7 DKS pairs",
     "7件は統合済みです": "7 pairs already merged",
@@ -4499,6 +4507,14 @@ var DCATS_LEGACY_UI_TRANSLATIONS = {
     "回收率": "Recovery rate"
   },
   "zh": {
+    "DKS移行と誤登録削除": "转移DKS并停用误登商品",
+    "構成は各18件。異なる本体・フロントブラケット・ヨークを含め、双方の構成とGLTEK品番を保持します。": "各18项。保留双方的构成和GLTEK品号。总成、前支架和磁轭不同。",
+    "在庫・受注または重複を確認してください。": "请检查库存、订单或重复商品。",
+    "移行先を確認し、移行元だけを利用停止します": "已确认目标，仅停用来源商品",
+    "移行して誤登録削除": "转移并停用",
+    "DKS移行と誤登録削除が完了しました": "DKS转移及停用完成",
+    "DKS移行と誤登録削除は未成立です": "转移及停用未生效",
+    "メーカー品番の誤登録": "制造商品号误登",
     "DKS重複7件を統合": "合并7组DKS重复商品",
     "DKS重複7件を照合中": "正在核对7组DKS商品",
     "7件は統合済みです": "7组已合并",

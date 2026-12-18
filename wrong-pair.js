@@ -105,6 +105,10 @@
         element("p",why+"（"+code+"）");
         element("p","今回の統合は0件です。");
         button("履歴を確認",()=>historyPage());
+      } else if (args.confirm_dks1554 && ["42501","P0001","55P03","57014","23505","23503","P0002","40001","40P01"].includes(code)) {
+        page("DKS移行と誤登録削除は未成立です");
+        element("p","商品・権限・使用状況を再確認してください。"+"（"+code+"）");
+        button("履歴を確認",()=>historyPage(String(args.id),0));
       } else if (write) {
         if (action==="merge_dks7") batchEvent("unknown");
         page("処理結果の確認");
@@ -125,9 +129,9 @@
     }
     done(result.data);
   }
-  function complete(data) {
+  function complete(data,transferred) {
     const s = session;
-    page(data.status === "restore" ? "復元しました" : data.status === "release" ? "再登録禁止を解除しました" : "誤登録削除しました");
+    page(transferred ? "DKS移行と誤登録削除が完了しました" : data.status === "restore" ? "復元しました" : data.status === "release" ? "再登録禁止を解除しました" : "誤登録削除しました");
     element("p", "商品ID " + data.id + "　履歴に記録しました。");
     if (data.status === "retire") {
       const keep = p => Number(productDkdId(p)) !== s.id;
@@ -153,21 +157,38 @@
   function confirmAction(action, title, detail, args, back) {
     page(title);
     element("p", detail);
-    const why = field("理由（必須）", "", 500);
+    const why = field("理由（必須）", args.confirm_dks1554 ? "メーカー品番の誤登録" : "", 500);
     const ack = element("label", "");
     const check = element("input", "", ack);
     check.type = "checkbox";
-    ack.append(action === "retire" && args.confirm_categories ? "分類の違いを確認し、削除側だけの新規利用と再登録を止めます" :
+    ack.append(args.confirm_dks1554 ? "移行先を確認し、移行元だけを利用停止します" : action === "retire" && args.confirm_categories ? "分類の違いを確認し、削除側だけの新規利用と再登録を止めます" :
       action === "retire" ? "履歴と構成部品を元に残し、新規利用と再登録を止めます" :
       action === "restore" ? "この商品の利用と再登録を再開します" : "商品は戻さず、再登録のみ許可します");
     const controls = row();
     button("戻る", back, controls);
-    button(title, () => {
+    button(args.confirm_dks1554 ? "移行して誤登録削除" : title, () => {
       if (!why.value.trim() || !check.checked) { status.textContent = "理由を入力し、確認欄にチェックしてください。"; return; }
-      call(action, {...args, reason:why.value.trim(), ack:true}, complete, true);
+      call(action, {...args, reason:why.value.trim(), ack:true}, data=>complete(data,args.confirm_dks1554), true);
     }, controls, true);
   }
   function review(p, args, back) {
+    if (p.kind==="dks1554") {
+      page("DKS移行と誤登録削除");
+      element("p", "削除 " + args.id + "　" + p.item.manufacturer_part_number + "　" + p.item.gltek_part_number);
+      element("p", "残す " + args.target + "　" + p.target.manufacturer_part_number + "　" + p.target.gltek_part_number);
+      element("p", "スタータ　" + p.target.genuine_part_number);
+      element("p","構成は各18件。異なる本体・フロントブラケット・ヨークを含め、双方の構成とGLTEK品番を保持します。");
+      const actions=row();
+      button("選び直す",back,actions);
+      if (p.occupied || p.conflict) {
+        status.textContent="在庫・受注または重複を確認してください。";
+        return;
+      }
+      button("次へ",()=>confirmAction("retire","DKS移行と誤登録削除",
+        "DKS 1554・旧商品・登録元2件を "+args.id+" → "+args.target+" に移します。価格は移しません。単独復元はできません。",
+        {...args,confirm_dks1554:true,fingerprint:p.fingerprint,request:newRequestId()},()=>review(p,args,back)),actions);
+      return;
+    }
     const different = Boolean(p.target.category_code) && category(p.item) !== category(p.target);
     page(different ? "誤登録削除の確認（分類違い）" : "誤登録削除の確認");
     const text = "削除 " + args.id + "　" + label(p.item) + "（" + (p.item.gltek_part_number || "未採番") + "）";
@@ -300,11 +321,11 @@
       if (!data.length) { status.textContent="該当する履歴はありません。"; return; }
       const h=data[0], text="ID "+h.item_id+"　"+label(h.item);
       session.id=Number(h.item_id);
-      element("p",text+"　"+(h.kind==="dks7"?"統合済 → "+h.destination:h.restored_at?"復元済":h.released_at?"再登録可":"利用停止中"));
+      element("p",text+"　"+((h.kind==="dks7" || h.kind==="dks1554")?"統合済 → "+h.destination:h.restored_at?"復元済":h.released_at?"再登録可":"利用停止中"));
       const back=()=>historyPage(q,i);
       const actions=row();
       button("詳細",()=>{
-        const entries=[[h.retired_at,h.actor,h.reason,h.kind==="dks7"?"統合":"削除"],[h.released_at,h.released_by,h.release_reason,"禁止解除"],[h.restored_at,h.restored_by,h.restore_reason,"復元"]]
+        const entries=[[h.retired_at,h.actor,h.reason,(h.kind==="dks7" || h.kind==="dks1554")?"統合":"削除"],[h.released_at,h.released_by,h.release_reason,"禁止解除"],[h.restored_at,h.restored_by,h.restore_reason,"復元"]]
           .filter(e=>e[0]).flatMap(([date,actor,reason,title])=>Array.from(reason).reduce((a,c,j)=>{
             if(j%60===0)a.push([title,date,actor,""]); a[a.length-1][3]+=c; return a;
           },[]));
@@ -319,7 +340,7 @@
         }
         show(0);
       },actions);
-      if (!h.restored_at && h.kind!=="dks7") {
+      if (!h.restored_at && h.kind!=="dks7" && h.kind!=="dks1554") {
         button("復元",()=>confirmAction("restore","復元",text,{request:h.request_id},back),actions);
         if (!h.released_at) button("禁止解除",()=>confirmAction("release","再登録禁止を解除",text,{request:h.request_id},back),actions);
       }
