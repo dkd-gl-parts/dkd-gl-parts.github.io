@@ -1,7 +1,7 @@
 name: Isolated retirement browser checks
 on:
   push:
-    branches: ['codex/codex/retirement-33-20261218-qa']
+    branches: ['codex/retirement-33-20261218-qa']
 permissions:
   contents: read
 jobs:
