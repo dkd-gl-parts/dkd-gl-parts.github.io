@@ -13300,7 +13300,8 @@ html[data-product-3d-paused] :is(
 .pick-field { display:grid; grid-template-columns:4.6em 1fr; gap:4px; align-items:baseline; padding:3px 0; }
 .pick-field span { color:#455970; font-size:15px; }
 .pick-field strong { color:#152941; font-size:19px; font-variant-numeric:tabular-nums; }
-.pick-dispatch strong, .pick-part strong { font-size:24px; }
+.pick-dispatch strong, .pick-part strong { font-size:24px; line-height:1.5; }
+.pick-field:is(.pick-dispatch,.pick-part) { padding-block:0; }
 .pick-part strong { color:#0d4881; }
 .pick-compatible { font-weight:bold; color:#834400; }
 .pick-customer { margin:4px 0; font-weight:600; }
