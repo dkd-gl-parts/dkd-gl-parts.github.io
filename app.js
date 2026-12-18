@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1476";
+var APP_VERSION       = "v1.1.1477";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -43079,7 +43079,7 @@ window.addEventListener("pageshow", updatePickingDay);
 setInterval(updatePickingDay, 15000);
 
 function pickingField(key, value) {
-  return "<div class='pick-field" + (key === "part" && String(value).length > 15 ? " long-part" : "") + "'><span>" + esc(t("pick_" + key)) + "</span><strong>" + esc(value || "-") + "</strong></div>";
+  return "<div class='pick-field pick-" + key + (key === "part" && String(value).length > 15 ? " long-part" : "") + "'><span>" + esc(t("pick_" + key)) + "</span><strong>" + esc(value || "-") + "</strong></div>";
 }
 
 async function loadFinishedShipmentHistory() {
@@ -43201,9 +43201,10 @@ function renderFinishedShipmentHistory() {
       : "";
     var canResume = row.assignment_status === "assigned" && ["preparing", "ready"].indexOf(row.dispatch_status) >= 0;
     return "<article class='finished-shipment-history-row finished-shipment-picking-row'>" +
+      pickingField("dispatch", row.dispatch_number) +
+      pickingField("part", actualPart) + compatible +
       "<div class='pick-state'><span class='finished-shipment-status " + status.className + "'>" + esc(t(status.key)) + "</span><time>" + esc(assignedAt) + "</time></div>" +
-      pickingField("part", actualPart) + compatible + pickingField("serial", row.manufacturing_serial) +
-      pickingField("dispatch", row.dispatch_number) + pickingField("order", row.order_number) +
+      pickingField("serial", row.manufacturing_serial) + pickingField("order", row.order_number) +
       "<div class='pick-customer'>" + esc(row.customer_name || "") + "</div>" +
       (row.assignment_status !== "released" ? "<details><summary>" + esc(t(stockHtml ? "pick_detail" : "pick_ops")) + "</summary>" + stockHtml + "<div class='finished-shipment-history-actions'>" +
         (canResume ? "<button type='button' class='btn-sm-edit production-action-secondary' data-finished-shipment-resume='" + esc(row.dispatch_number) + "'>" + esc(t("finished_shipping_resume")) + "</button>" : "") +

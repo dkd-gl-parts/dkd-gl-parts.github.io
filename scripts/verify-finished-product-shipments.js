@@ -330,3 +330,23 @@ for (const [stamp, group] of [
   ["2027-01-01T23:59:59+09:00", "today"], ["2027-01-01T15:00:00Z", "other"],
   [null, "other"], ["bad", "other"]
 ]) assert(pickingCalendar.pickingPeriod(stamp, "2027-01-01") === group, "JST picking period: " + stamp);
+
+const pickingPanel = { querySelectorAll: () => [], querySelector: () => null };
+const pickingPreview = {
+  document: { getElementById: () => pickingPanel },
+  t: key => key, esc: String, salesOrderTokyoToday: () => "2027-01-01",
+  finishedShipmentHistoryRows: [], finishedShipmentHistoryError: "", pickingIndex: 0,
+  finishedShipmentPickingHistoryRows: ["2027-01-01", "2026-12-31"].map(day => ({
+    assigned_at: day + "T09:00:00+09:00", dispatch_number: "D0000000001",
+    actual_part_number: "G0102-10002", assignment_status: "shipped"
+  }))
+};
+vm.runInNewContext(["pickingTime", "pickingPeriod", "pickingField", "finishedShipmentPickingHistoryStatus",
+  "renderFinishedShipmentHistory"].map(name => functionSource(name)).join("\n"), pickingPreview);
+for (const view of ["today", "past"]) {
+  pickingPreview.pickingView = view;
+  pickingPreview.renderFinishedShipmentHistory();
+  const card = pickingPanel.innerHTML.split("<article")[1];
+  assert(card && card.startsWith(" class='finished-shipment-history-row finished-shipment-picking-row'>" +
+    pickingPreview.pickingField("dispatch", "D0000000001") + pickingPreview.pickingField("part", "G0102-10002")), "Dispatch and part must lead the " + view + " picking card");
+}
