@@ -1,0 +1,24 @@
+name: Picking label verification
+on:
+  push:
+    branches: [codex/qa-pick-labels-20261218]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir screens
+          node scripts/verify-finished-product-shipments.js
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          node check-tabs.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tabs
+          path: screens
+          retention-days: 1
