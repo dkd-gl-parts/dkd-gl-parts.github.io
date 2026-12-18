@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1475";
+var APP_VERSION       = "v1.1.1476";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -33183,10 +33183,8 @@ async function loadPartsMgmt() {
 
 function syncProductRetirementControls() {
   var allowed = canDeleteUnusedCoreProduct() && !isBusinessInspectionProfile(userProfile);
-  ["pair-history","pair-batch"].forEach(function(id) {
-    var control = document.getElementById(id);
-    if (control) control.hidden = !allowed;
-  });
+  var control = document.getElementById("pair-history");
+  if (control) control.hidden = !allowed;
 }
 function renderPartsMgmt() {
   syncProductRetirementControls();

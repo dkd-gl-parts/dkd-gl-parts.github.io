@@ -60,14 +60,6 @@
     element("p",write ? "結果を表示できません。再送せず、管理者が削除履歴を確認してください。" :
       "未実行です。閉じて、管理者のログイン状態と権限を確認してください。");
   }
-  function batchEvent(stage) {
-    if (typeof logUserActivity !== "function") return;
-    try {
-      void Promise.resolve(logUserActivity("detail_open",{
-        screen:"parts-mgmt",action:"dks_merge_"+stage
-      })).catch(()=>{});
-    } catch (_) { /* Logging must not interrupt confirmation. */ }
-  }
   function newRequestId() {
     if (typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
     const bytes=window.crypto.getRandomValues(new Uint8Array(16));
@@ -93,32 +85,17 @@
     if (!valid(s)) { expired(write); return; }
     status.textContent = "";
     if (!result || result.error || !result.data || (write &&
-        (result.data.status !== action || (action === "merge_dks7" ? result.data.count!==7 || result.data.request!==args.request : Number(result.data.id) !== s.id) ||
+        (result.data.status !== action || Number(result.data.id) !== s.id ||
         (action === "retire" && result.data.request !== args.request)))) {
       const code=result && result.error && result.error.code;
-      if (action==="merge_dks7" && ["42501","P0001","55P03","57014","23505","23503","P0002","40001","40P01"].includes(code)) {
-        batchEvent("rejected");
-        page("一括統合は成立しませんでした");
-        const why=code==="42501"?"商品削除権限を確認してください。":
-          code==="57014"?"処理時間の上限に達しました。":
-          ["55P03","40001","40P01"].includes(code)?"他の処理が商品を更新中です。":"商品状態の変更や処理済みの履歴を確認してください。";
-        element("p",why+"（"+code+"）");
-        element("p","今回の統合は0件です。");
-        button("履歴を確認",()=>historyPage());
-      } else if (args.confirm_dks1554 && ["42501","P0001","55P03","57014","23505","23503","P0002","40001","40P01"].includes(code)) {
+      if (args.confirm_dks1554 && ["42501","P0001","55P03","57014","23505","23503","P0002","40001","40P01"].includes(code)) {
         page("DKS移行と誤登録削除は未成立です");
         element("p","商品・権限・使用状況を再確認してください。"+"（"+code+"）");
         button("履歴を確認",()=>historyPage(String(args.id),0));
       } else if (write) {
-        if (action==="merge_dks7") batchEvent("unknown");
         page("処理結果の確認");
         element("p", "完了を確認できません。再送せず、履歴と商品を確認してください。");
         button("履歴を確認", () => historyPage("", 0));
-      } else if (action==="preview_dks7") {
-        page("一括照合できませんでした");
-        element("p","統合は未実行です。"+(code==="42501"?"管理者の削除権限を確認してください。":
-          code==="P0001"?"対象商品や履歴が変更されています。":"通信状態とログインを確認してください。"));
-        button("履歴を確認",()=>historyPage());
       } else if (action==="history") {
         page("削除履歴を取得できません");
         element("p","権限と通信状態を確認してください。");
@@ -240,82 +217,9 @@
     });
     else status.textContent="削除対象です。別の商品を選んでください。";
   }
-  function previewBatch() {
-    page("DKS重複7件を照合中");
-    batchEvent("preview");
-    call("preview_dks7",{},data=>{
-      if (data.completed) {
-        page("7件は統合済みです");
-        button("履歴を確認",()=>historyPage());
-        return;
-      }
-      const rows=data.rows;
-      if (!Array.isArray(rows) || rows.length!==7 ||
-          rows.some(r=>!r || !r.id || !r.destination || !r.cd || !r.fingerprint ||
-            !r.short_no || !r.long_no || !r.oem || !category(r)) ||
-          new Set(rows.flatMap(r=>[r.id,r.destination])).size!==14 ||
-          new Set(rows.map(r=>r.cd)).size!==7 || rows.filter(r=>r.group_id).length!==3) {
-        status.textContent="7組を確認できません。未実行です。";
-        return;
-      }
-      function show(i) {
-        page("DKS重複の照合（未実行）");
-        const r=rows[i];
-        element("p","三菱　"+category(r)+"　"+r.oem);
-        element("strong","移行元 "+r.id+"　"+r.short_no);
-        element("strong","残すID "+r.destination+"　"+r.long_no);
-        element("p","DKS "+r.cd+"　互換グループ "+(r.group_id||"なし"));
-        if (r.category_code==="starter") element("p","DKSの分類はオルタネータです。スタータのまま統合します。");
-        const pager=row();
-        button("前へ",()=>show(i-1),pager).disabled=i===0;
-        element("span",(i+1)+" / 7",pager);
-        if (i<6) button("次へ",()=>show(i+1),pager);
-        else button("最終確認へ",()=>confirmBatch(rows,()=>show(6)),pager);
-      }
-      show(0);
-    });
-  }
-  function confirmBatch(rows,back) {
-    batchEvent("confirm");
-    page("DKS重複7件の最終確認");
-    element("p","DKS・旧商品・登録元と互換グループ3件を移し、移行元7件を利用停止します。");
-    element("p","残す商品の分類と構成部品を維持します。統合後は単独で復元できません。");
-    const reason=field("理由（必須）","DKSとカタログの重複解消",360);
-    const ack=element("label","");
-    const check=element("input","",ack);
-    check.type="checkbox";
-    ack.append("7組の移行先と分類を確認しました");
-    const actions=row();
-    button("戻る",back,actions);
-    button("7件を統合する",()=>{
-      if (!reason.value.trim() || !check.checked) {
-        status.textContent="理由を入力し、確認欄にチェックしてください。";
-        return;
-      }
-      let request;
-      try { request=newRequestId(); }
-      catch (_) { status.textContent="受付番号を発行できません。未送信です。最新版のブラウザで開いてください。"; return; }
-      batchEvent("submit");
-      call("merge_dks7",{request,reason:reason.value.trim(),ack:true,
-        fingerprints:rows.map(r=>r.fingerprint)},()=>{
-        batchEvent("completed");
-        page("7件を統合しました");
-        element("p","DKS7件と互換グループ3件を移行しました。");
-        button("履歴を見る",()=>historyPage());
-        const removed=new Set(rows.map(r=>r.id));
-        const keep=p=>!removed.has(Number(productDkdId(p)));
-        allProducts=allProducts.filter(keep);
-        partsMgmtData=partsMgmtData.filter(keep);
-        productionRows=productionRows.filter(keep);
-        if (currentProduct && !keep(currentProduct)) currentProduct=null;
-        if (document.getElementById("screen-parts-mgmt").classList.contains("active")) loadPartsMgmt();
-      },true);
-    },actions,true);
-  }
   function historyPage(q="",i=0) {
     call("history",{q,offset:i},data=>{
       page("誤登録削除履歴");
-      if (!q && !i) button("DKS重複7件を統合",previewBatch);
       const input=field("商品ID・品番で絞り込み",q);
       button("検索",()=>historyPage(input.value.trim(),0));
       if (!data.length) { status.textContent="該当する履歴はありません。"; return; }
@@ -347,17 +251,16 @@
       paginate((i+1)+"件目",i,data.length>1,n=>historyPage(q,n),historyPage);
     });
   }
-  function open(form,batch=false) {
+  function open(form) {
     if (!allowed() || dialog.open || (form && (!unusedProductDeletionScopeValid(form)||unusedProductDeletionBusy()))) return;
     session={form,owner:currentUser,profile:userProfile,id:form && form.productId};
     page("誤登録削除履歴");
     dialog.showModal();
-    if (batch) previewBatch(); else if (form) search(); else historyPage();
+    if (form) search(); else historyPage();
   }
   close.onclick=()=>dialog.close();
   dialog.oncancel=e=>{if(session.busy)e.preventDefault();};
   dialog.onclose=()=>{ if (dialog.open) return; session=null; body.replaceChildren(); };
   document.getElementById("pair-retire").onclick=()=>{ if(unusedProductDeletionState)open(unusedProductDeletionState); };
-  document.getElementById("pair-batch").onclick=()=>open(null,true);
   document.getElementById("pair-history").onclick=()=>open(null);
 })();
