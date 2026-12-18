@@ -72,13 +72,14 @@
     if (!valid(s)) { dialog.close(); return; }
     status.textContent = "";
     if (!result || result.error || !result.data || (write &&
-        (result.data.status !== action || Number(result.data.id) !== s.id ||
+        (result.data.status !== action || (action === "retire_33" ? result.data.count!==33 || result.data.request!==args.request : Number(result.data.id) !== s.id) ||
         (action === "retire" && result.data.request !== args.request)))) {
       if (write) {
         page("処理結果の確認");
         element("p", "完了を確認できません。再送せず、履歴と商品を確認してください。");
         button("履歴を確認", () => historyPage("", 0));
-      } else status.textContent = "照合できません。権限とメーカーを確認してください。分類が違う場合は純正品番とメーカー品番の一致が必要です。";
+      } else if (action==="preview_33") status.textContent="33組を照合できません。権限・商品変更・処理履歴を確認してください。";
+      else status.textContent = "照合できません。権限とメーカーを確認してください。分類が違う場合は純正品番とメーカー品番の一致が必要です。";
       return;
     }
     done(result.data);
@@ -177,9 +178,85 @@
     });
     else status.textContent="削除対象です。別の商品を選んでください。";
   }
+  function previewBatch() {
+    call("preview_33",{},data=>{
+      if (data.history_id) {
+        page("一括処理の履歴を確認");
+        element("p","商品ID "+data.history_id+" に削除履歴があります。復元後も一括処理は再実行できません。");
+        button("履歴を確認",()=>historyPage(String(data.history_id),0));
+        return;
+      }
+      const rows=data.rows;
+      if (!Array.isArray(rows) || rows.length!==33 ||
+          new Set(rows.flatMap(r=>[r.id,r.destination])).size!==66 ||
+          rows.some(r=>!r.id||!r.destination||!r.fingerprint||!r.item||!r.target||
+            !Array.isArray(r.active)||!Array.isArray(r.components))) {
+        status.textContent="33組を確認できません。処理は開始していません。";
+        return;
+      }
+      const blocked=rows.find(r=>r.occupied || r.conflict || !r.active.length || r.components.length);
+      if (blocked) {
+        page("一括削除を中止しました");
+        element("p","商品ID "+blocked.id+" の"+(blocked.occupied?"在庫・引当・受注":blocked.conflict?"重複":blocked.components.length?"構成部品":"商品区分")+"を確認してください。33件とも未処理です。");
+        button("履歴へ戻る",()=>historyPage());
+        return;
+      }
+      function show(i) {
+        page("分類違いの照合　33件");
+        for (const r of rows.slice(i*3,i*3+3)) {
+          const p=element("p",r.item.manufacturer+"　純正 "+r.item.genuine_part_number);
+          element("br","",p);
+          element("strong","削除 "+r.id+" "+category(r.item),p);
+          p.append(" "+r.item.manufacturer_part_number);
+          element("br","",p);
+          element("strong","残す "+r.destination+" "+category(r.target),p);
+          p.append(" "+r.target.manufacturer_part_number);
+        }
+        paginate((i+1)+" / 11",i,i<10,show);
+        const actions=row();
+        button("履歴へ戻る",()=>historyPage(),actions);
+        if (i===10) button("最終確認へ",()=>confirmBatch(rows,()=>show(10)),actions);
+        else status.textContent="保留7件は対象外です。最後のページで確定に進めます。";
+      }
+      show(0);
+    });
+  }
+  function confirmBatch(rows,back) {
+    page("33件の一括誤登録削除");
+    element("p","スタータを残す26件、オルタネータを残す7件。保留7件は変更しません。");
+    element("p","削除側の新規利用と再登録を停止します。伝票・外部コードは移動しません。復元は履歴から1件ずつ行います。");
+    const reason=field("理由（必須）","スタータとオルタネータの分類誤り",360);
+    const ack=element("label","");
+    const check=element("input","",ack);
+    check.type="checkbox";
+    ack.append("33組の削除側と残す側のID・分類を確認しました");
+    const actions=row();
+    button("戻る",back,actions);
+    button("33件を誤登録削除",()=>{
+      if (!reason.value.trim() || !check.checked) {
+        status.textContent="理由を入力し、確認欄にチェックしてください。";
+        return;
+      }
+      const request=crypto.randomUUID();
+      call("retire_33",{request,reason:reason.value.trim(),ack:true,confirm_categories:true,
+        fingerprints:rows.map(r=>r.fingerprint)},()=>{
+        page("33件を誤登録削除しました");
+        element("p","正しい商品33件と保留7件は変更していません。");
+        button("履歴を見る",()=>historyPage());
+        const removed=new Set(rows.map(r=>r.id));
+        const keep=p=>!removed.has(Number(productDkdId(p)));
+        allProducts=allProducts.filter(keep);
+        partsMgmtData=partsMgmtData.filter(keep);
+        productionRows=productionRows.filter(keep);
+        if (currentProduct && !keep(currentProduct)) currentProduct=null;
+        if (document.getElementById("screen-parts-mgmt").classList.contains("active")) loadPartsMgmt();
+      },true);
+    },actions,true);
+  }
   function historyPage(q="",i=0) {
     call("history",{q,offset:i},data=>{
       page("誤登録削除履歴");
+      if (!q && !i) button("分類違い33件を一括照合",previewBatch);
       const input=field("商品ID・品番で絞り込み",q);
       button("検索",()=>historyPage(input.value.trim(),0));
       if (!data.length) { status.textContent="該当する履歴はありません。"; return; }
