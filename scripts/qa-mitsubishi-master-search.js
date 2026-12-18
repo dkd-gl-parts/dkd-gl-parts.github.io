@@ -82,8 +82,9 @@ async function run(){
    await p.waitForFunction(()=>window.qaReady);
    for(const inspection of [true,false]){
     await p.evaluate(v=>{userProfile.permission_profile_code=v?"business_inspection":null;renderPartsMgmt()},inspection);
-    for(const id of ["pair-batch","pair-history"]){
-     const entry=p.locator("#"+id);
+    assert.equal(await p.locator("#pair-batch").count(),0);
+    {
+     const entry=p.locator("#pair-history");
      assert.equal(await entry.isVisible(),!inspection);
      if(!inspection)assert(await entry.evaluate(b=>!b.closest("#parts-mgmt-create-panel")&&b.getBoundingClientRect().right<=innerWidth));
     }

@@ -13251,15 +13251,13 @@ html[data-product-3d-paused] :is(
 #pair-body label { display:block; font-size:14px; }
 #pair-body input:not([type=checkbox]) { display:block; box-sizing:border-box; width:100%; padding:7px; margin-top:4px; border:1px solid #889fb8; border-radius:5px; font-size:16px; }
 #pair-body input[type=checkbox] { margin-right:7px; vertical-align:middle; width:17px; height:17px; }
-#pair-dialog button,#pair-history,#pair-batch { cursor:pointer; background:#eef5fc; border:1px solid #bfd3e8; color:#164776; font:600 14px/1.4 system-ui,sans-serif; padding:7px 10px; border-radius:6px; }
+#pair-dialog button,#pair-history { cursor:pointer; background:#eef5fc; border:1px solid #bfd3e8; color:#164776; font:600 14px/1.4 system-ui,sans-serif; padding:7px 10px; border-radius:6px; }
 #pair-dialog button:disabled { cursor:default; opacity:.48; }
 #pair-dialog .pair-danger { color:white; background:#a92332; border-color:#921924; }
 #pair-status:not(:empty) { margin-top:10px; color:#a92332; }
 .parts-mgmt-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:8px; }
 .parts-mgmt-actions .mgmt-count { margin:0 auto 0 0; }
-#pair-history,#pair-batch { font-size:13px; padding:6px 8px; }
-#pair-batch { background:#174d82; color:white; border-color:#174d82; }
-#pair-batch[hidden] { display:none; }
+#pair-history { font-size:13px; padding:6px 8px; }
 #screen-parts-mgmt .parts-mgmt-toolbar { margin-bottom:8px; }
 #pair-history[hidden],#pair-retire[hidden] { display:none; }
 @media(max-height:610px) { #pair-body { gap:6px; margin-top:7px; } #pair-dialog { padding:10px; line-height:1.32; } }
@@ -13302,8 +13300,9 @@ html[data-product-3d-paused] :is(
 .pick-field { display:grid; grid-template-columns:4.6em 1fr; gap:4px; align-items:baseline; padding:3px 0; }
 .pick-field span { color:#455970; font-size:15px; }
 .pick-field strong { color:#152941; font-size:19px; font-variant-numeric:tabular-nums; }
-.pick-dispatch strong { font-size:21px; }
-.pick-part strong { font-size:24px; color:#0d4881; }
+.pick-dispatch strong, .pick-part strong { font-size:24px; line-height:1.5; }
+.pick-field:is(.pick-dispatch,.pick-part) { padding-block:0; }
+.pick-part strong { color:#0d4881; }
 .pick-compatible { font-weight:bold; color:#834400; }
 .pick-customer { margin:4px 0; font-weight:600; }
 .pick-card summary { border-top:1px solid #d6e1ed; color:#164a80; line-height:44px; font-weight:bold; cursor:pointer; }
@@ -13349,7 +13348,6 @@ html[data-product-3d-paused] :is(
   .pick-card .finished-shipment-picking-row:has(details[open]) .pick-compatible { display:none; }
   .pick-card .pick-field.long-part { display:block; }
   .pick-field.long-part span { margin-right:8px; }
-  .pick-card .pick-field.long-part strong { font-size:21px; }
   .pick-card .pick-compatible { font-size:15px; }
   .pick-card .pick-customer { margin-block:0; }
   .pick-card .pick-state { margin-bottom:0; }
