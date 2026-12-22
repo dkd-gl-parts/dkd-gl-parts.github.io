@@ -18687,6 +18687,9 @@ function updateSalesAccountingExportSelection() {
   renderSalesOutputPreview(state, selectedOrders, issueCount);
   var summary = document.getElementById("sales-accounting-export-selected-summary");
   var createButton = document.getElementById("sales-accounting-export-create");
+  document.querySelectorAll(".sales-accounting-export-filter input, .sales-accounting-export-filter select").forEach(function(field) {
+    field.disabled = salesAccountingExportLoading || salesAccountingExportSaving;
+  });
   var dayButton = document.getElementById("sales-accounting-day-download");
   if (dayButton) dayButton.disabled = salesAccountingExportSaving || salesAccountingExportLoading;
   if (summary) summary.textContent = salesAccountingExportLoading
@@ -64804,6 +64807,17 @@ document.getElementById("sales-order-postal-settings-overlay").addEventListener(
   if (e.target === this) closeCustomerOrderPostalSettings();
 });
 document.getElementById("sales-accounting-export-search").addEventListener("click", loadSalesAccountingExportData);
+["sales-accounting-export-date-from", "sales-accounting-export-date-to", "sales-accounting-export-include-exported"].forEach(function(id) {
+  document.getElementById(id).addEventListener("change", function() {
+    var state = readSalesAccountingExportFilters();
+    state.orders = [];
+    state.selectedIds.clear();
+    state.hasSearched = false;
+    setSalesAccountingExportMessage("", false);
+    setSalesAccountingExportSummary("", false);
+    renderSalesAccountingExport();
+  });
+});
 document.getElementById("sales-accounting-export-target").addEventListener("change", function() {
   var state = readSalesAccountingExportFilters();
   state.profile = null;

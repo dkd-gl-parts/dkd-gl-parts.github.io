@@ -13416,7 +13416,7 @@ html[data-product-3d-paused] :is(
 .sales-accounting-export-heading > div > span { display:none; }
 .sales-accounting-export-card .sales-accounting-export-filter { padding:8px 16px; }
 .sales-accounting-export-filter label { min-width:0; }
-.sales-accounting-export-filter label > span { font-size:11px; }
+.sales-accounting-export-filter label > span { font-size:12px; }
 #sales-accounting-export-search { background:#274363; }
 .sales-accounting-export-card .sales-accounting-export-directory { padding:6px 16px; background:white; }
 .sa-ready, .sales-accounting-export-card .sales-accounting-export-candidates { margin:10px 16px; background:white; border:1px solid #bed8cc; border-radius:8px; }
