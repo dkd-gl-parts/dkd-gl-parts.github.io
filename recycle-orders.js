@@ -118,6 +118,7 @@
         if (event.target.closest("#recycle-settings-view")) settingsEdited(event);
       });
       state.dialog.addEventListener("change", function (event) {
+        if (event.target.id?.startsWith("recycle-print-")) updateReturnField();
         var id = event.target.id;
         if (id.startsWith("recycle-core-")) {
           var lineIndex = Number(event.target.closest("[data-cart-index]").dataset.cartIndex);
@@ -454,12 +455,13 @@
         input("成立した送料", "shipping", "number", 0, "min='0' max='9999999' step='1'") +
         "<label><span>送料の税</span><select id='recycle-shipping-tax'><option value='excluded'>税別</option><option value='included'>税込</option></select></label></div></section>" :
         "<section class='recycle-entry-panel recycle-extra-actions' aria-label='受注情報'><h3>受注情報</h3><button type='button' popovertarget='recycle-office-box'>営業所受取</button></section>") +
-      "<section class='recycle-entry-panel recycle-entry-delivery' aria-labelledby='recycle-delivery-heading'><div class='recycle-delivery-head'><h3 id='recycle-delivery-heading'>配送・メモ</h3>" + button("配送設定を再読込", "retry_shipping", "id='recycle-shipping-retry' hidden") + "</div><div class='recycle-grid'>" +
+      "<div class='recycle-delivery-stack'><section class='recycle-entry-panel recycle-entry-delivery' aria-labelledby='recycle-delivery-heading'><div class='recycle-delivery-head'><h3 id='recycle-delivery-heading'>配送</h3>" + button("配送設定を再読込", "retry_shipping", "id='recycle-shipping-retry' hidden") + "</div><div class='recycle-grid'>" +
       "<label><span>商品発送時の運送便</span><select id='recycle-carrier' disabled></select></label>" +
       input("お届け希望日", "delivery-date", "date", "") + "<label><span>時間帯</span><select id='recycle-delivery-time'><option value=''>指定なし</option><option value='0812'>午前中</option><option value='1416'>14～16時</option><option value='1618'>16～18時</option><option value='1820'>18～20時</option><option value='1921'>19～21時</option></select></label>" +
       "<label id='recycle-return-field' hidden><span>コア返却時の運送便</span><select id='recycle-return-carrier' disabled></select></label>" +
-      input("カルテNo.", "staff-karte-number", "text", "", "maxlength='40' autocomplete='off' placeholder='注文書に記載がある場合'") +
-      "<label><span>注文メモ</span><textarea id='recycle-note' maxlength='500' rows='1'></textarea></label>" + (recycleChannel() ? "" : "<small id='recycle-delivery-quote' role='status'></small>") + "</div></section></div>" + vehicleEntryPanel() + "</div>" +
+      (recycleChannel() ? input("カルテNo.", "staff-karte-number", "text", "", "maxlength='40' autocomplete='off' placeholder='注文書に記載がある場合'") : "") +
+      (recycleChannel() ? "" : "<small id='recycle-delivery-quote' role='status'></small>") + "</div>" + printPanel() +
+      "</section><section class='recycle-entry-panel recycle-entry-memo'><h3><label for='recycle-note'>注文メモ</label></h3><textarea id='recycle-note' maxlength='500' rows='1'></textarea></section></div></div>" + vehicleEntryPanel() + "</div>" +
       "<div class='recycle-entry-footer'><button type='button' class='recycle-compact-only' popovertarget='recycle-entry-extra'>受注・配送の補足</button>" + button("登録内容を確認", "place", "class='customer-order-submit-button' data-recycle-write") + "</div>" + (recycleChannel() ? "" : standardOfficePopover()) + "</fieldset>";
   }
   var vehicleFieldNames = [
@@ -620,7 +622,38 @@
     setButtons();
   }
   function hasCoreReturn() { return state.cart.some(function (p) { return p.core_return_required && p.handling !== "charge_no_return" && p.handling !== "waive_no_return"; }); }
-  function updateReturnField() { document.getElementById("recycle-return-field").hidden = !hasCoreReturn(); }
+  var printLabels = { dispatch: "出荷帳票", warranty: "保証書", core_return: "コア返却シート", return_waybill: "コア返却用送り状" };
+  function printPanel() {
+    return "<fieldset class='recycle-print-frame'><legend>印刷</legend><button type='button' popovertarget='recycle-print-options' id='recycle-print-summary'>既定の設定を確認・変更</button>" +
+      "<div id='recycle-print-options' popover='auto'><h3>印刷の要否（今回の受注）</h3>" +
+      Object.keys(printLabels).map(function (type) {
+        return "<label><span>" + printLabels[type] + "</span><select id='recycle-print-" + type + "'><option value=''>既定（要）</option><option value='yes'>要</option><option value='no'>不要</option></select></label>";
+      }).join("") + "<p>印刷不要でも出荷指示とコア返却の条件は変わりません。</p><button type='button' popovertarget='recycle-print-options' popovertargetaction='hide'>閉じる</button></div></fieldset>";
+  }
+  function printOverrides() {
+    var result = {};
+    Object.keys(printLabels).forEach(function (type) {
+      if ((type === "core_return" || type === "return_waybill") && !hasCoreReturn()) return;
+      var value = field("print-" + type);
+      if (value === "yes" || value === "no") result[type] = value === "yes";
+    });
+    return result;
+  }
+  function printSummary(options) {
+    return Object.keys(options || {}).map(function (key) { return printLabels[key] + " " + (options[key] ? "要" : "不要"); }).join("、");
+  }
+  function updateReturnField() {
+    var required = hasCoreReturn();
+    document.getElementById("recycle-return-field").hidden = !required;
+    ["core_return", "return_waybill"].forEach(function (type) {
+      var select = document.getElementById("recycle-print-" + type);
+      select.disabled = !required;
+      select.options[0].textContent = required ? "既定（要）" : "対象外";
+      if (!required) select.selectedIndex = 0;
+    });
+    var count = Object.keys(printOverrides()).length;
+    document.getElementById("recycle-print-summary").textContent = count ? count + "件変更・設定を確認" : "既定の設定を確認・変更";
+  }
   function rememberLine(i) {
     var p = state.cart[i];
     if (!p || !document.getElementById("recycle-quantity-" + i)) return;
@@ -688,14 +721,19 @@
       if (state.shippingReady) { setEntryPopup("entry-extra", true); focusEntry(carrier ? "return-carrier" : "carrier"); }
       throw new Error("得意先情報の運送便を確認し、配送サービスを選択してください。");
     }
-    var address = orderAddress(), karteNo = field("staff-karte-number").normalize("NFKC"), packedTogether = checked("packed-together");
+    var address = orderAddress(), karteNo = recycleChannel() ? field("staff-karte-number").normalize("NFKC") : "", packedTogether = checked("packed-together");
     if (karteNo.length>40 || /[\u0000-\u001f\u007f]/.test(karteNo)) throw new Error("カルテNo.は40文字以内で入力してください。");
     if (packedTogether && quantityInCart()<2) throw new Error("同梱セットには商品が2点以上必要です。");
     if (packedTogether && recycleChannel() && !field("buyer")) {
       setEntryPopup("entry-extra", true); focusEntry("buyer");
       throw new Error("同梱する商品の発注元を入力してください。");
     }
-    if (karteNo || packedTogether) address.staff_intake = { karte_number: karteNo, packed_together: packedTogether };
+    var overrides = printOverrides();
+    if (karteNo || packedTogether || Object.keys(overrides).length) {
+      address.staff_intake = { packed_together: packedTogether };
+      if (karteNo) address.staff_intake.karte_number = karteNo;
+      if (Object.keys(overrides).length) address.staff_intake.print_options = overrides;
+    }
     if (!recycleChannel()) {
       var destinationError = customerOrderDestinationError(address, carrier);
       if (destinationError) throw new Error(destinationError);
@@ -954,6 +992,8 @@
     var packingSummary = order.shipping_address.staff_intake?.packed_together
       ? "\n同梱セット " + quantityInCart() + "点 ／ 発送用送り状1枚" : "";
     var confirmation = label + " ／ " + customer + "\n合計 " + yen(quote.total_jpy) + coreChargeSummary + packingSummary;
+    var printChanges = printSummary(order.shipping_address.staff_intake?.print_options);
+    if (printChanges) confirmation += "\n印刷指定　" + printChanges;
     if (!window.confirm(confirmation + "\nこの内容で受注を登録します。")) { status("入力内容を確認できます。合計 " + yen(quote.total_jpy)); return; }
     if (recycle) await mutate("place", { order: order, preview_token: quote.preview_token }, finishOrder);
     else await submitStandardOrder(order, quote, params);

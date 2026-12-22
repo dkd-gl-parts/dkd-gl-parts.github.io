@@ -136,7 +136,7 @@ if (enterSource.includes("list_sales_order_b2_exports") || enterSource.includes(
   throw new Error("Shipping document management must not load B2 history on entry");
 }
 
-const pendingCountSource = sourceBetween("function shippingDocumentPendingCount", "function renderShippingDocumentList");
+const pendingCountSource = sourceBetween("function orderPrintSkipped", "function renderShippingDocumentList");
 for (const fragment of [
   "pending_document_count",
   'var requiredTypes = ["dispatch"]',
@@ -1166,11 +1166,11 @@ for (const fragment of [
 ]) requireFragment(i18n, fragment, `B2 reissue translation is missing: ${fragment}`);
 
 for (const fragment of [
-  'content="v1.1.1478"',
-  'styles.css?v=1.1.1478',
-  'app.js?v=1.1.1478'
+  'content="v1.1.1479"',
+  'styles.css?v=1.1.1479',
+  'app.js?v=1.1.1479'
 ]) requireFragment(html, fragment);
-requireFragment(source, 'var APP_VERSION       = "v1.1.1478"');
+requireFragment(source, 'var APP_VERSION       = "v1.1.1479"');
 requireFragment(source, 'sales_management_registered: "売上登録済"');
 requireFragment(source, 'sales_management_unknown: "売上確認不可"');
 
@@ -1195,7 +1195,7 @@ async function verifyInternalFirstOutput() {
     alert:s=>alerts.push(s),window:{open(){const p={closed:false,close(){this.closed=true;},document:{open(){},write(){},close(){},getElementById(){return null;}}};popups.push(p);return p;}},
     sb:{rpc:(name,args)=>{calls.push({name,args});return new Promise(resolve=>{resolveIssue=resolve;});}}
   });
-  vm.runInContext(salesOrderDocumentPrint,ctx);
+  vm.runInContext(sourceBetween("function orderPrintSkipped", "function shippingDocumentPendingCount")+salesOrderDocumentPrint,ctx);
   const pending=ctx.printSalesOrderDocument('dispatch',fixture);
   await ctx.printSalesOrderDocument('dispatch',fixture);assert.equal(calls.length,1);
   assert.equal(calls[0].name,'issue_sales_order_dispatch');assert.equal(calls[0].args.target_expected_version,1);
@@ -1280,7 +1280,7 @@ async function verifyRevisedDispatchPreview() {
       assert.equal(name, 'get_sales_order_detail'); assert.equal(args.target_order_id, before.id);
       return {data: latest};
     }}});
-  vm.runInContext(sourceBetween('async function readCurrentDispatchPrintOrder', 'async function loadSalesOrderDetail'), ctx);
+  vm.runInContext(sourceBetween("function orderPrintSkipped", "function shippingDocumentPendingCount")+sourceBetween('async function readCurrentDispatchPrintOrder', 'async function loadSalesOrderDetail'), ctx);
   await ctx.printSalesOrderDocument('dispatch', before);
   assert.deepEqual(rendered, ['kept']);
   await click();
@@ -1304,3 +1304,5 @@ async function verifyRevisedDispatchPreview() {
   assert.equal(ctx.shippingDocumentPrintJob({...order,print_jobs:[{...job,last_error:'other'}]}, 'dispatch').status, 'cancelled');
 }
 verifyRevisedDispatchPreview().catch(error => { console.error(error); process.exitCode = 1; });
+
+if (pendingCountContext.shippingDocumentPendingCount({core_return_required:true,return_waybill_method:"dot_matrix",print_options:{dispatch:false,warranty:false,core_return:false,return_waybill:false}})!==0) throw Error("Skipped documents counted");
