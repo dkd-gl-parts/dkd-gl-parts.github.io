@@ -123,6 +123,10 @@
           var lineIndex = Number(event.target.closest("[data-cart-index]").dataset.cartIndex);
           rememberLine(lineIndex);
           document.getElementById("recycle-manual-core-field-" + lineIndex).hidden = !needsManualCoreCharge(state.cart[lineIndex]);
+          var sheet = document.getElementById("recycle-line-core_return-" + lineIndex);
+          sheet.disabled = !lineReturns(state.cart[lineIndex]);
+          sheet.options[0].textContent = sheet.disabled ? "対象外" : "受注に従う";
+          if (sheet.disabled) sheet.selectedIndex = 0;
           updateReturnField();
         }
         if (id === "recycle-entry-channel") changeOrderContext(event.target);
@@ -594,6 +598,27 @@
       option("charge_with_return", configured ? (typeof tf === "function" ? tf("customer_order_core_charge_with_return_option", { amount: amount }) : "コア代金を請求（返却後返金・" + amount + "）") : "請求・返却後返金", handling) +
       option("charge_no_return", configured ? (typeof tf === "function" ? tf("customer_order_core_charge_no_return_option", { amount: amount }) : "コア代金を請求（返却不要・" + amount + "）") : "請求・返却不要", handling);
   }
+  function lineReturns(p) {
+    return p.core_return_required && p.handling !== "charge_no_return" && p.handling !== "waive_no_return";
+  }
+  function linePrintHtml(p, i) {
+    function choice(type, label, disabled) {
+      var value = p[type] || "";
+      return "<label><span>" + label + "</span><select id='recycle-line-" + type + "-" + i +
+        "' aria-label='" + (i + 1) + "行目 " + label + "の印刷'" + (disabled ? " disabled" : "") + ">" +
+        option("", disabled ? "対象外" : "受注に従う", value) + option("yes", "要", value) + option("no", "不要", value) + "</select></label>";
+    }
+    return "<div class='recycle-line-print'>" + choice("warranty", "保証書", false) +
+      choice("core_return", "返却シート", !lineReturns(p)) + "</div>";
+  }
+  function linePrintOptions(p) {
+    var result = {};
+    ["warranty", "core_return"].forEach(function (type) {
+      if (type === "core_return" && !lineReturns(p)) return;
+      if (p[type] === "yes" || p[type] === "no") result[type] = p[type] === "yes";
+    });
+    return result;
+  }
   function cartLineHtml(p, i) {
     var extraId = "recycle-cart-extra-" + i;
     var title = e(p.genuine_part_number || p.manufacturer_part_number);
@@ -606,7 +631,7 @@
       (p.core_return_required ? "<div class='recycle-core-controls'><label><span>コア対応</span><select id='recycle-core-" + i + "'>" + coreHandlingOptions(p) + "</select></label><div id='recycle-manual-core-field-" + i + "'" + (needsManualCoreCharge(p) ? "" : " hidden") + ">" +
         input("コア代（税抜/個）", "manual-core-" + i, "text", p.manualCoreCharge, "aria-label='コア代金（1個・税抜）' inputmode='numeric' maxlength='8' autocomplete='off'") + "</div></div>" : "<small>コア返却不要</small>") + "</div>" +
       "<button type='button' class='recycle-compact-only' popovertarget='" + extraId + "'>商品情報</button>" +
-      button("削除", "remove", "data-index='" + i + "' aria-label='" + (i+1) + "行目を削除'") + "</div>";
+      linePrintHtml(p, i) + button("削除", "remove", "data-index='" + i + "' aria-label='" + (i+1) + "行目を削除'") + "</div>";
   }
   function renderCart() {
     var host = document.getElementById("recycle-cart"); if (!host) return;
@@ -618,7 +643,7 @@
     updatePackingField();
     setButtons();
   }
-  function hasCoreReturn() { return state.cart.some(function (p) { return p.core_return_required && p.handling !== "charge_no_return" && p.handling !== "waive_no_return"; }); }
+  function hasCoreReturn() { return state.cart.some(lineReturns); }
   var printLabels = { dispatch: "出荷指示書", warranty: "保証書", core_return: "コア返却シート", return_waybill: "コア返却用伝票（送り状）" };
   function printChoice(type, label) {
     return "<label class='recycle-print-document'><span>" + label + "</span><select id='recycle-print-" + type + "' aria-label='" + printLabels[type] + "の印刷'>" +
@@ -662,6 +687,8 @@
     p.quantity = field("quantity-" + i);
     p.price = field("price-" + i);
     p.handling = field("core-" + i) || "standard";
+    p.warranty = field("line-warranty-" + i);
+    p.core_return = lineReturns(p) ? field("line-core_return-" + i) : "";
     p.manualCoreCharge = field("manual-core-" + i);
   }
   function rememberCart() {
@@ -731,8 +758,14 @@
       throw new Error("同梱する商品の発注元を入力してください。");
     }
     var overrides = printOverrides();
-    if (karteNo || packedTogether || Object.keys(overrides).length) {
+    var lineChoices = [];
+    state.cart.forEach(function (p) {
+      var selected = linePrintOptions(p);
+      if (Object.keys(selected).length) lineChoices.push(Object.assign({ dkd_shohin_id: p.dkd_shohin_id, product_kind: p.product_kind }, selected));
+    });
+    if (karteNo || packedTogether || Object.keys(overrides).length || lineChoices.length) {
       address.staff_intake = { packed_together: packedTogether };
+      if (lineChoices.length) address.staff_intake.item_print_options = lineChoices;
       if (karteNo) address.staff_intake.karte_number = karteNo;
       if (Object.keys(overrides).length) address.staff_intake.print_options = overrides;
     }
@@ -996,6 +1029,10 @@
     var confirmation = label + " ／ " + customer + "\n合計 " + yen(quote.total_jpy) + coreChargeSummary + packingSummary;
     var printChanges = printSummary(order.shipping_address.staff_intake?.print_options);
     if (printChanges) confirmation += "\n印刷指定　" + printChanges;
+    state.cart.forEach(function (p, i) {
+      var changes = printSummary(linePrintOptions(p));
+      if (changes) confirmation += "\n" + (i + 1) + "行目 " + (p.genuine_part_number || p.manufacturer_part_number) + "　" + changes;
+    });
     if (!window.confirm(confirmation + "\nこの内容で受注を登録します。")) { status("入力内容を確認できます。合計 " + yen(quote.total_jpy)); return; }
     if (recycle) await mutate("place", { order: order, preview_token: quote.preview_token }, finishOrder);
     else await submitStandardOrder(order, quote, params);

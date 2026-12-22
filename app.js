@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1484";
+var APP_VERSION       = "v1.1.1485";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -24717,15 +24717,18 @@ function salesOrderDispatchPackingView(entry) {
 function salesOrderDispatchDocumentSet(order) {
   var dispatch = salesOrderDispatch(order) || {};
   var items = Array.isArray(dispatch.items) ? dispatch.items : [];
+  var sheetCount = 0;
   var warrantyCount = 0;
   var returnCount = 0;
   items.forEach(function(entry) {
-    warrantyCount += parseInt(salesOrderDispatchWarrantyCount(entry, dispatch), 10) || 0;
+    var choices = order.item_print_options?.[entry.order_item?.id];
+    if (choices?.warranty !== false) warrantyCount += parseInt(salesOrderDispatchWarrantyCount(entry, dispatch), 10) || 0;
+    if (entry.order_item?.core_return_required && choices?.core_return !== false) sheetCount += Math.max(1, parseInt(entry.quantity, 10) || 1);
     if (entry.order_item && entry.order_item.core_return_required) returnCount += Math.max(1, parseInt(entry.quantity, 10) || 1);
   });
   var outbound = customerOrderShippingMethodLabel(customerOrderSavedShippingMethod(order, "outbound"), "未登録");
   if (order.print_options?.warranty === false) warrantyCount = 0;
-  var sheetCount = order.print_options?.core_return === false ? 0 : returnCount;
+  if (order.print_options?.core_return === false) sheetCount = 0;
   if (order.print_options?.return_waybill === false) returnCount = 0;
   var returned = returnCount > 0 ? customerOrderShippingMethodLabel(customerOrderSavedShippingMethod(order, "core_return"), "未登録") : "";
   return [
@@ -24882,10 +24885,12 @@ function salesOrderWarrantyDateText(value) {
 }
 
 function salesOrderWarrantyUnits(order) {
+  if (order.print_options?.warranty === false) return [];
   var dispatch = salesOrderDispatch(order);
   var units = [];
   (Array.isArray(dispatch && dispatch.items) ? dispatch.items : []).forEach(function(item) {
     var snapshot = item.warranty_snapshot && typeof item.warranty_snapshot === "object" ? item.warranty_snapshot : null;
+    if (order.item_print_options?.[item.order_item?.id]?.warranty === false) return;
     if (item.replacement || (snapshot && snapshot.warranty_document_required === false)) return;
     var quantity = Math.max(1, parseInt(item.quantity, 10) || 1);
     var serials = Array.isArray(item.serials) ? item.serials : [];
@@ -24903,7 +24908,8 @@ function salesOrderWarrantyUnits(order) {
 
 function salesOrderCoreReturnUnits(order) {
   return (Array.isArray(order && order.core_return_units) ? order.core_return_units : []).filter(function(unit) {
-    return unit && unit.status !== "cancelled" && unit.order_item;
+    return unit && unit.status !== "cancelled" && unit.order_item &&
+      order.print_options?.core_return !== false && order.item_print_options?.[unit.order_item.id]?.core_return !== false;
   });
 }
 
