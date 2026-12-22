@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1478";
+var APP_VERSION       = "v1.1.1479";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -20951,6 +20951,10 @@ async function enterShippingDocumentMgmt(options) {
   if (input) input.focus();
 }
 
+function orderPrintSkipped(order, type) {
+  return order?.print_options?.[type] === false;
+}
+
 function shippingDocumentPendingCount(order) {
   var serverCount = order && order.pending_document_count != null ? Number(order.pending_document_count) : NaN;
   if (Number.isFinite(serverCount) && serverCount >= 0) return Math.floor(serverCount);
@@ -20967,6 +20971,7 @@ function shippingDocumentPendingCount(order) {
   if (["dot_matrix", "handwritten"].indexOf(outboundMethod) >= 0) requiredTypes.push("outbound_waybill");
   if (order && order.core_return_required && ["dot_matrix", "handwritten"].indexOf(returnMethod) >= 0) requiredTypes.push("return_waybill");
   return requiredTypes.filter(function(type) {
+    if (orderPrintSkipped(order, type)) return false;
     if (type === "return_waybill" && returnMethod === "dot_matrix" && Array.isArray(order.core_return_units)
         && (order.print_jobs || []).some(function(job) { return job.return_unit_id; })) {
       var sheets = shippingDocumentReturnSheets(order);
@@ -21139,7 +21144,7 @@ function shippingDocumentHandwrittenTasks(orderIds, documentTypes) {
         && statuses.outbound_waybill !== "printed" && shippingDocumentHandwrittenTaskReady(order, "outbound_waybill")) {
       tasks.push({ orderId: order.id, documentType: "outbound_waybill" });
     }
-    if (selectedTypes.has("return_waybill") && order.core_return_required && order.return_waybill_method === "handwritten"
+    if (selectedTypes.has("return_waybill") && order.print_options?.return_waybill !== false && order.core_return_required && order.return_waybill_method === "handwritten"
         && statuses.return_waybill !== "printed" && shippingDocumentHandwrittenTaskReady(order, "return_waybill")) {
       tasks.push({ orderId: order.id, documentType: "return_waybill" });
     }
@@ -21156,7 +21161,7 @@ function shippingDocumentDeferredHandwrittenCount(orderIds, documentTypes) {
     var statuses = order.document_statuses && typeof order.document_statuses === "object" ? order.document_statuses : {};
     if (selectedTypes.has("outbound_waybill") && order.outbound_waybill_method === "handwritten"
         && statuses.outbound_waybill !== "printed" && !shippingDocumentHandwrittenTaskReady(order, "outbound_waybill")) count += 1;
-    if (selectedTypes.has("return_waybill") && order.core_return_required && order.return_waybill_method === "handwritten"
+    if (selectedTypes.has("return_waybill") && order.print_options?.return_waybill !== false && order.core_return_required && order.return_waybill_method === "handwritten"
         && statuses.return_waybill !== "printed" && !shippingDocumentHandwrittenTaskReady(order, "return_waybill")) count += 1;
   });
   return count;
@@ -21182,7 +21187,7 @@ function shippingDocumentDotMatrixOrderIds(orderIds, documentType) {
   var selectedIds = new Set((orderIds || []).map(function(value) { return parseInt(value, 10); }));
   var methodKey = documentType === "return_waybill" ? "return_waybill_method" : "outbound_waybill_method";
   return shippingDocumentRows.filter(function(order) {
-    return selectedIds.has(parseInt(order.id, 10)) && order[methodKey] === "dot_matrix";
+    return selectedIds.has(parseInt(order.id, 10)) && order.print_options?.[documentType] !== false && order[methodKey] === "dot_matrix";
   }).map(function(order) { return parseInt(order.id, 10); });
 }
 
@@ -21810,6 +21815,14 @@ function shippingDocumentShipmentDocumentsHtml(order) {
     (reason ? "<p class='shipping-document-guidance'>" + esc(reason) + "</p>" : "") +
     shippingDocumentManualPrintNoticeHtml(order) +
     "<div class='shipping-document-required-list' role='table' aria-label='帳票の状態と発行'><div class='shipping-document-required-head' role='row'><span role='columnheader'>帳票</span><span role='columnheader'>用紙・発行方法</span><span role='columnheader'>現在の状態</span><span role='columnheader'>発行操作</span></div>" + rows.map(function(row) {
+      if (orderPrintSkipped(order, row.key)) {
+        row.state = { label: "印刷不要", tone: "neutral", note: "受注時指定" };
+        row.temporary = "";
+        row.ready = true;
+        if (row.key !== "return_waybill" || returnMethod !== "handwritten") {
+          row.actions = "<span class='shipping-document-no-action'>印刷不要</span>";
+        }
+      }
       var numberButton = row.numberAction ? "<button type='button' data-waybill-entry='" + row.numberAction + "'" +
         (shippingDocumentSaving ? " disabled" : "") + ">" + (row.number ? "番号変更" : "送り状番号を登録") + "</button>" : "";
       return "<div class='shipping-document-required-row " + (row.ready ? "ready" : "pending") + "' role='row' data-document-type='" + esc(row.key) + "' data-state='" + esc(row.state.tone) + "'><div class='shipping-document-name-cell' role='cell'><strong>" + esc(row.name) + "</strong>" + (row.carrierCode ? shippingCarrierBrandHtml(row.carrierCode, true) : "") + "</div><div class='shipping-document-standard' role='cell'><strong>" + esc(row.standard) + "</strong><small class='shipping-document-standard-detail'>" + esc(row.detail) + "</small>" + (row.temporary ? "<small class='shipping-document-temporary-note'>" + esc(row.temporary) + "</small>" : "") + "</div><div class='shipping-document-state-cell' role='cell'><em class='shipping-document-state-badge'>" + esc(row.state.label) + "</em>" + (row.state.note ? "<small>" + esc(row.state.note) + "</small>" : "") + numberButton + "</div><div class='shipping-document-row-actions' role='cell'>" + row.actions + "</div></div>";
@@ -24163,9 +24176,9 @@ function salesOrderDispatchHtml(order) {
   var controls = "";
   if (canIssue) controls += "<button type='button' class='sales-order-dispatch-primary' id='sales-order-issue-dispatch'>出荷指示書を発行</button>";
   if (dispatch) {
-    controls += "<button type='button' id='sales-order-print-dispatch'>出荷指示書</button>";
-    if (shipmentDocumentsReady && order.core_return_required) controls += "<button type='button' id='sales-order-print-core-return'>コア返却シート</button>";
-    if (shipmentDocumentsReady) controls += "<button type='button' id='sales-order-print-warranty'>保証書</button>";
+    if (!orderPrintSkipped(order, "dispatch")) controls += "<button type='button' id='sales-order-print-dispatch'>出荷指示書</button>";
+    if (shipmentDocumentsReady && order.core_return_required && !orderPrintSkipped(order, "core_return")) controls += "<button type='button' id='sales-order-print-core-return'>コア返却シート</button>";
+    if (shipmentDocumentsReady && !orderPrintSkipped(order, "warranty")) controls += "<button type='button' id='sales-order-print-warranty'>保証書</button>";
     if (canWork) controls += "<button type='button' class='sales-order-dispatch-primary' id='sales-order-open-serial-warranty'>出荷照合を開く</button>";
   }
   return "<section class='sales-order-detail-section sales-order-dispatch' id='sales-order-detail-fulfillment'>" +
@@ -24652,11 +24665,14 @@ function salesOrderDispatchDocumentSet(order) {
     if (entry.order_item && entry.order_item.core_return_required) returnCount += Math.max(1, parseInt(entry.quantity, 10) || 1);
   });
   var outbound = customerOrderShippingMethodLabel(customerOrderSavedShippingMethod(order, "outbound"), "未登録");
+  if (order.print_options?.warranty === false) warrantyCount = 0;
+  var sheetCount = order.print_options?.core_return === false ? 0 : returnCount;
+  if (order.print_options?.return_waybill === false) returnCount = 0;
   var returned = returnCount > 0 ? customerOrderShippingMethodLabel(customerOrderSavedShippingMethod(order, "core_return"), "未登録") : "";
   return [
     { name: "商品発送送り状", detail: outbound + " / 受注1件", required: true },
     { name: "製品保証書", detail: warrantyCount > 0 ? warrantyCount + "枚" : "不要", required: warrantyCount > 0 },
-    { name: "コア返却シート", detail: returnCount > 0 ? returnCount + "枚" : "不要", required: returnCount > 0 },
+    { name: "コア返却シート", detail: sheetCount > 0 ? sheetCount + "枚" : "不要", required: sheetCount > 0 },
     { name: "コア返却用複写伝票", detail: returnCount > 0 ? returnCount + "枚 / " + returned : "不要", required: returnCount > 0 }
   ];
 }
@@ -24960,6 +24976,7 @@ async function printSalesOrderDocument(type, targetOrder) {
     && ["accepted", "shipping_ready"].indexOf(order.status) >= 0;
   var printActorId = currentUser && currentUser.id;
   if (!order || (!dispatch && !issueOnOutput) || salesOrderSaving || shippingDocumentSaving) return;
+  if (orderPrintSkipped(order, type)) { alert("この受注では印刷不要が指定されています。"); return; }
   if (type === "core_return" && !order.core_return_required) {
     alert("この注文はコア返却不要のため、コア返却シートを発行しません。");
     return;

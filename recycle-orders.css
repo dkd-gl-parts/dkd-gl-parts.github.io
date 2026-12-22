@@ -447,3 +447,23 @@ dialog.recycle-entry-dialog[open], .recycle-entry-dialog #recycle-body,
   }
   .recycle-entry-dialog .recycle-entry-footer > button { flex: 1; }
 }
+
+.recycle-delivery-stack { grid-area: delivery; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.recycle-entry-compact .recycle-delivery-stack { grid-area: auto; }
+.recycle-entry-memo { flex: 1; display: flex; flex-direction: column; }
+.recycle-entry-memo h3 label { font: inherit; color: inherit; }
+.recycle-entry-memo #recycle-note { width: 100%; flex: 1; min-height: 34px; resize: none; }
+.recycle-dialog .recycle-print-frame { min-inline-size: 0; padding: 1px 6px 5px; margin: 4px 0 0; border: 1px solid #92b3a7; border-radius: 6px; }
+.recycle-print-frame legend { font-weight: bold; color: #163c37; padding: 0 4px; }
+#recycle-print-summary { width: 100%; min-height: 32px; padding: 3px; }
+#recycle-print-options { margin: auto; width: min(390px, 96vw); box-sizing: border-box; padding: 12px; color: #163c37; border: 1px solid #849d93; border-radius: 9px; box-shadow: 0 8px 36px #163c3740; background: white; }
+#recycle-print-options label { display: grid; grid-template-columns: 1fr 112px; align-items: center; gap: 4px; margin-top: 6px; font-size: 14px; }
+#recycle-print-options p { margin: 8px 0; font-size: 13px; }
+#recycle-print-options button { width: 100%; }
+@media (max-height: 720px), (max-width: 1049px) {
+  .recycle-delivery-stack .recycle-grid { row-gap: 3px; }
+  .recycle-dialog .recycle-print-frame { display: flex; align-items: center; padding: 2px 4px; }
+  .recycle-print-frame legend { float: left; white-space: nowrap; flex: none; }
+  .recycle-entry-memo { display: grid; grid-template-columns: 5em 1fr; align-items: center; }
+  .recycle-entry-memo h3 { margin: 0; }
+}
