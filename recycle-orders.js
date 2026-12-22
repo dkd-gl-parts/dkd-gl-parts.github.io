@@ -131,6 +131,8 @@
         }
         if (id === "recycle-entry-channel") changeOrderContext(event.target);
         if (id === "recycle-search-category") resetProductSearch();
+        if (id === "recycle-packed-together" || id === "recycle-freight-mode") updatePackingField();
+        if (id === "recycle-bundle-size" || id.startsWith("recycle-size-")) { rememberCart(); void updateFreight(); }
         if (id === "recycle-destination") applyOfficeDestination();
         if (["recycle-destination","recycle-carrier","recycle-postal","recycle-address1","recycle-prefecture"].includes(id)) void updateStandardDelivery();
         if (event.target.closest("#recycle-settings-view")) settingsEdited(event);
@@ -441,7 +443,8 @@
         }).join("") + "</select>") +
       "<input id='recycle-product-query' type='search' maxlength='80'" + (recycleChannel() ? " aria-label='カルテ番号' placeholder='例 22 または 00000-000000000022'" : " aria-label='純正品番・メーカー品番' placeholder='品番を入力して検索'") + ">" + button("検索", "products") + "</div>" +
       "<div id='recycle-product-box' class='recycle-entry-popup' aria-label='商品候補' role='region'><div class='recycle-popup-head recycle-compact-only'><strong>商品候補</strong><button type='button' popovertarget='recycle-product-box' popovertargetaction='hide'>閉じる</button></div><p id='recycle-product-status' role='status'></p><div id='recycle-products'></div></div>" +
-      "<div class='recycle-cart-head'><h3 id='recycle-items-heading'>商品明細</h3><label id='recycle-packing-field' hidden><input type='checkbox' id='recycle-packed-together'>同梱セット</label></div><div id='recycle-cart' tabindex='0' aria-labelledby='recycle-items-heading' role='region'></div></section>" +
+      "<div class='recycle-cart-head'><h3 id='recycle-items-heading'>商品明細</h3><label id='recycle-packing-field' hidden><input type='checkbox' id='recycle-packed-together'>同梱セット</label>" +
+      (recycleChannel() ? "" : sizeSelect("bundle-size", "同梱後", [60,80,100,120,140,160,180,200], "")) + "</div><div id='recycle-cart' tabindex='0' aria-labelledby='recycle-items-heading' role='region'></div></section>" +
       "<div class='recycle-address-stack'><section class='recycle-entry-panel recycle-entry-address' aria-labelledby='recycle-address-heading'><div class='recycle-address-head'><h3 id='recycle-address-heading'>お届け先</h3><small id='recycle-postal-status' role='status'></small></div><div class='recycle-grid'>" +
       "<div class='recycle-postal-field'><label for='recycle-postal'>郵便番号（必須）</label><div class='recycle-postal-row'><input id='recycle-postal' maxlength='8' inputmode='numeric' autocomplete='postal-code' required>" + button("住所検索", "postal") + "</div></div>" +
       input("電話番号（必須）", "phone", "tel", "", "maxlength='20' required autocomplete='tel'") +
@@ -608,7 +611,9 @@
         "' aria-label='" + (i + 1) + "行目 " + label + "の印刷'" + (disabled ? " disabled" : "") + ">" +
         option("", disabled ? "対象外" : "受注に従う", value) + option("yes", "要", value) + option("no", "不要", value) + "</select></label>";
     }
-    return "<div class='recycle-line-print'>" + choice("warranty", "保証書", false) +
+    return "<div class='recycle-line-print'>" +
+      (recycleChannel() || Number(p.shipping_size_cm) > 0 ? "" : sizeSelect("size-" + i, "出荷サイズ", [60,80,100], p.manualSize)) +
+      choice("warranty", "保証書", false) +
       choice("core_return", "返却シート", !lineReturns(p)) + "</div>";
   }
   function linePrintOptions(p) {
@@ -623,6 +628,7 @@
     var extraId = "recycle-cart-extra-" + i;
     var title = e(p.genuine_part_number || p.manufacturer_part_number);
     return "<div class='recycle-cart-item' data-cart-index='" + i + "' role='group' aria-labelledby='recycle-line-title-" + i + "'><div class='recycle-line-title'><strong id='recycle-line-title-" + i + "'>" + (i + 1) + ". " + title + "</strong>" +
+      (!recycleChannel() && Number(p.shipping_size_cm) > 0 ? "<small>出荷サイズ " + e(p.shipping_size_cm) + "</small>" : "") +
       (p.karte_number ? "<small>カルテ番号 " + e(p.karte_number) + "</small>" : "") + "</div>" +
       input("数量", "quantity-" + i, "number", p.quantity, "min='1' max='99' step='1'") +
       input("単価（税抜・コア別）", "price-" + i, "number", p.price, "aria-label='成立単価（税抜・コア代別）' min='0' step='1'" + (recycleChannel() ? " max='99999999'" : " max='2147483647' placeholder='得意先単価'")) +
@@ -649,12 +655,118 @@
     return "<label class='recycle-print-document'><span>" + label + "</span><select id='recycle-print-" + type + "' aria-label='" + printLabels[type] + "の印刷'>" +
       "<option value=''>既定（要）</option><option value='yes'>要</option><option value='no'>不要</option></select></label>";
   }
+  var freightRead = 0;
+  function freightPanel() {
+    if (recycleChannel()) return "";
+    return "<div class='recycle-freight'>" +
+      "<label><span>送料</span><select id='recycle-freight-mode' aria-label='送料の指定'>" +
+      option("auto","自動計算","auto") + option("manual","手入力") + option("free","送料無料") + "</select></label>" +
+      "<label><span id='recycle-freight-tax'>金額（税別）</span><input id='recycle-freight' type='text' inputmode='numeric' autocomplete='off' aria-label='送料（円）' readonly></label></div>";
+  }
+  function autoFreight() { return field("freight-mode") === "auto"; }
+  function sizeSelect(id, label, sizes, selected) {
+    return "<label data-freight-size><span>" + label + "</span><select id='recycle-" + id + "'>" +
+      option("", "選択", selected || "") +
+      sizes.map(function (size) { return option(String(size), String(size), String(selected || "")); }).join("") + "</select></label>";
+  }
+  async function updateFreight() {
+    var sequence = ++freightRead;
+    var output = document.getElementById("recycle-freight");
+    if (!output || recycleChannel()) return;
+    var mode = field("freight-mode"), tax = document.getElementById("recycle-freight-tax");
+    tax.textContent = "金額（税別）";
+    if (mode === "manual") {
+      if (output.readOnly) {
+        output.value = output.dataset.autoFee || "";
+        output.readOnly = false;
+        output.placeholder = "1円以上";
+        output.focus();
+        if (output.select) output.select();
+      }
+      return;
+    }
+    output.readOnly = true;
+    output.value = "";
+    output.placeholder = "未計算";
+    delete output.dataset.autoFee;
+    if (mode === "free") { output.value = "0円"; return; }
+    if (!state.shippingReady || !state.cart.length) return;
+    var service = customerOrderDeliveryServiceFromKey(field("carrier"));
+    var prefecture = Number(field("prefecture"));
+    if (!service || !prefecture) { output.placeholder = "配送先待ち"; return; }
+    var packed = checked("packed-together"), weight = 0, size = 0;
+    for (var product of state.cart) {
+      var selected = packed ? Number(field("bundle-size")) : Number(product.shipping_size_cm) || Number(product.manualSize);
+      if (!selected) { output.placeholder = "サイズ待ち"; return; }
+      size = Math.max(size, selected);
+      weight += Number(product.shipping_weight_kg || 0) * Number(product.quantity);
+    }
+    output.placeholder = "計算中";
+    try {
+      var rates = await ensureSalesShippingRateRows();
+      if (sequence !== freightRead || !output.isConnected || !ownerCurrent()) return;
+      var matches = rates.filter(function (rate) {
+        return rate.is_active !== false && Number(rate.prefecture_code) === prefecture && rate.carrier_name === service.carrier_name &&
+          rate.service_name === service.service_name && rate.standard_fee_jpy != null &&
+          (rate.max_size_cm == null || Number(rate.max_size_cm) >= size) &&
+          ((size <= 140 && Number(rate.max_size_cm) > 0 && Number(rate.max_size_cm) <= 140) ||
+            weight === 0 || rate.max_weight_kg == null || Number(rate.max_weight_kg) >= weight);
+      }).sort(function (a, b) {
+        return (a.max_size_cm ?? 32767) - (b.max_size_cm ?? 32767) ||
+          (a.max_weight_kg ?? 999999) - (b.max_weight_kg ?? 999999) ||
+          (a.display_order ?? Infinity) - (b.display_order ?? Infinity) || a.shipping_rate_id - b.shipping_rate_id;
+      });
+      var fee = Number(matches[0]?.standard_fee_jpy);
+      if (!(fee > 0)) { output.placeholder = "運賃なし"; return; }
+      tax.textContent = matches[0].tax_type === "included" ? "金額（税込）" : "金額（税別）";
+      output.dataset.autoFee = String(fee);
+      output.value = yen(fee);
+    } catch (_) {
+      if (sequence === freightRead && output.isConnected) output.placeholder = "取得失敗";
+    }
+  }
+  function setFreight(address, packed) {
+    var mode = field("freight-mode");
+    address.freight_mode = mode;
+    if (mode === "manual") {
+      var fee = field("freight").normalize("NFKC");
+      if (!/^[1-9][0-9]{0,6}$/.test(fee)) {
+        focusEntry("freight");
+        throw new Error("送料は1～9,999,999円の整数で入力してください。0円は「送料無料」を選択してください。");
+      }
+      address.manual_freight_jpy = Number(fee);
+    } else if (mode === "auto" && packed) {
+      var box = Number(field("bundle-size"));
+      if (![60,80,100,120,140,160,180,200].includes(box)) {
+        focusEntry("bundle-size"); throw new Error("同梱後の箱サイズを選択してください。");
+      }
+      address.bundle_shipping_size_cm = box;
+    } else if (mode !== "auto" && mode !== "free") throw new Error("送料の指定方法を確認してください。");
+  }
+  function verifyFreight(order, quote) {
+    var address = order.shipping_address, mode = address.freight_mode, fee = quote.shipping_fee_jpy;
+    if (quote.freight_mode_verified !== mode || !Number.isSafeInteger(fee) ||
+        (mode === "free" ? fee !== 0 : fee <= 0) || (mode === "manual" && fee !== address.manual_freight_jpy)) {
+      throw new Error("送料の確認結果が指定と異なります。商品発送の送料を確認してください。");
+    }
+    if ((address.bundle_shipping_size_cm || order.items.some(function (item) { return item.manual_shipping_size_cm; })) &&
+        quote.freight_size_selection_verified !== true) throw new Error("指定した出荷サイズを確認できませんでした。");
+    if (mode === "auto") {
+      var output = document.getElementById("recycle-freight");
+      ++freightRead;
+      output.value = yen(fee);
+      output.dataset.autoFee = String(fee);
+      document.getElementById("recycle-freight-tax").textContent = quote.shipping_tax_type === "included" ? "金額（税込）" : "金額（税別）";
+    }
+    return "\n送料（" + ({auto:"自動計算",manual:"手入力",free:"送料無料"})[mode] +
+      (mode === "free" ? "" : quote.shipping_tax_type === "included" ? "・税込" : "・税別") + "） " + yen(fee);
+  }
   function printPanel() {
     return "<div class='recycle-print-frame' id='recycle-print-options' role='group' aria-label='配送・印刷設定'>" +
       "<section class='recycle-entry-panel recycle-shipping-group' aria-labelledby='recycle-send-heading'>" +
       "<h3 id='recycle-send-heading'>商品発送</h3>" +
       "<label><span>運送便</span><select id='recycle-carrier' aria-label='商品発送時の運送便' disabled></select></label>" +
-      printChoice("dispatch", "出荷指示書の印刷") + printChoice("warranty", "保証書の印刷") + "</section>" +
+      printChoice("dispatch", "出荷指示書の印刷") + printChoice("warranty", "保証書の印刷") + freightPanel() + "</section>" +
       "<section class='recycle-entry-panel recycle-shipping-group' id='recycle-return-field' aria-labelledby='recycle-return-heading'>" +
       "<h3 id='recycle-return-heading'>コア返却</h3>" +
       "<label><span>運送便</span><select id='recycle-return-carrier' aria-label='コア返却時の運送便' disabled></select></label>" +
@@ -684,6 +796,7 @@
   function rememberLine(i) {
     var p = state.cart[i];
     if (!p || !document.getElementById("recycle-quantity-" + i)) return;
+    p.manualSize = field("size-" + i);
     p.quantity = field("quantity-" + i);
     p.price = field("price-" + i);
     p.handling = field("core-" + i) || "standard";
@@ -707,6 +820,15 @@
     document.getElementById("recycle-packing-field").hidden=!available;
     toggle.disabled=!available;
     if (!available) toggle.checked=false;
+    var bundle = document.getElementById("recycle-bundle-size");
+    if (bundle) {
+      bundle.closest("label").hidden = !toggle.checked || !autoFreight();
+      if (!toggle.checked && bundle.value) bundle.value = "";
+      state.dialog.querySelectorAll("#recycle-cart [data-freight-size]").forEach(function (label) {
+        label.hidden = toggle.checked || !autoFreight();
+      });
+      void updateFreight();
+    }
   }
   function orderPayload() {
     if (!entryAllowed() || !orderCustomerId() || (recycleChannel() && !recycleReady())) throw new Error("受注先と受注区分を確認してください。");
@@ -730,6 +852,11 @@
           var unitPrice = Number(p.price);
           if (!/^\d{1,10}$/.test(p.price) || unitPrice > 2147483647) throw new Error("成立単価は0以上の整数で入力してください。");
           item.product_unit_price_jpy = unitPrice;
+        }
+        if (autoFreight() && !checked("packed-together") && !(Number(p.shipping_size_cm) > 0)) {
+          focus = "size-";
+          if (!["60","80","100"].includes(p.manualSize)) throw new Error("商品明細で出荷サイズを選択してください。");
+          item.manual_shipping_size_cm = Number(p.manualSize);
         }
         if (needsManualCoreCharge(p)) {
           focus = "manual-core-";
@@ -770,6 +897,7 @@
       if (Object.keys(overrides).length) address.staff_intake.print_options = overrides;
     }
     if (!recycleChannel()) {
+      setFreight(address, packedTogether);
       var destinationError = customerOrderDestinationError(address, carrier);
       if (destinationError) throw new Error(destinationError);
     }
@@ -865,20 +993,24 @@
     var ids = productSearchCardDkdIds(products);
     if (!ids.length) return [];
     var kinds = ["rebuilt", "aftermarket_new"];
-    var [availability, variants] = await Promise.all([
+    var [availability, variants, profiles] = await Promise.all([
       fetchCustomerOrderStockAvailabilityMap(products, kinds),
       sb.from("core_product_variants").select("dkd_shohin_id,product_kind,core_return_required,core_charge_jpy")
         .in("dkd_shohin_id", ids).in("product_kind", kinds).eq("is_active", true)
-        .order("product_variant_id", { ascending: true })
+        .order("product_variant_id", { ascending: true }),
+      sb.from("core_products").select("dkd_shohin_id,shipping_size_cm,shipping_weight_kg").in("dkd_shohin_id", ids)
     ]);
     if (availability.error) throw availability.error;
     if (variants.error) throw variants.error;
+    if (profiles.error) throw profiles.error;
+    var profilesById = new Map(profiles.data.map(function (row) { return [String(row.dkd_shohin_id), row]; }));
     return products.flatMap(function (product) {
       var dkd = productDkdId(product), rows = (variants.data || []).filter(function (row) { return String(row.dkd_shohin_id) === String(dkd); });
       return kinds.filter(function (productKind) { return rows.some(function (row) { return row.product_kind === productKind; }); }).map(function (productKind) {
         var core = coreReturnPolicyForKind(productKind, rows);
         return Object.assign({}, product, {
-          dkd_shohin_id: Number(dkd), product_kind: productKind, core_return_required: core.required,
+          dkd_shohin_id: Number(dkd), shipping_size_cm: profilesById.get(String(dkd))?.shipping_size_cm,
+          shipping_weight_kg: profilesById.get(String(dkd))?.shipping_weight_kg, product_kind: productKind, core_return_required: core.required,
           core_charge_jpy: core.charge, available_qty: availability.map[dkd]?.[productKind]?.total_available_qty || 0
         });
       });
@@ -956,6 +1088,7 @@
     if (epoch === state.epoch && ownerCurrent()) await finishOrder(registered);
   }
   async function updateStandardDelivery() {
+    void updateFreight();
     if (recycleChannel() || !state.shippingReady) return false;
     var output = document.getElementById("recycle-delivery-quote");
     var service = customerOrderDeliveryServiceFromKey(field("carrier"));
@@ -1026,7 +1159,7 @@
     var label = recycle ? "Recycle+" : orderEntryLabels()[1];
     var packingSummary = order.shipping_address.staff_intake?.packed_together
       ? "\n同梱セット " + quantityInCart() + "点 ／ 発送用送り状1枚" : "";
-    var confirmation = label + " ／ " + customer + "\n合計 " + yen(quote.total_jpy) + coreChargeSummary + packingSummary;
+    var confirmation = label + " ／ " + customer + "\n合計 " + yen(quote.total_jpy) + (recycle ? "" : verifyFreight(order, quote)) + coreChargeSummary + packingSummary;
     var printChanges = printSummary(order.shipping_address.staff_intake?.print_options);
     if (printChanges) confirmation += "\n印刷指定　" + printChanges;
     state.cart.forEach(function (p, i) {
