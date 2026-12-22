@@ -460,11 +460,20 @@ dialog.recycle-entry-dialog[open], .recycle-entry-dialog #recycle-body,
 .recycle-entry-dialog .recycle-shipping-group h3 { margin: 0; }
 .recycle-shipping-group label { align-self: end; }
 .recycle-shipping-group select { padding-inline: 4px; }
+.recycle-shipping-group .recycle-print-document {
+  display: grid; gap: 0; min-width: 0; border-radius: 6px;
+  background: #deeee8; color: #174a40; box-shadow: inset 0 0 0 1px #85ad9f;
+}
+#recycle-return-field .recycle-print-document {
+  background: #e2eef9; color: #244e6e; box-shadow: inset 0 0 0 1px #98b3cc;
+}
+.recycle-print-document > span { padding-block: 1px; text-align: center; }
+.recycle-entry-dialog .recycle-print-document select { border-radius: 0 0 6px 6px; }
 .recycle-entry-dialog #recycle-return-field { border-color: #98b3cc; border-left-color: #356887; background: #f6faff; }
 .recycle-entry-dialog #recycle-return-heading { color: #244e6e; }
 @media (max-width: 1199px) {
   .recycle-shipping-group:not([hidden]) {
-    grid-template-columns: 2.5em minmax(0,1fr) repeat(2,100px); gap: 5px;
+    grid-template-columns: 2.5em minmax(0,1fr) repeat(2,clamp(100px,12vw,112px)); gap: 5px;
   }
   .recycle-entry-dialog .recycle-shipping-group h3 { text-align: center; max-width: 2em; }
   .recycle-entry-dialog .recycle-shipping-group label { font-size: 12px; }

@@ -619,9 +619,9 @@
     setButtons();
   }
   function hasCoreReturn() { return state.cart.some(function (p) { return p.core_return_required && p.handling !== "charge_no_return" && p.handling !== "waive_no_return"; }); }
-  var printLabels = { dispatch: "出荷指示書", warranty: "保証書", core_return: "コア返却シート", return_waybill: "コア返却用送り状" };
+  var printLabels = { dispatch: "出荷指示書", warranty: "保証書", core_return: "コア返却シート", return_waybill: "コア返却用伝票（送り状）" };
   function printChoice(type, label) {
-    return "<label><span>" + label + "</span><select id='recycle-print-" + type + "' aria-label='" + printLabels[type] + "の印刷'>" +
+    return "<label class='recycle-print-document'><span>" + label + "</span><select id='recycle-print-" + type + "' aria-label='" + printLabels[type] + "の印刷'>" +
       "<option value=''>既定（要）</option><option value='yes'>要</option><option value='no'>不要</option></select></label>";
   }
   function printPanel() {
@@ -630,10 +630,10 @@
       "<h3 id='recycle-send-heading'>商品発送</h3>" +
       "<label><span>運送便</span><select id='recycle-carrier' aria-label='商品発送時の運送便' disabled></select></label>" +
       printChoice("dispatch", "出荷指示書の印刷") + printChoice("warranty", "保証書の印刷") + "</section>" +
-      "<section class='recycle-entry-panel recycle-shipping-group' id='recycle-return-field' aria-labelledby='recycle-return-heading' hidden>" +
+      "<section class='recycle-entry-panel recycle-shipping-group' id='recycle-return-field' aria-labelledby='recycle-return-heading'>" +
       "<h3 id='recycle-return-heading'>コア返却</h3>" +
       "<label><span>運送便</span><select id='recycle-return-carrier' aria-label='コア返却時の運送便' disabled></select></label>" +
-      printChoice("return_waybill", "送り状の印刷") + printChoice("core_return", "返却シートの印刷") + "</section></div>";
+      printChoice("return_waybill", "返却伝票の印刷") + printChoice("core_return", "返却シートの印刷") + "</section></div>";
   }
   function printOverrides() {
     var result = {};
@@ -648,13 +648,12 @@
     return Object.keys(options || {}).map(function (key) { return printLabels[key] + " " + (options[key] ? "要" : "不要"); }).join("、");
   }
   function updateReturnField() {
-    var required = hasCoreReturn();
-    document.getElementById("recycle-return-field").hidden = !required;
+    var applicable = !state.cart.length || hasCoreReturn();
     ["core_return", "return_waybill"].forEach(function (type) {
       var select = document.getElementById("recycle-print-" + type);
-      select.disabled = !required;
-      select.options[0].textContent = required ? "既定（要）" : "対象外";
-      if (!required) select.selectedIndex = 0;
+      select.disabled = !applicable;
+      select.options[0].textContent = applicable ? "既定（要）" : "対象外";
+      if (!applicable) select.selectedIndex = 0;
     });
   }
   function rememberLine(i) {
