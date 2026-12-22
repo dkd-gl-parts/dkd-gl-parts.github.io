@@ -22,7 +22,7 @@ const timed = {carrier_name:'ヤマト運輸',service_name:'宅急便タイム�
 const coreCarrier = {carrier_name:'佐川急便',service_name:'飛脚宅配便'};
 const key = service => encodeURIComponent(service.carrier_name) + '|' + encodeURIComponent(service.service_name);
 const defaults = {default_outbound_carrier_name:'ヤマト運輸',default_outbound_service_name:'宅急便',default_core_return_carrier_name:'佐川急便',default_core_return_service_name:'飛脚宅配便'};
-const products = [{dkd_shohin_id:123,genuine_part_number:'PART-12345',manufacturer_part_number:'M-12345',manufacturer:'合成',product_kind:'rebuilt',available_qty:3,core_return_required:true,core_charge_jpy:null}];
+const products = [{dkd_shohin_id:123,shipping_size_cm:80,genuine_part_number:'PART-12345',manufacturer_part_number:'M-12345',manufacturer:'合成',product_kind:'rebuilt',available_qty:3,core_return_required:true,core_charge_jpy:null}];
 const savedCust = {id:1,code:'5855',name:'ブロードリーフ Recycle＋',billing_customer_code:'5855',closing_code:'31'};
 const nextCust = {id:2,code:'5856',name:'ブロードリーフ新集約先',billing_customer_code:'5856',closing_code:'20'};
 const customerRows = [{id:1,source_customer_code:'5855',customer_name:savedCust.name},{id:9,source_customer_code:'9001',customer_name:'合成得意先'}];
@@ -37,6 +37,7 @@ const ctx = {
   currentUser:{id:'fixture-actor'}, currentLang:'ja', CUSTOMER_CATALOG_SHORT_QUERY_MAX:5, CUSTOMER_ORDER_YAMATO_OFFICES:[yamatoOffice],
   canManageSalesOrders:()=>recycleAllowed, canStartInternalCustomerOrderEntry:()=>regularAllowed,
   loadDetailSalesCustomerOptions:async()=>customerRows, defaultCustomerDisplaySettings:()=>defaults,
+  ensureSalesShippingRateRows:async()=>[west,timed].flatMap(s=>[13,27].flatMap(prefecture_code=>[60,80,100,140].map(max_size_cm=>({...s,prefecture_code,max_size_cm,standard_fee_jpy:max_size_cm*10+(prefecture_code===27?500:0)+(s===timed?250:0)})))),
   ensureCustomerAccessShippingServices:async()=>{}, customerAccessShippingServices:[west,timed],
   customerOrderCoreReturnDeliveryServices:()=>[west,timed,coreCarrier],
   customerOrderDeliveryServiceKey:key,
@@ -57,7 +58,7 @@ const ctx = {
   enterSalesOrderMgmt:async()=>{readOrderList++;},loadSalesOrderDetail:async(id)=>{orderOpened=id;},
   sb:{
     from(table) {
-      return {select(){return this;},eq(column,id){if(column==='sales_customer_id')this.id=id;return this;},in(){return this;},
+      return {select(){return this;},eq(column,id){if(column==='sales_customer_id')this.id=id;return this;},in(){return table==='core_products'?{data:products}:this;},
         async order(){return {data:table==='assy_categories'?[{category_code:'starter',label_ja:'スターター'}]:products};},
         async maybeSingle(){assert.equal(table,'customer_display_settings');return shippingError?{error:{message:'offline'}}:{data:{...defaults,default_outbound_service_name:this.id==='1'?timed.service_name:west.service_name}};}};
     },
@@ -87,7 +88,9 @@ const ctx = {
           const charge=item.manual_core_charge_jpy||0;
           return {...item,core_charge_jpy:charge,unit_price_jpy:(item.unit_price_jpy??item.product_unit_price_jpy??12500)+charge};
         });
-        return {data:{valid:true,items,total_jpy:23100,preview_token:'synthetic-preview',core_charge_total_jpy:items.reduce((sum,i)=>sum+i.core_charge_jpy*i.quantity,0),recycle_policy:channel==='recycle'?{settlement_mode:'external'}:undefined}};
+        const addr=args.target_shipping_address||{};
+        return {data:{valid:true,items,freight_size_selection_verified:true,freight_mode_verified:addr.freight_mode,
+          shipping_fee_jpy:addr.freight_mode==='free'?0:addr.manual_freight_jpy||800,total_jpy:23100,preview_token:'synthetic-preview',core_charge_total_jpy:items.reduce((sum,i)=>sum+i.core_charge_jpy*i.quantity,0),recycle_policy:channel==='recycle'?{settlement_mode:'external'}:undefined}};
       }
       if (action==='place') {
         writes.push({channel,args});
@@ -174,7 +177,22 @@ vm.runInContext(source,ctx);
   eq(el('carrier').closest('.recycle-print-frame')!==null,true);
   eq(el('return-carrier').closest('.recycle-print-frame')!==null,true);
   eq(el('delivery-date').value,'2026-12-04');
-  confirmed=false;await select('core-0','waive_no_return');await click('place');
+  confirmed=false;
+  eq(el('freight-mode').value,'auto');eq(el('freight').value,'1,050円');
+  await select('freight-mode','manual');eq(el('freight').value,'1050');
+  const beforeFreight=previews.length;
+  for(const bad of ['0','','-1','1.5','10000000']){
+    input('freight',bad);await click('place');eq(previews.length,beforeFreight);
+    eq(el('message').textContent.includes('送料無料'),true);
+  }
+  input('freight','1234');await select('prefecture','27');eq(el('freight').value,'1234');
+  await click('place');eq(previews.at(-1).args.target_shipping_address.manual_freight_jpy,1234);eq(confirmText.includes('1,234円'),true);
+  await select('freight-mode','free');eq(el('freight').value,'0円');await click('place');
+  eq(previews.at(-1).args.target_shipping_address.freight_mode,'free');eq(previews.at(-1).args.target_shipping_address.manual_freight_jpy,undefined);
+  eq(confirmText.includes('送料無料'),true);
+  await select('freight-mode','auto');eq(el('freight').value,'1,550円');
+  await select('prefecture','13');eq(el('freight').value,'1,050円');
+  await select('core-0','waive_no_return');await click('place');
   eq(previews.at(-1).args.target_items[0].core_return_handling,'waive_no_return');
   eq(previews.at(-1).args.target_shipping_method.service_name,timed.service_name);
   await select('carrier',key(west));await select('return-carrier',key(timed));
@@ -196,7 +214,7 @@ vm.runInContext(source,ctx);
   eq(el('print-summary'),null);
   eq(el('vehicle-box').parentElement.classList.contains('recycle-address-stack'),true);
   await select('print-warranty','no');await select('print-return_waybill','no');
-  eq(el('packing-field').hidden,true);input('quantity-0','2');eq(el('packing-field').hidden,false);bundle();
+  eq(el('packing-field').hidden,true);input('quantity-0','2');eq(el('packing-field').hidden,false);bundle();await select('bundle-size','100');
   await select('destination','068721');eq(el('prefecture').value,'27');
   eq(el('address1').value,yamatoOffice.address_line_1);
   confirmed=false;await click('place');
@@ -215,7 +233,7 @@ vm.runInContext(source,ctx);
   eq(pp.args.target_shipping_address.vehicle_information.chassis_number,'CAR-001');
   eq(pp.args.target_shipping_address.staff_intake.print_options.dispatch,true);eq(pp.args.target_shipping_address.staff_intake.print_options.return_waybill,false);
   eq(pp.args.target_shipping_address.staff_intake.karte_number,undefined);eq(pp.args.target_shipping_address.staff_intake.print_options.warranty,false);eq(pp.args.target_shipping_address.staff_intake.packed_together,true);
-  eq(pp.args.target_items[0].quantity,2);
+  eq(pp.args.target_items[0].quantity,2);eq(pp.args.target_shipping_address.bundle_shipping_size_cm,100);
   eq(confirmText.includes('発送用送り状1枚'),true);
   eq(pp.args.target_core_return_shipping_method.service_name,coreCarrier.service_name);
   eq(writes.length,0);eq(confirmText.includes('23,100円'),true);eq(confirmText.includes('手数料'),false);
@@ -238,7 +256,7 @@ vm.runInContext(source,ctx);
 
   await open();await select('entry-channel','recycle');
   eq(dialog(),shared);eq(el('title').textContent,'受注入力');eq(el('order-customer'),null);
-  eq(el('carrier').value,key(timed));eq(el('return-carrier').value,key(coreCarrier));eq(el('marketplace'),null);
+  eq(el('carrier').value,key(timed));eq(el('return-carrier').value,key(coreCarrier));eq(el('marketplace'),null);eq(!!el('freight-mode'),false);
   input('product-query','invalid');await click('products');eq(el('product-status').textContent.includes('形式'),true);
   input('product-query','23');await click('products');eq(el('product-status').textContent.includes('見つかりません'),true);
   productError=true;input('product-query','22');await click('products');eq(el('product-status').textContent,'商品読込失敗');productError=false;
