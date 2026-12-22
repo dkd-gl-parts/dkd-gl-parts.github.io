@@ -621,7 +621,7 @@
   function hasCoreReturn() { return state.cart.some(function (p) { return p.core_return_required && p.handling !== "charge_no_return" && p.handling !== "waive_no_return"; }); }
   var printLabels = { dispatch: "出荷指示書", warranty: "保証書", core_return: "コア返却シート", return_waybill: "コア返却用伝票（送り状）" };
   function printChoice(type, label) {
-    return "<label><span>" + label + "</span><select id='recycle-print-" + type + "' aria-label='" + printLabels[type] + "の印刷'>" +
+    return "<label class='recycle-print-document'><span>" + label + "</span><select id='recycle-print-" + type + "' aria-label='" + printLabels[type] + "の印刷'>" +
       "<option value=''>既定（要）</option><option value='yes'>要</option><option value='no'>不要</option></select></label>";
   }
   function printPanel() {
