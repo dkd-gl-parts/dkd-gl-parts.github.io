@@ -13503,3 +13503,10 @@ html[data-product-3d-paused] :is(
   .sa-top, .sa-row { padding:4px; }
   .sales-accounting-export-card .sales-accounting-export-issues button { padding:0 4px; }
 }
+
+/* Keep the background workspace stationary while reviewing an export. */
+body:has(#sales-accounting-export-overlay.show) .screen.active { position:fixed; inset:0; }
+#sa-history[open] > summary { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; }
+#sa-history[open] > summary::after { float:none; margin-left:auto; }
+#sa-history[open] > summary small { margin:0; }
+#sa-history[open] .sales-accounting-export-history { min-height:0; }
