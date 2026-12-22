@@ -13510,3 +13510,34 @@ body:has(#sales-accounting-export-overlay.show) .screen.active { position:fixed;
 #sa-history[open] > summary::after { float:none; margin-left:auto; }
 #sa-history[open] > summary small { margin:0; }
 #sa-history[open] .sales-accounting-export-history { min-height:0; }
+
+/* Sales King instructions stay above the output preview. */
+#sales-accounting-sales-guide { padding:6px 16px; color:#20573f; }
+#sales-accounting-sales-guide h4 { margin:0 0 4px; font-size:13px; }
+.sales-accounting-sales-guide-body { padding:0; border:0; }
+.sales-accounting-sales-steps { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.sales-accounting-sales-steps li { grid-template-columns:20px minmax(0,1fr); align-items:center; gap:5px; padding:3px 6px; }
+.sales-accounting-sales-steps li::before { width:19px; height:19px; font-size:12px; }
+.sales-accounting-sales-steps button { padding:2px; border:0; color:#176349; background:white; font-size:12px; font-weight:700; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+
+#sa-step-info { margin:auto; width:min(420px,calc(100vw - 32px)); padding:16px; border:1px solid #bad5c6; border-radius:9px; background:white; color:#21392d; font-size:14px; line-height:1.6; box-shadow:0 8px 40px #112b2040; }
+#sa-step-info::backdrop { background:#112b2040; }
+#sa-step-info p { margin:10px 0; }
+#sa-step-info p + p { font-size:12px; color:#486054; }
+#sa-step-info button { display:block; margin-left:auto; border:0; padding:7px 18px; border-radius:5px; background:#216246; color:white; cursor:pointer; }
+@media(min-width:1100px) and (min-height:880px) {
+  .sales-accounting-export-body { --sa-text:block; --sa-link:none; }
+}
+@media(min-width:1100px) and (min-height:700px) {
+  .sales-accounting-export-body:has(.sales-accounting-export-candidates[hidden]):has(#sa-orders-pages[hidden]):not(:has(#sa-orders .sa-row:nth-child(3))) { --sa-text:block; --sa-link:none; }
+}
+.sales-accounting-sales-steps button { display:var(--sa-link,inline-block); }
+.sales-accounting-sales-steps :is(strong,p), .sales-accounting-sales-note { display:var(--sa-text,none); font-size:12px; line-height:1.45; }
+.sales-accounting-sales-steps p { margin-top:3px; }
+.sales-accounting-sales-note { margin-top:4px; padding:3px 8px; }
+@media(max-width:700px) {
+  #sales-accounting-sales-guide { padding:3px 8px; }
+  #sales-accounting-sales-guide h4 { font-size:12px; margin-bottom:2px; }
+  .sales-accounting-sales-steps { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .sales-accounting-sales-steps li { padding:1px 3px; gap:2px; }
+}
