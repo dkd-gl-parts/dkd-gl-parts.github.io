@@ -81,7 +81,7 @@
 .recycle-entry-dialog #recycle-products:empty { display: none; }
 .recycle-entry-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-areas: "products address" "products delivery" "order delivery"; gap: 6px; margin-top: 6px; align-items: start; }
 .recycle-entry-products { grid-area: products; }
-.recycle-entry-address { grid-area: address; }
+.recycle-address-stack { grid-area: address; min-width: 0; display: grid; gap: 5px; }
 .recycle-entry-order { grid-area: order; }
 .recycle-entry-delivery { grid-area: delivery; }
 .recycle-entry-extra { display: contents; }
@@ -251,7 +251,7 @@
 .recycle-customer-options button { display: block; width: 100%; min-height: 34px; margin: 0; padding: 4px 8px; border: 0; text-align: left; overflow-wrap: anywhere; }
 .recycle-customer-options button[aria-selected=true] { background: #e4f1ea; color: #194a36; }
 .recycle-customer-options p { margin: 4px 6px; font-size: 13px; }
-.recycle-vehicle-panel { grid-area: vehicle; }
+.recycle-vehicle-panel { min-width: 0; }
 .recycle-vehicle-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .recycle-vehicle-heading button { min-height: 32px; padding: 3px 7px; }
 .recycle-vehicle-panel:not([popover]) .recycle-vehicle-close { display: none; }
@@ -261,9 +261,8 @@
   .recycle-entry-panel .recycle-search { grid-template-columns: auto minmax(0,32rem) auto; justify-content: start; }
 }
 @media (min-width: 1050px) and (min-height: 720px) {
-  .recycle-entry-grid:has(.recycle-vehicle-panel:not([popover])) { grid-template-areas: "products address" "products delivery" "order delivery" "vehicle vehicle"; }
   .recycle-entry-dialog .recycle-vehicle-toggle { display: none; }
-  .recycle-vehicle-panel:not([popover]) .recycle-grid { grid-template-columns: minmax(0,1.25fr) repeat(4,minmax(0,1fr)) repeat(3,minmax(0,.85fr)); }
+  .recycle-vehicle-panel:not([popover]) .recycle-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @supports (top: anchor(bottom)) {
   @media (min-width: 801px) {
@@ -278,7 +277,6 @@
   .recycle-customer-control input { min-height: 28px; padding: 3px 4px; font-size: 12px; }
   .recycle-customer-control button { flex-basis: 26px; min-height: 28px; }
   .recycle-entry-panel #recycle-packing-field { font-size: 11px; }
-  .recycle-entry-dialog .recycle-header nav .recycle-vehicle-toggle { font-size: 11px; white-space: nowrap; }
 }
 
 @media (max-width: 480px) {
@@ -300,7 +298,7 @@ dialog.recycle-entry-dialog[open] { inset: 0; margin: 0; width: 100vw; height: 1
 @media (max-width: 800px), (max-width: 1049px) and (max-height: 820px) {
   .recycle-section-switch { display: flex; gap: 5px; }
   .recycle-section-switch button { min-height: 30px; padding: 2px 8px; }
-  #recycle-entry-fields:not([data-section=address]) .recycle-entry-address,
+  #recycle-entry-fields:not([data-section=address]) .recycle-address-stack,
   #recycle-entry-fields[data-section=address] .recycle-entry-products { display: none; }
 }
 
@@ -321,15 +319,13 @@ html:has(dialog.recycle-entry-dialog[open]), body:has(dialog.recycle-entry-dialo
   min-width: 0;
 }
 @media (min-width: 1050px) {
-  .recycle-entry-grid, .recycle-entry-grid:has(.recycle-vehicle-panel:not([popover])) {
+  .recycle-entry-grid {
     grid-template-columns: minmax(465px, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: "products address delivery" "order address delivery" "vehicle vehicle vehicle";
+    grid-template-areas: "products address delivery" "order address delivery" "print print print";
   }
 }
 @media (min-width: 801px) and (max-width: 1049px) and (min-height: 821px) {
-  .recycle-entry-grid {
-    grid-template-areas: "products address" "products delivery" "order delivery";
-  }
+  .recycle-entry-grid { grid-template-areas: "products address" "products delivery" "order delivery" "print print"; }
 }
 
 dialog.recycle-entry-dialog[open], .recycle-entry-dialog #recycle-body,
@@ -360,7 +356,7 @@ dialog.recycle-entry-dialog[open], .recycle-entry-dialog #recycle-body,
   .recycle-entry-compact .recycle-cart-item > button[popovertarget] { grid-column: 3; }
 }
 @media (min-width: 801px) and (max-width: 1049px) and (min-height: 821px) {
-  .recycle-entry-grid { grid-template-rows: auto minmax(0,1fr) auto; }
+  .recycle-entry-grid { grid-template-rows: auto minmax(0,1fr) auto auto; }
 }
 
 /* Order entry: distinguish the customer, editable lines and review action. */
@@ -453,17 +449,64 @@ dialog.recycle-entry-dialog[open], .recycle-entry-dialog #recycle-body,
 .recycle-entry-memo { flex: 1; display: flex; flex-direction: column; }
 .recycle-entry-memo h3 label { font: inherit; color: inherit; }
 .recycle-entry-memo #recycle-note { width: 100%; flex: 1; min-height: 34px; resize: none; }
-.recycle-dialog .recycle-print-frame { min-inline-size: 0; padding: 1px 6px 5px; margin: 4px 0 0; border: 1px solid #92b3a7; border-radius: 6px; }
-.recycle-print-frame legend { font-weight: bold; color: #163c37; padding: 0 4px; }
-#recycle-print-summary { width: 100%; min-height: 32px; padding: 3px; }
-#recycle-print-options { margin: auto; width: min(390px, 96vw); box-sizing: border-box; padding: 12px; color: #163c37; border: 1px solid #849d93; border-radius: 9px; box-shadow: 0 8px 36px #163c3740; background: white; }
-#recycle-print-options label { display: grid; grid-template-columns: 1fr 112px; align-items: center; gap: 4px; margin-top: 6px; font-size: 14px; }
-#recycle-print-options p { margin: 8px 0; font-size: 13px; }
-#recycle-print-options button { width: 100%; }
+
+.recycle-entry-dialog .recycle-vehicle-toggle { width: 100%; min-height: 34px; }
+.recycle-entry-dialog :is(.recycle-print-frame,.recycle-entry-delivery) { border-color: #85ad9f; border-left: 4px solid var(--entry-accent); background: #f6fcf9; }
+.recycle-print-frame { grid-area: print; display: flex; align-items: center; gap: 16px; }
+.recycle-entry-dialog .recycle-print-frame h3 { margin: 0; white-space: nowrap; }
+.recycle-print-carriers, #recycle-print-options { min-width: 0; display: grid; gap: 6px 10px; }
+.recycle-print-carriers { flex: 1.6; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.recycle-print-carriers:not(:has(#recycle-return-field[hidden])) { flex: 3; }
+.recycle-print-carriers:has(#recycle-return-field[hidden]) { grid-template-columns: minmax(0,1fr); }
+#recycle-print-options { flex: 4; grid-template-columns: repeat(4,minmax(0,1fr)); }
+.recycle-print-frame label { align-content: end; }
+.recycle-print-frame label[hidden] { display: none; }
+.recycle-print-frame select { padding-inline: 4px; }
+#recycle-print-options select:disabled { background: #f1f4f3; color: #586662; }
+@media (max-width: 1149px) {
+  .recycle-print-frame { gap: 8px; }
+  .recycle-entry-dialog .recycle-print-frame h3 { white-space: normal; }
+  #recycle-entry-fields:not(.recycle-entry-compact) .recycle-print-frame h3 span { display: block; }
+  .recycle-print-carriers, #recycle-print-options { gap: 4px; }
+}
 @media (max-height: 720px), (max-width: 1049px) {
   .recycle-delivery-stack .recycle-grid { row-gap: 3px; }
-  .recycle-dialog .recycle-print-frame { display: flex; align-items: center; padding: 2px 4px; }
-  .recycle-print-frame legend { float: left; white-space: nowrap; flex: none; }
   .recycle-entry-memo { display: grid; grid-template-columns: 5em 1fr; align-items: center; }
   .recycle-entry-memo h3 { margin: 0; }
+}
+.recycle-entry-compact .recycle-print-frame { display: grid; grid-template-columns: minmax(0,1fr); gap: 3px; }
+.recycle-entry-compact #recycle-print-options { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px 8px; }
+@media (max-height: 660px) {
+  .recycle-entry-compact .recycle-entry-extra[popover] { padding: 5px; gap: 3px; }
+  .recycle-entry-compact .recycle-entry-extra .recycle-entry-panel { padding-block: 3px; }
+  .recycle-entry-compact .recycle-entry-extra :is(input,select,textarea) { min-height: 30px; padding-block: 3px; }
+}
+
+@media (min-width:1050px) {
+  .recycle-delivery-stack { align-self: stretch; }
+  .recycle-entry-memo { display: flex; flex-direction: column; align-items: stretch; }
+  .recycle-entry-memo #recycle-note { flex: 1 1 auto; }
+}
+@media (min-width:1050px) and (max-height:850px) {
+  .recycle-entry-dialog .recycle-entry-grid { gap: 6px; }
+  .recycle-entry-dialog .recycle-address-stack .recycle-entry-panel { padding-block: 4px; }
+  .recycle-entry-dialog .recycle-address-stack .recycle-grid { row-gap: 2px; }
+  .recycle-address-stack .recycle-grid :is(input, select, button) { min-height: 30px; padding-block: 3px; }
+}
+@media (min-width:1050px) and (max-height:760px) {
+  .recycle-entry-dialog .recycle-address-stack .recycle-grid label { font-size: 12px; }
+  .recycle-entry-dialog .recycle-vehicle-panel .recycle-grid input { min-height: 28px; }
+  .recycle-entry-dialog .recycle-print-frame { padding-block: 4px; }
+  .recycle-entry-dialog .recycle-print-frame select { min-height: 30px; padding-block: 3px; }
+}
+
+@media (min-width:801px) and (max-width:1049px) {
+  .recycle-address-stack .recycle-grid, .recycle-delivery-stack .recycle-grid { row-gap: 2px; }
+  :is(.recycle-address-stack, .recycle-delivery-stack) .recycle-grid :is(input, select, button) { min-height: 29px; padding-block: 3px; }
+}
+
+@media (max-width: 420px) {
+  .recycle-entry-compact .recycle-print-carriers { grid-template-columns: minmax(0,1fr); gap: 3px; }
+  .recycle-print-carriers label:not([hidden]) { grid-template-columns: 6em minmax(0,1fr); align-items: center; }
+  .recycle-entry-compact .recycle-print-carriers label { font-size: 12px; line-height: 1.15; }
 }

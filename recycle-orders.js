@@ -118,7 +118,6 @@
         if (event.target.closest("#recycle-settings-view")) settingsEdited(event);
       });
       state.dialog.addEventListener("change", function (event) {
-        if (event.target.id?.startsWith("recycle-print-")) updateReturnField();
         var id = event.target.id;
         if (id.startsWith("recycle-core-")) {
           var lineIndex = Number(event.target.closest("[data-cart-index]").dataset.cartIndex);
@@ -149,7 +148,7 @@
       });
     }
     if (!state.dialog.open) state.dialog.showModal();
-    state.dialog.innerHTML = "<header class='recycle-header'><div><h2 id='recycle-title' tabindex='-1'>" + e(orderEntryLabels()[0]) + "</h2></div><nav class='recycle-actions' aria-label='社内受注の操作'>" + button("受注入力に戻る", "entry", "id='recycle-back' hidden") + "<button type='button' class='recycle-vehicle-toggle' popovertarget='recycle-vehicle-box'>車両情報</button>" + button("集約先設定", "settings", "id='recycle-settings-open' hidden") + button("結果を確認", "result", "id='recycle-check-result' hidden") + button("閉じる", "close") + "<a class='sales-order-help-link' id='recycle-fax-order-help' hidden data-fax-help-section='order' href='assets/help/fax-order.html#order' target='_blank' rel='noopener noreferrer' aria-label='ヘルプ（別ウィンドウ）'>ヘルプ</a><a class='sales-order-help-link' hidden data-feature-help href='assets/help/features.html?v=1#recycle-entry' target='_blank' rel='noopener noreferrer' aria-label='ヘルプ（別ウィンドウ）'>ヘルプ</a></nav></header><div id='recycle-feedback' class='recycle-entry-popup'><p id='recycle-message' role='status' aria-live='polite'>読み込んでいます。</p><button type='button' class='recycle-feedback-close' popovertarget='recycle-feedback' popovertargetaction='hide'>閉じる</button></div><div id='recycle-body'></div>";
+    state.dialog.innerHTML = "<header class='recycle-header'><div><h2 id='recycle-title' tabindex='-1'>" + e(orderEntryLabels()[0]) + "</h2></div><nav class='recycle-actions' aria-label='社内受注の操作'>" + button("受注入力に戻る", "entry", "id='recycle-back' hidden") + button("集約先設定", "settings", "id='recycle-settings-open' hidden") + button("結果を確認", "result", "id='recycle-check-result' hidden") + button("閉じる", "close") + "<a class='sales-order-help-link' id='recycle-fax-order-help' hidden data-fax-help-section='order' href='assets/help/fax-order.html#order' target='_blank' rel='noopener noreferrer' aria-label='ヘルプ（別ウィンドウ）'>ヘルプ</a><a class='sales-order-help-link' hidden data-feature-help href='assets/help/features.html?v=1#recycle-entry' target='_blank' rel='noopener noreferrer' aria-label='ヘルプ（別ウィンドウ）'>ヘルプ</a></nav></header><div id='recycle-feedback' class='recycle-entry-popup'><p id='recycle-message' role='status' aria-live='polite'>読み込んでいます。</p><button type='button' class='recycle-feedback-close' popovertarget='recycle-feedback' popovertargetaction='hide'>閉じる</button></div><div id='recycle-body'></div>";
     setButtons();
     var epoch = state.epoch;
     var [cfg, customers, categories] = await Promise.allSettled([
@@ -439,7 +438,7 @@
       "<input id='recycle-product-query' type='search' maxlength='80'" + (recycleChannel() ? " aria-label='カルテ番号' placeholder='例 22 または 00000-000000000022'" : " aria-label='純正品番・メーカー品番' placeholder='品番を入力して検索'") + ">" + button("検索", "products") + "</div>" +
       "<div id='recycle-product-box' class='recycle-entry-popup' aria-label='商品候補' role='region'><div class='recycle-popup-head recycle-compact-only'><strong>商品候補</strong><button type='button' popovertarget='recycle-product-box' popovertargetaction='hide'>閉じる</button></div><p id='recycle-product-status' role='status'></p><div id='recycle-products'></div></div>" +
       "<div class='recycle-cart-head'><h3 id='recycle-items-heading'>商品明細</h3><label id='recycle-packing-field' hidden><input type='checkbox' id='recycle-packed-together'>同梱セット</label></div><div id='recycle-cart' tabindex='0' aria-labelledby='recycle-items-heading' role='region'></div></section>" +
-      "<section class='recycle-entry-panel recycle-entry-address' aria-labelledby='recycle-address-heading'><div class='recycle-address-head'><h3 id='recycle-address-heading'>お届け先</h3><small id='recycle-postal-status' role='status'></small></div><div class='recycle-grid'>" +
+      "<div class='recycle-address-stack'><section class='recycle-entry-panel recycle-entry-address' aria-labelledby='recycle-address-heading'><div class='recycle-address-head'><h3 id='recycle-address-heading'>お届け先</h3><small id='recycle-postal-status' role='status'></small></div><div class='recycle-grid'>" +
       "<div class='recycle-postal-field'><label for='recycle-postal'>郵便番号（必須）</label><div class='recycle-postal-row'><input id='recycle-postal' maxlength='8' inputmode='numeric' autocomplete='postal-code' required>" + button("住所検索", "postal") + "</div></div>" +
       input("電話番号（必須）", "phone", "tel", "", "maxlength='20' required autocomplete='tel'") +
       "<label><span>都道府県</span><select id='recycle-prefecture'><option value=''>選択してください</option>" + prefs.map(function (p) { return option(String(Array.isArray(p) ? p[0] : p.code), Array.isArray(p) ? p[1] : p.name, ""); }).join("") + "</select></label>" +
@@ -448,7 +447,7 @@
       input("直送先名", "company", "text", "", "maxlength='120' autocomplete='organization'") +
       input("宛名・担当者", "recipient", "text", "", "maxlength='80' autocomplete='name'") +
       "</div>" +
-      "<div id='recycle-postal-box' class='recycle-entry-popup' aria-label='住所候補' role='region'><div class='recycle-popup-head recycle-compact-only'><strong>住所候補</strong><button type='button' popovertarget='recycle-postal-box' popovertargetaction='hide'>閉じる</button></div><div id='recycle-postal-results'></div></div></section>" +
+      "<div id='recycle-postal-box' class='recycle-entry-popup' aria-label='住所候補' role='region'><div class='recycle-popup-head recycle-compact-only'><strong>住所候補</strong><button type='button' popovertarget='recycle-postal-box' popovertargetaction='hide'>閉じる</button></div><div id='recycle-postal-results'></div></div></section><button type='button' class='recycle-vehicle-toggle' popovertarget='recycle-vehicle-box'>車両情報</button>" + vehicleEntryPanel() + "</div>" +
       "<div id='recycle-entry-extra' class='recycle-entry-popup recycle-entry-extra' aria-label='受注・配送の補足' role='region'><div class='recycle-popup-head recycle-compact-only'><strong>受注・配送の補足</strong><button type='button' popovertarget='recycle-entry-extra' popovertargetaction='hide'>閉じる</button></div>" +
       (recycleChannel() ? "<section class='recycle-entry-panel recycle-entry-order' aria-labelledby='recycle-order-heading'><h3 id='recycle-order-heading'>受注情報</h3><div class='recycle-grid'>" +
         input("Recycle+注文番号（任意）", "external", "text", "", "maxlength='120'") + input("元の発注会社（参考）", "buyer", "text", "", "maxlength='200'") +
@@ -456,12 +455,10 @@
         "<label><span>送料の税</span><select id='recycle-shipping-tax'><option value='excluded'>税別</option><option value='included'>税込</option></select></label></div></section>" :
         "<section class='recycle-entry-panel recycle-extra-actions' aria-label='受注情報'><h3>受注情報</h3><button type='button' popovertarget='recycle-office-box'>営業所受取</button></section>") +
       "<div class='recycle-delivery-stack'><section class='recycle-entry-panel recycle-entry-delivery' aria-labelledby='recycle-delivery-heading'><div class='recycle-delivery-head'><h3 id='recycle-delivery-heading'>配送</h3>" + button("配送設定を再読込", "retry_shipping", "id='recycle-shipping-retry' hidden") + "</div><div class='recycle-grid'>" +
-      "<label><span>商品発送時の運送便</span><select id='recycle-carrier' disabled></select></label>" +
       input("お届け希望日", "delivery-date", "date", "") + "<label><span>時間帯</span><select id='recycle-delivery-time'><option value=''>指定なし</option><option value='0812'>午前中</option><option value='1416'>14～16時</option><option value='1618'>16～18時</option><option value='1820'>18～20時</option><option value='1921'>19～21時</option></select></label>" +
-      "<label id='recycle-return-field' hidden><span>コア返却時の運送便</span><select id='recycle-return-carrier' disabled></select></label>" +
       (recycleChannel() ? input("カルテNo.", "staff-karte-number", "text", "", "maxlength='40' autocomplete='off' placeholder='注文書に記載がある場合'") : "") +
-      (recycleChannel() ? "" : "<small id='recycle-delivery-quote' role='status'></small>") + "</div>" + printPanel() +
-      "</section><section class='recycle-entry-panel recycle-entry-memo'><h3><label for='recycle-note'>注文メモ</label></h3><textarea id='recycle-note' maxlength='500' rows='1'></textarea></section></div></div>" + vehicleEntryPanel() + "</div>" +
+      (recycleChannel() ? "" : "<small id='recycle-delivery-quote' role='status'></small>") + "</div>" +
+      "</section><section class='recycle-entry-panel recycle-entry-memo'><h3><label for='recycle-note'>注文メモ</label></h3><textarea id='recycle-note' maxlength='500' rows='1'></textarea></section></div>" + printPanel() + "</div></div>" +
       "<div class='recycle-entry-footer'><button type='button' class='recycle-compact-only' popovertarget='recycle-entry-extra'>受注・配送の補足</button>" + button("登録内容を確認", "place", "class='customer-order-submit-button' data-recycle-write") + "</div>" + (recycleChannel() ? "" : standardOfficePopover()) + "</fieldset>";
   }
   var vehicleFieldNames = [
@@ -624,11 +621,13 @@
   function hasCoreReturn() { return state.cart.some(function (p) { return p.core_return_required && p.handling !== "charge_no_return" && p.handling !== "waive_no_return"; }); }
   var printLabels = { dispatch: "出荷帳票", warranty: "保証書", core_return: "コア返却シート", return_waybill: "コア返却用送り状" };
   function printPanel() {
-    return "<fieldset class='recycle-print-frame'><legend>印刷</legend><button type='button' popovertarget='recycle-print-options' id='recycle-print-summary'>既定の設定を確認・変更</button>" +
-      "<div id='recycle-print-options' popover='auto'><h3>印刷の要否（今回の受注）</h3>" +
+    return "<section class='recycle-entry-panel recycle-print-frame' aria-labelledby='recycle-print-heading'><h3 id='recycle-print-heading'>配送・<span>印刷設定</span></h3><div class='recycle-print-carriers'>" +
+      "<label><span>商品発送時の運送便</span><select id='recycle-carrier' disabled></select></label>" +
+      "<label id='recycle-return-field' hidden><span>コア返却時の運送便</span><select id='recycle-return-carrier' disabled></select></label>" +
+      "</div><div id='recycle-print-options'>" +
       Object.keys(printLabels).map(function (type) {
         return "<label><span>" + printLabels[type] + "</span><select id='recycle-print-" + type + "'><option value=''>既定（要）</option><option value='yes'>要</option><option value='no'>不要</option></select></label>";
-      }).join("") + "<p>印刷不要でも出荷指示とコア返却の条件は変わりません。</p><button type='button' popovertarget='recycle-print-options' popovertargetaction='hide'>閉じる</button></div></fieldset>";
+      }).join("") + "</div></section>";
   }
   function printOverrides() {
     var result = {};
@@ -651,8 +650,6 @@
       select.options[0].textContent = required ? "既定（要）" : "対象外";
       if (!required) select.selectedIndex = 0;
     });
-    var count = Object.keys(printOverrides()).length;
-    document.getElementById("recycle-print-summary").textContent = count ? count + "件変更・設定を確認" : "既定の設定を確認・変更";
   }
   function rememberLine(i) {
     var p = state.cart[i];
