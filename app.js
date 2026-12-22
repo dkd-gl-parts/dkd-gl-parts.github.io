@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1485";
+var APP_VERSION       = "v1.1.1486";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -18794,9 +18794,19 @@ function resetSalesAccountingGuideDisclosureState() {
   var salesGuide = document.getElementById("sales-accounting-sales-guide");
   var troubleshootingGuide = document.getElementById("sales-accounting-troubleshooting-guide");
   var productGuide = document.getElementById("sales-accounting-hanbaiou-guide");
-  if (salesGuide) salesGuide.open = false;
+  if (salesGuide) {
+    var info = document.getElementById("sa-step-info");
+    if (info.matches(":popover-open")) info.hidePopover();
+    salesGuide.querySelectorAll(".sales-accounting-sales-steps button").forEach(function(button) {
+      button.onclick = function() {
+        info.querySelector("strong").textContent = button.textContent;
+        info.querySelector("p").textContent = button.nextElementSibling.textContent;
+        info.querySelector("p + p").textContent = salesGuide.querySelector(".sales-accounting-sales-note").textContent;
+      };
+    });
+  }
   document.getElementById("sa-history").open = false;
-  document.getElementById("sa-conditions").open = !matchMedia("(max-width: 700px), (max-height: 640px)").matches;
+  document.getElementById("sa-conditions").open = !matchMedia("(max-width: 700px), (max-height: 710px)").matches;
   if (troubleshootingGuide) troubleshootingGuide.open = false;
   if (productGuide) productGuide.open = false;
 }
@@ -19022,7 +19032,7 @@ async function loadSalesAccountingExportData(options) {
     setSalesAccountingExportSummary("出荷日の開始・終了を確認してください。", true);
     return;
   }
-  if (matchMedia("(max-width: 700px), (max-height: 640px)").matches) document.getElementById("sa-conditions").open = false;
+  if (matchMedia("(max-width: 700px), (max-height: 710px)").matches) document.getElementById("sa-conditions").open = false;
   salesAccountingExportLoading = true;
   state.hasSearched = true;
   state.selectedIds = new Set();
