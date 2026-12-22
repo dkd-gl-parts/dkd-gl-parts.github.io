@@ -18806,7 +18806,7 @@ function resetSalesAccountingGuideDisclosureState() {
     });
   }
   document.getElementById("sa-history").open = false;
-  document.getElementById("sa-conditions").open = !matchMedia("(max-width: 700px), (max-height: 640px)").matches;
+  document.getElementById("sa-conditions").open = !matchMedia("(max-width: 700px), (max-height: 710px)").matches;
   if (troubleshootingGuide) troubleshootingGuide.open = false;
   if (productGuide) productGuide.open = false;
 }
@@ -19032,7 +19032,7 @@ async function loadSalesAccountingExportData(options) {
     setSalesAccountingExportSummary("出荷日の開始・終了を確認してください。", true);
     return;
   }
-  if (matchMedia("(max-width: 700px), (max-height: 640px)").matches) document.getElementById("sa-conditions").open = false;
+  if (matchMedia("(max-width: 700px), (max-height: 710px)").matches) document.getElementById("sa-conditions").open = false;
   salesAccountingExportLoading = true;
   state.hasSearched = true;
   state.selectedIds = new Set();
