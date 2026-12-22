@@ -49,7 +49,7 @@ const ctx = {
   fetchCoreProductMasterMatches:async()=>({data:products}), fetchCategoryProducts:async()=>({data:products}),
   normalizeCoreProductFastRows:rows=>rows, hydrateSalesDaikoVisibility:async()=>{}, filterSalesVisibleProducts:rows=>rows,
   productSearchCardDkdIds:rows=>rows.map(p=>p.dkd_shohin_id), productDkdId:p=>p.dkd_shohin_id,
-  fetchCustomerOrderStockAvailabilityMap:async()=>({map:{123:{rebuilt:{total_available_qty:3}}}}),
+  fetchCustomerOrderStockAvailabilityMap:async()=>({map:{126:{rebuilt:{total_available_qty:3}},123:{rebuilt:{total_available_qty:3}}}}),
   coreReturnPolicyForKind:kind=>({required:kind==='rebuilt',charge:products[0].core_charge_jpy}),
   SHIPPING_PREFECTURES:[[13,'東京都'],[27,'大阪府']],
   confirm:text=>{confirmText=text;return confirmed;},
@@ -219,6 +219,15 @@ vm.runInContext(source,ctx);
   eq(confirmText.includes('発送用送り状1枚'),true);
   eq(pp.args.target_core_return_shipping_method.service_name,coreCarrier.service_name);
   eq(writes.length,0);eq(confirmText.includes('23,100円'),true);eq(confirmText.includes('手数料'),false);
+  const originalProduct = products[0];
+  products[0]={...originalProduct,dkd_shohin_id:126,genuine_part_number:'PART-67890'};
+  await add('PART-67890');products[0]=originalProduct;
+  eq(el('line-warranty-0').value,'no');eq(el('line-core_return-0').value,'no');
+  await select('line-warranty-1','yes');await select('line-core_return-1','no');await click('place');
+  const both=previews.at(-1).args.target_shipping_address.staff_intake.item_print_options;
+  eq(both.length,2);eq(both[0].warranty,false);eq(both[1].dkd_shohin_id,126);eq(both[1].warranty,true);eq(both[1].core_return,false);
+  emit(document.querySelector('[data-recycle-action=remove][data-index="1"]'),'click');await tick();
+  eq(el('line-warranty-1'),null);
   await select('entry-channel','recycle');
   eq(el('entry-channel').value,'standard');eq(el('quantity-0').value,'2');
   input('order-customer','存在しない');await keypress('order-customer','Escape');eq(el('order-customer').value,'9001 ／ 合成得意先');
