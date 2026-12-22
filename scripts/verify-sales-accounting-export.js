@@ -47,7 +47,7 @@ if (html.includes('id="sales-accounting-export-candidates-title">出力対象</h
   throw new Error("The export-candidate selection UI must not be displayed");
 }
 requireFragment(html, '<option value="hanbaiou">販売王</option><option value="yayoi_sales">弥生販売</option>', "Sales King must be the initial destination");
-requireFragment(html, '<details class="sales-accounting-sales-guide" id="sales-accounting-sales-guide" open>', "The Sales King sales CSV guide must be open by default");
+requireFragment(html, '<details class="sales-accounting-sales-guide" id="sales-accounting-sales-guide">', "The Sales King sales CSV guide must be closed by default");
 requireFragment(html, '<details class="sales-accounting-troubleshooting-guide" id="sales-accounting-troubleshooting-guide">', "The troubleshooting guide must be closed by default");
 requireFragment(html, '<details class="sales-accounting-hanbaiou-guide" id="sales-accounting-hanbaiou-guide" hidden>', "The product-master guide must be closed by default");
 for (const fragment of [
@@ -103,10 +103,13 @@ if (guideRender.includes("pendingCount && !guide.open")) {
 
 const guideDefaults = functionSource("resetSalesAccountingGuideDisclosureState");
 for (const fragment of [
-  "salesGuide.open = true",
+  "salesGuide.open = false",
   "troubleshootingGuide.open = false",
   "productGuide.open = false",
 ]) requireFragment(guideDefaults, fragment);
+requireFragment(html, '<details id="sa-history">');
+requireFragment(source, 'renderSalesOutputPreview(state, selectedOrders, issueCount)');
+if (html.indexOf('id="sales-accounting-export-create"') > html.indexOf('id="sales-accounting-export-candidate-list"')) throw Error("CSV action must precede issues");
 const openExport = functionSource("openSalesAccountingExport");
 requireFragment(openExport, "resetSalesAccountingGuideDisclosureState()");
 

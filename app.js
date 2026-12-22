@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1481";
+var APP_VERSION       = "v1.1.1482";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -18631,6 +18631,51 @@ function salesAccountingExportCanSelect(order) {
   return !!order && !order.exported_batch_number && salesAccountingExportIssueRows(order).length === 0;
 }
 
+
+function pageSalesRows(id, size, reset) {
+  var list = document.getElementById(id);
+  var nav = document.getElementById(id + "-pages");
+  var rows = Array.from(list.children);
+  var last = Math.max(0, Math.ceil(rows.length / size) - 1);
+  function show(page) {
+    page = Math.max(0, Math.min(last, page));
+    nav.dataset.page = page;
+    rows.forEach(function(row, i) { row.hidden = Math.floor(i / size) !== page; });
+    nav.hidden = !last;
+    nav.children[0].disabled = page === 0;
+    nav.children[1].textContent = (page + 1) + " / " + (last + 1);
+    nav.children[2].disabled = page === last;
+    nav.children[0].onclick = function() { show(page - 1); };
+    nav.children[2].onclick = function() { show(page + 1); };
+  }
+  show(reset ? 0 : Number(nav.dataset.page || 0));
+}
+
+function renderSalesOutputPreview(state, orders, issueCount) {
+  var busy = salesAccountingExportLoading;
+  var total = orders.reduce(function(sum, order) { return sum + Number(order.total_jpy || 0); }, 0);
+  document.getElementById("sa-total").textContent = busy ? "検索中…" : orders.length + "件　" + customerOrderCurrency(total);
+  var host = document.getElementById("sa-orders");
+  var hint = busy ? "" : !state.hasSearched ? "条件を確認して「対象を検索」を押してください。" :
+    state.orders.filter(salesAccountingExportCanSelect).length > 100 ? "先頭100件が対象です。残りは出力後に再検索してください。" :
+    orders.length ? "" : issueCount ? "下の情報不足を解消してから再検索してください。" :
+    "未出力の注文がありません。出荷日を変更するか、出力履歴から再出力できます。";
+  host.innerHTML = orders.map(function(order) {
+    var items = Array.isArray(order.items) ? order.items : [];
+    return "<div class='sa-row'><div><strong>" + esc(order.order_number || String(order.order_id)) +
+      "</strong>　" + esc(order.customer_name || "-") + "</div><span>出荷 " + esc(order.shipped_on || "-") +
+      "</span><span>" + esc(items.length ? items[0].part_number || items[0].product_name || "-" : "-") +
+      (items.length > 1 ? " ほか" + (items.length - 1) + "明細" : "") +
+      "</span><b>" + esc(customerOrderCurrency(order.total_jpy)) + "</b></div>";
+  }).join("") + (hint ? "<p>" + esc(hint) + "</p>" : "");
+  pageSalesRows("sa-orders", matchMedia("(max-width: 700px), (max-height: 740px)").matches || issueCount ? 1 : 4, busy);
+  document.getElementById("sales-accounting-export-candidate-list").closest("section").hidden = busy || !issueCount;
+  document.getElementById("sa-fix").textContent = state.targetSystem === "hanbaiou"
+    ? "① 下記の理由を確認　② 商品コードは商品台帳、得意先コードは得意先設定で修正　③ 対象を検索"
+    : "① 不足しているコードを入力　② 保存　③ 対象を検索";
+  pageSalesRows("sales-accounting-export-candidate-list", 1, busy);
+}
+
 function updateSalesAccountingExportSelection() {
   var state = ensureSalesAccountingExportState();
   var selectedOrders = state.orders.filter(function(order) {
@@ -18639,6 +18684,7 @@ function updateSalesAccountingExportSelection() {
   var issueCount = state.orders.filter(function(order) {
     return salesAccountingExportIssueRows(order).length > 0;
   }).length;
+  renderSalesOutputPreview(state, selectedOrders, issueCount);
   var summary = document.getElementById("sales-accounting-export-selected-summary");
   var createButton = document.getElementById("sales-accounting-export-create");
   var dayButton = document.getElementById("sales-accounting-day-download");
@@ -18745,7 +18791,8 @@ function resetSalesAccountingGuideDisclosureState() {
   var salesGuide = document.getElementById("sales-accounting-sales-guide");
   var troubleshootingGuide = document.getElementById("sales-accounting-troubleshooting-guide");
   var productGuide = document.getElementById("sales-accounting-hanbaiou-guide");
-  if (salesGuide) salesGuide.open = true;
+  if (salesGuide) salesGuide.open = false;
+  document.getElementById("sa-history").open = false;
   if (troubleshootingGuide) troubleshootingGuide.open = false;
   if (productGuide) productGuide.open = false;
 }
@@ -18923,6 +18970,7 @@ function renderSalesAccountingExportHistory() {
       confirmSalesAccountingExportRegistration(parseInt(button.dataset.salesAccountingRegistrationConfirm, 10));
     });
   });
+  pageSalesRows("sales-accounting-export-history-list", 1, salesAccountingExportLoading);
 }
 
 function renderSalesAccountingExport() {
