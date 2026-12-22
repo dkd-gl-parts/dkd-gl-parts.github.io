@@ -458,7 +458,7 @@
       input("お届け希望日", "delivery-date", "date", "") + "<label><span>時間帯</span><select id='recycle-delivery-time'><option value=''>指定なし</option><option value='0812'>午前中</option><option value='1416'>14～16時</option><option value='1618'>16～18時</option><option value='1820'>18～20時</option><option value='1921'>19～21時</option></select></label>" +
       (recycleChannel() ? input("カルテNo.", "staff-karte-number", "text", "", "maxlength='40' autocomplete='off' placeholder='注文書に記載がある場合'") : "") +
       (recycleChannel() ? "" : "<small id='recycle-delivery-quote' role='status'></small>") + "</div>" +
-      "</section><section class='recycle-entry-panel recycle-entry-memo'><h3><label for='recycle-note'>注文メモ</label></h3><textarea id='recycle-note' maxlength='500' rows='1'></textarea></section></div>" + printPanel() + "</div></div>" +
+      "</section><section class='recycle-entry-panel recycle-entry-memo'><h3><label for='recycle-note'>注文メモ</label></h3><input id='recycle-note' type='text' size='20' maxlength='500' autocomplete='off'></section></div>" + printPanel() + "</div></div>" +
       "<div class='recycle-entry-footer'><button type='button' class='recycle-compact-only' popovertarget='recycle-entry-extra'>受注・配送の補足</button>" + button("登録内容を確認", "place", "class='customer-order-submit-button' data-recycle-write") + "</div>" + (recycleChannel() ? "" : standardOfficePopover()) + "</fieldset>";
   }
   var vehicleFieldNames = [
@@ -619,15 +619,21 @@
     setButtons();
   }
   function hasCoreReturn() { return state.cart.some(function (p) { return p.core_return_required && p.handling !== "charge_no_return" && p.handling !== "waive_no_return"; }); }
-  var printLabels = { dispatch: "出荷帳票", warranty: "保証書", core_return: "コア返却シート", return_waybill: "コア返却用送り状" };
+  var printLabels = { dispatch: "出荷指示書", warranty: "保証書", core_return: "コア返却シート", return_waybill: "コア返却用送り状" };
+  function printChoice(type, label) {
+    return "<label><span>" + label + "</span><select id='recycle-print-" + type + "' aria-label='" + printLabels[type] + "の印刷'>" +
+      "<option value=''>既定（要）</option><option value='yes'>要</option><option value='no'>不要</option></select></label>";
+  }
   function printPanel() {
-    return "<section class='recycle-entry-panel recycle-print-frame' aria-labelledby='recycle-print-heading'><h3 id='recycle-print-heading'>配送・<span>印刷設定</span></h3><div class='recycle-print-carriers'>" +
-      "<label><span>商品発送時の運送便</span><select id='recycle-carrier' disabled></select></label>" +
-      "<label id='recycle-return-field' hidden><span>コア返却時の運送便</span><select id='recycle-return-carrier' disabled></select></label>" +
-      "</div><div id='recycle-print-options'>" +
-      Object.keys(printLabels).map(function (type) {
-        return "<label><span>" + printLabels[type] + "</span><select id='recycle-print-" + type + "'><option value=''>既定（要）</option><option value='yes'>要</option><option value='no'>不要</option></select></label>";
-      }).join("") + "</div></section>";
+    return "<div class='recycle-print-frame' id='recycle-print-options' role='group' aria-label='配送・印刷設定'>" +
+      "<section class='recycle-entry-panel recycle-shipping-group' aria-labelledby='recycle-send-heading'>" +
+      "<h3 id='recycle-send-heading'>商品発送</h3>" +
+      "<label><span>運送便</span><select id='recycle-carrier' aria-label='商品発送時の運送便' disabled></select></label>" +
+      printChoice("dispatch", "出荷指示書の印刷") + printChoice("warranty", "保証書の印刷") + "</section>" +
+      "<section class='recycle-entry-panel recycle-shipping-group' id='recycle-return-field' aria-labelledby='recycle-return-heading' hidden>" +
+      "<h3 id='recycle-return-heading'>コア返却</h3>" +
+      "<label><span>運送便</span><select id='recycle-return-carrier' aria-label='コア返却時の運送便' disabled></select></label>" +
+      printChoice("return_waybill", "送り状の印刷") + printChoice("core_return", "返却シートの印刷") + "</section></div>";
   }
   function printOverrides() {
     var result = {};
