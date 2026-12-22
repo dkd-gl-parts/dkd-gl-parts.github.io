@@ -200,6 +200,13 @@ vm.runInContext(source,ctx);
   await select('destination','068721');eq(el('prefecture').value,'27');
   eq(el('address1').value,yamatoOffice.address_line_1);
   confirmed=false;await click('place');
+  for(const warranty of ['','yes','no'])for(const sheet of ['','yes','no']){
+    await select('line-warranty-0',warranty);await select('line-core_return-0',sheet);
+    let before=previews.length;await click('place');eq(previews.length,before+1);
+    const opts=previews.at(-1).args.target_shipping_address.staff_intake.item_print_options?.[0];
+    eq(opts?.warranty,warranty===''?undefined:warranty==='yes');eq(opts?.core_return,sheet===''?undefined:sheet==='yes');
+    if(opts)eq(opts.dkd_shohin_id,123);
+  }
   let pp=previews.at(-1);
   eq(pp.channel,'standard');eq(pp.args.target_sales_customer_id,'9');
   eq(pp.args.target_items[0].product_unit_price_jpy,undefined);

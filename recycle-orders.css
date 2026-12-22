@@ -516,3 +516,17 @@ dialog.recycle-entry-dialog[open], .recycle-entry-dialog #recycle-body,
   .recycle-address-stack .recycle-grid, .recycle-delivery-stack .recycle-grid { row-gap: 2px; }
   :is(.recycle-address-stack, .recycle-delivery-stack) .recycle-grid :is(input, select, button) { min-height: 29px; padding-block: 3px; }
 }
+
+/* Each item inherits the order settings until the operator overrides it. */
+.recycle-line-print {
+  grid-column: 1/-1; grid-row: 3; display: grid; min-width: 0;
+  grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; margin-top: 2px;
+}
+.recycle-cart-item .recycle-line-print label {
+  display: flex; align-items: center; gap: 5px; min-width: 0;
+}
+.recycle-line-print span { flex: none; }
+.recycle-line-print select { min-width: 0; flex: 1; padding-inline: 3px; }
+@media(max-width: 1150px) {
+  .recycle-cart-item .recycle-line-print label { display: grid; gap: 1px; grid-template-columns: minmax(0,1fr); }
+}
