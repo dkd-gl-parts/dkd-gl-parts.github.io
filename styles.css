@@ -13441,9 +13441,9 @@ html[data-product-3d-paused] :is(
 .sales-accounting-export-body > details > summary { padding:9px 16px; font-size:13px; min-height:34px; font-weight:700; cursor:pointer; }
 #sa-history small { margin-left:10px; color:#53687a; }
 .sales-accounting-export-card .sales-accounting-export-footer { display:flex; justify-content:flex-end; padding:6px 16px; }
-.sales-accounting-export-body:has(> details[open]:not([hidden])) > :not(details,.sales-accounting-export-message),
-.sales-accounting-export-body:has(> details[open]:not([hidden])) > details:not([open]) { display:none; }
-.sales-accounting-export-body > details[open] > summary::after { content:"閉じる"; float:right; color:#344965; }
+.sales-accounting-export-body:has(> details[open]:not([hidden],#sa-conditions)) > :not(details,.sales-accounting-export-message),
+.sales-accounting-export-body:has(> details[open]:not([hidden],#sa-conditions)) > :is(details:not([open]),#sa-conditions) { display:none; }
+.sales-accounting-export-body > details[open]:not(#sa-conditions) > summary::after { content:"閉じる"; float:right; color:#344965; }
 @media(max-width:850px), (max-height:740px) {
   .sales-accounting-export-card .sales-accounting-export-footer, .sales-accounting-export-directory small, .sales-accounting-export-body details:not(#sa-history) > summary small { display:none; }
   .sales-accounting-export-body > details > summary { min-height:30px; padding:6px 10px; font-size:12px; }
@@ -13468,4 +13468,38 @@ html[data-product-3d-paused] :is(
   .sa-row, .sales-accounting-export-card .sales-accounting-export-order-simple { grid-template-columns:1fr auto; gap:4px; }
   .sales-accounting-export-order-simple .sales-accounting-export-order-meta { grid-column:1/-1; }
   #sa-history small { display:block; margin:3px 0 0 14px; }
+}
+
+#sa-conditions { color:#31445b; border-bottom:1px solid #d7dfe8; background:#fff; }
+#sa-conditions[open] > summary { padding-block:4px; min-height:26px; }
+.sales-accounting-export-card .sales-accounting-export-section-head { min-height:0; }
+.sales-accounting-export-card .sales-accounting-export-summary:not(.error) { display:none; }
+.sales-accounting-export-card .sales-accounting-export-order-simple > * { grid-row:auto; min-width:0; }
+@media(max-width:700px),(max-height:640px) {
+  .sales-accounting-export-body:has(#sa-conditions[open]) > :not(#sa-conditions,.sales-accounting-export-message,.sales-accounting-export-summary) { display:none; }
+  .sales-accounting-export-card .sales-accounting-export-filter > :is(.sales-accounting-export-included, button) { grid-column:auto; }
+  .sales-accounting-export-card .sales-accounting-export-order-simple .sales-accounting-export-order-meta { grid-column:1; display:flex; flex-wrap:wrap; gap:5px; }
+  .sales-accounting-export-card .sales-accounting-export-order-simple .sales-accounting-export-total { grid-column:2; grid-row:1; }
+  .sales-accounting-export-card .sales-accounting-export-order-products { display:flex; gap:6px; }
+  .sales-accounting-export-card .sales-accounting-export-order-simple { padding:5px 8px; }
+  #sa-history small { display:inline; margin-left:5px; }
+}
+
+.sales-accounting-export-card .sales-accounting-export-candidates { min-height:0; }
+@media(max-width:360px), (max-height:650px) {
+  .sales-accounting-export-heading h3 { font-size:14px; }
+  #sales-accounting-day-open, .sales-accounting-export-heading-actions .sales-order-help-link { padding-inline:4px; font-size:12px; }
+  .sales-accounting-export-heading #sales-accounting-export-close { width:28px; }
+  .sales-accounting-export-card .sales-accounting-export-heading { padding:4px; gap:3px; }
+  .sales-accounting-export-card .sales-accounting-export-candidates { position:relative; }
+  .sales-accounting-export-card .sales-accounting-export-section-head { padding:4px; min-height:32px; }
+  .sales-accounting-export-section-head > div { gap:4px; flex-wrap:wrap; }
+  .sales-accounting-export-candidates:has(.sa-pages:not([hidden])) .sales-accounting-export-section-head { padding-right:116px; }
+  #sales-accounting-export-candidate-list-pages { position:absolute; top:0; right:0; }
+  .sa-pages button { padding:2px 5px; }
+  .sa-pages { gap:4px; }
+  #sa-fix { margin:4px; }
+  .sales-accounting-export-body > details > summary { padding:4px 8px; min-height:26px; }
+  .sa-top, .sa-row { padding:4px; }
+  .sales-accounting-export-card .sales-accounting-export-issues button { padding:0 4px; }
 }

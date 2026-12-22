@@ -18671,7 +18671,7 @@ function renderSalesOutputPreview(state, orders, issueCount) {
   pageSalesRows("sa-orders", matchMedia("(max-width: 700px), (max-height: 740px)").matches || issueCount ? 1 : 4, busy);
   document.getElementById("sales-accounting-export-candidate-list").closest("section").hidden = busy || !issueCount;
   document.getElementById("sa-fix").textContent = state.targetSystem === "hanbaiou"
-    ? "① 下記の理由を確認　② 商品コードは商品台帳、得意先コードは得意先設定で修正　③ 対象を検索"
+    ? "① 理由を確認　② 商品台帳・得意先設定で修正　③ 再検索"
     : "① 不足しているコードを入力　② 保存　③ 対象を検索";
   pageSalesRows("sales-accounting-export-candidate-list", 1, busy);
 }
@@ -18793,6 +18793,7 @@ function resetSalesAccountingGuideDisclosureState() {
   var productGuide = document.getElementById("sales-accounting-hanbaiou-guide");
   if (salesGuide) salesGuide.open = false;
   document.getElementById("sa-history").open = false;
+  document.getElementById("sa-conditions").open = !matchMedia("(max-width: 700px), (max-height: 640px)").matches;
   if (troubleshootingGuide) troubleshootingGuide.open = false;
   if (productGuide) productGuide.open = false;
 }
@@ -18929,6 +18930,7 @@ function renderSalesAccountingExportHistory() {
   }
   var host = document.getElementById("sales-accounting-export-history-list");
   if (!host) return;
+  document.getElementById("sales-accounting-export-history-list-pages").hidden = true;
   if (salesAccountingExportLoading && !state.batches.length) {
     host.innerHTML = "<div class='sales-accounting-export-candidate-empty'>出力履歴を読み込んでいます。</div>";
     return;
@@ -18976,6 +18978,7 @@ function renderSalesAccountingExportHistory() {
 function renderSalesAccountingExport() {
   var state = ensureSalesAccountingExportState();
   syncSalesAccountingExportFilters();
+  document.querySelector("#sa-conditions summary").textContent = "検索条件・保存先　" + (state.targetSystem === "hanbaiou" ? "販売王" : "弥生販売") + "　" + (state.requestedOrderNumber || (state.dateFrom === state.dateTo ? state.dateFrom : [state.dateFrom, state.dateTo].join(" ～ ")));
   var orderContext = document.getElementById("sales-accounting-export-order-context");
   if (orderContext) {
     orderContext.hidden = !state.requestedOrderId;
@@ -19000,7 +19003,7 @@ function renderSalesAccountingExport() {
     var profileName = state.profile && state.profile.display_name ? state.profile.display_name : state.targetSystem;
     setSalesAccountingExportSummary(
       tf(issueCount ? "sales_accounting_summary_review" : "sales_accounting_summary", { name: profileName, count: selectableCount, review: issueCount }),
-      state.targetSystem === "hanbaiou" && issueCount > 0
+      false
     );
   }
 }
@@ -19009,9 +19012,14 @@ async function loadSalesAccountingExportData(options) {
   if (!canManageSalesOrders() || salesAccountingExportLoading || salesAccountingExportSaving || salesAccountingProductOnboardingSaving) return;
   var state = readSalesAccountingExportFilters();
   if (state.dateFrom && state.dateTo && state.dateFrom > state.dateTo) {
+    state.selectedIds.clear();
+    state.orders = [];
+    state.hasSearched = false;
+    renderSalesAccountingExportCandidates();
     setSalesAccountingExportSummary("出荷日の開始・終了を確認してください。", true);
     return;
   }
+  if (matchMedia("(max-width: 700px), (max-height: 640px)").matches) document.getElementById("sa-conditions").open = false;
   salesAccountingExportLoading = true;
   state.hasSearched = true;
   state.selectedIds = new Set();
@@ -19037,6 +19045,7 @@ async function loadSalesAccountingExportData(options) {
     state.batches = [];
     state.hanbaiouCatalog = null;
     state.hanbaiouBatches = [];
+    state.hasSearched = false;
     setSalesAccountingExportSummary((results[0].error || results[1].error || results[2].error).message || "売上データを読み込めませんでした。", true);
     renderSalesAccountingHanbaiouGuide();
     renderSalesAccountingExportCandidates();
@@ -19376,8 +19385,7 @@ async function createSalesAccountingExport() {
   });
   if (result.error) {
     salesAccountingExportSaving = false;
-    setSalesAccountingExportMessage(result.error.message || "売上データを作成できませんでした。", true);
-    if (state.targetSystem === "hanbaiou") scrollToSalesAccountingHanbaiouGuide();
+    setSalesAccountingExportMessage((result.error.message || "売上データを作成できませんでした。") + "　出力履歴で発行の有無を確認し、未発行なら原因を修正して再検索してください。", true);
     updateSalesAccountingExportSelection();
     return;
   }

@@ -1089,7 +1089,7 @@
       <div id="sales-accounting-day-message" role="status"></div>
     </section>
     <div class="sales-accounting-export-body">
-    <div class="sales-accounting-export-filter">
+    <details id="sa-conditions"><summary>検索条件・保存先</summary><div class="sales-accounting-export-filter">
       <label><span>出力先</span><select id="sales-accounting-export-target"><option value="hanbaiou">販売王</option><option value="yayoi_sales">弥生販売</option></select></label>
       <label><span>出荷日（開始）</span><input id="sales-accounting-export-date-from" type="date"></label>
       <label><span>出荷日（終了）</span><input id="sales-accounting-export-date-to" type="date"></label>
@@ -1109,6 +1109,7 @@
       </div>
     </div>
     
+    </details>
     <section class="sa-ready">
       <div class="sa-top">
         <div><strong>今回の出力対象</strong><b id="sa-total"></b></div>
@@ -1122,13 +1123,13 @@
         <div class="sales-accounting-export-section-head">
           <div><h4 id="sales-accounting-export-candidates-title" data-i18n="sales_accounting_issue_list_title">情報不足の売上データ</h4><span id="sales-accounting-export-selected-summary" data-i18n="sales_accounting_issue_count_initial">情報不足 0件</span></div>
         </div>
-        <p id="sa-fix"></p>\n        <div id="sales-accounting-export-candidate-list" class="sales-accounting-export-candidate-list"></div>
+        <p id="sa-fix"></p>
+        <div id="sales-accounting-export-candidate-list" class="sales-accounting-export-candidate-list"></div>
       <div class="sa-pages" id="sales-accounting-export-candidate-list-pages" hidden><button type="button">前へ</button><span></span><button type="button">次へ</button></div></section>
       
     <details id="sa-history">
       <summary id="sales-accounting-export-history-title">出力履歴・再出力 <small>同じCSVを再取得／登録確認</small></summary>
       <aside class="sales-accounting-export-history" aria-labelledby="sales-accounting-export-history-title">
-        <div class="sales-accounting-export-section-head"><div><h4 id="sales-accounting-export-history-title">出力履歴</h4><span>作成時と同一のCSVを再取得できます。</span></div></div>
         <div id="sales-accounting-export-history-list" class="sales-accounting-export-history-list"></div>
       <div class="sa-pages" id="sales-accounting-export-history-list-pages" hidden><button type="button">前へ</button><span></span><button type="button">次へ</button></div></aside>
     </details>
