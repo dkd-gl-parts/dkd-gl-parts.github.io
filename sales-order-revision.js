@@ -518,6 +518,7 @@ async function openSalesOrderRevisionEditor() {
       salesOrderRevisionEntryFields(".customer-order-shipping-pane > .customer-order-form-grid", values) + "</section></div>" +
       "</div>" +
       "<footer><div id='sales-order-revision-message' role='status' aria-live='polite'></div><button type='button' data-revision-close>取消</button><button type='submit' id='sales-order-revision-save'>変更を保存</button></footer></form>";
+    if (original.customer_pickup) salesOrderRevisionInput("shipping_fee_jpy").readOnly = true;
     overlay.querySelectorAll("[data-revision-close]").forEach(function(button) { button.addEventListener("click", closeSalesOrderRevisionEditor); });
     Object.keys(SALES_ORDER_REVISION_ENTRY_FIELDS).forEach(function(sourceId) {
       var key = SALES_ORDER_REVISION_ENTRY_FIELDS[sourceId], input = salesOrderRevisionInput(key);
