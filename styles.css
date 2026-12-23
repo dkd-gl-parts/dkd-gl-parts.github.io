@@ -13634,3 +13634,26 @@ body:has(#sales-accounting-export-overlay.show) .screen.active { position:fixed;
   margin-left: auto;
   width: auto;
 }
+
+#shipping-document-outbound-waybill-section .pickup-brand-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#shipping-document-outbound-waybill-section .pickup-brand-line .shipping-document-carrier-context {
+  flex: 1 1 auto;
+  width: auto;
+  margin: 0;
+}
+@media (max-height: 650px) {
+  .shipping-document-settings-card:has(.pickup-brand-line) {
+    padding: 10px;
+    gap: 6px;
+  }
+  #shipping-document-outbound-waybill-section:has(.pickup-brand-line) {
+    padding: 6px;
+    gap: 6px;
+  }
+}

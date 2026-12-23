@@ -9490,3 +9490,53 @@ Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.zh, {
   "着払い": "到付",
   "元払い": "寄付"
 });
+
+Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.en, {
+  "当社引取": "Customer pickup",
+  "配送に戻す": "Resume shipping",
+  "伝票発行済": "Label issued",
+  "決済済み・送料あり": "Paid with freight",
+  "当社引取に変更しますか？ 送料": "Switch to customer pickup? Shipping",
+  "→ 0円。消費税と合計を再計算します。 商品発送の送り状・B2 CSVは不要です。商品照合と必要なコア返却は続けてください。": "→ ¥0. Tax and total will be recalculated. No outbound label or B2 CSV is needed. Still verify the items and handle any required core return.",
+  "配送に戻しますか？ 送料は0円のままです。発送前に送料・お届け先・発送方法を確認してください。": "Resume shipping? Freight remains ¥0. Check the charge, address and shipping method before dispatch.",
+  "再読込して受注の状態を確認してください。": "Reload and check this order.",
+  "変更結果が不明です。再送せず、受注を再読込して受取方法を確認してください。": "Result unknown. Do not retry. Reload the order and check the delivery method.",
+  "当社引取・発送伝票不要": "Customer pickup · No outbound label",
+  "配送に変更・送料を確認してください": "Shipping restored · Verify freight",
+  "送料 0円 請求合計": "Shipping ¥0 · Total",
+  "発送伝票不要": "No outbound label",
+  "発送なし": "No shipping",
+  "当社引取・受取人": "Pickup · Recipient",
+  "送料0円。商品発送の送り状・B2 CSVは不要です。コア返却が必要な場合は返送方法を別に設定します。": "No freight, outbound label or B2 CSV. Set up core returns separately if required.",
+  "当社引取で出荷確定済みです。": "Customer pickup confirmed.",
+  "当社引取。商品照合後に出荷を確定してください。": "Customer pickup. Confirm dispatch after verifying the items.",
+  "/ 当社引取": "/ Pickup",
+  "/ 発送方法・当社引取": "/ Shipping or pickup",
+  "当社引取・ご連絡先": "Pickup · Contact",
+  "当社引取・不要": "Pickup · Not required"
+});
+
+Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.zh, {
+  "当社引取": "到店自提",
+  "配送に戻す": "恢复配送",
+  "伝票発行済": "已制单",
+  "決済済み・送料あり": "已付运费",
+  "当社引取に変更しますか？ 送料": "改为到店自提吗？运费",
+  "→ 0円。消費税と合計を再計算します。 商品発送の送り状・B2 CSVは不要です。商品照合と必要なコア返却は続けてください。": "→ 0日元。将重新计算税额与总额。无需发货运单或 B2 CSV。仍需核对商品并按需办理旧件返还。",
+  "配送に戻しますか？ 送料は0円のままです。発送前に送料・お届け先・発送方法を確認してください。": "恢复配送吗？运费仍为0日元。发货前请核对运费、地址和配送方式。",
+  "再読込して受注の状態を確認してください。": "请重新加载并核对订单。",
+  "変更結果が不明です。再送せず、受注を再読込して受取方法を確認してください。": "变更结果未知。请勿重复提交。重新加载订单并核对收货方式。",
+  "当社引取・発送伝票不要": "到店自提 · 无需发货运单",
+  "配送に変更・送料を確認してください": "已恢复配送 · 请确认运费",
+  "送料 0円 請求合計": "运费0日元 · 合计",
+  "発送伝票不要": "无需发货运单",
+  "発送なし": "无需发货",
+  "当社引取・受取人": "自提 · 收货人",
+  "送料0円。商品発送の送り状・B2 CSVは不要です。コア返却が必要な場合は返送方法を別に設定します。": "运费为0日元，无需发货运单或 B2 CSV。需要退还旧件时请另行设置退回方式。",
+  "当社引取で出荷確定済みです。": "已确认自提出库。",
+  "当社引取。商品照合後に出荷を確定してください。": "到店自提。核对商品后请确认出库。",
+  "/ 当社引取": "/ 到店自提",
+  "/ 発送方法・当社引取": "/ 配送或自提",
+  "当社引取・ご連絡先": "自提 · 联系人",
+  "当社引取・不要": "自提 · 无需开单"
+});

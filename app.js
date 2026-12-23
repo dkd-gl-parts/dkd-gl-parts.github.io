@@ -14804,7 +14804,7 @@ function customerPickupAction(order, fromDocuments) {
   var hint = "";
   if (!order.customer_pickup) {
     if (order.outbound_tracking_number || order.outbound_waybill?.tracking_number || order.b2_exports?.length) {
-      hint = "発送伝票発行済み";
+      hint = "伝票発行済";
     } else if (order.recycle?.payment_status === "confirmed" && Number(order.shipping_fee_jpy) > 0) {
       hint = "決済済み・送料あり";
     }
@@ -21883,9 +21883,9 @@ function shippingDocumentOutboundWaybillHtml(order) {
   var guidance = !dispatch
     ? "出荷指示書を発行してから商品発送送り状を設定してください。"
     : "複写伝票は［送り状番号の登録へ］で用紙の番号を登録してから、手書きまたは印刷に進みます。";
-  return "<div class='shipping-document-waybill-card' id='shipping-document-outbound-waybill-section'><div class='shipping-document-section-head'><div><h3>商品発送送り状</h3><p>B2または運送会社別の元払い複写伝票を注文単位で選択します。</p></div><span class='shipping-document-ready-state " + (order.outbound_tracking_number ? "ready" : "pending") + "'>" + esc(order.outbound_tracking_number ? "番号登録済み" : modeLabel) + "</span></div>" +
-    "<div class='shipping-document-carrier-context' id='shipping-document-outbound-carrier-brand'>" + shippingCarrierBrandHtml(carrier, false) + "</div>" +
-    pickupButton +
+  return "<div class='shipping-document-waybill-card' id='shipping-document-outbound-waybill-section'><div class='shipping-document-section-head'><div><h3>商品発送送り状</h3></div><span class='shipping-document-ready-state " + (order.outbound_tracking_number ? "ready" : "pending") + "'>" + esc(order.outbound_tracking_number ? "番号登録済み" : modeLabel) + "</span></div>" +
+    "<div class='pickup-brand-line'><div class='shipping-document-carrier-context' id='shipping-document-outbound-carrier-brand'>" + shippingCarrierBrandHtml(carrier, false) + "</div>" +
+    pickupButton + "</div>" +
     "<div class='shipping-document-waybill-form'><label><span>運送会社</span><select id='shipping-document-outbound-carrier'><option value='yamato_prepaid'" + (carrier === "yamato_prepaid" ? " selected" : "") + ">ヤマト宅急便　元払い</option><option value='sagawa_prepaid'" + (carrier === "sagawa_prepaid" ? " selected" : "") + ">佐川急便　元払い</option></select></label>" +
     "<label><span>作成方法</span><select id='shipping-document-outbound-method'><option value='b2_cloud'" + (method === "b2_cloud" ? " selected" : "") + ">B2クラウド</option><option value='handwritten'" + (method === "handwritten" ? " selected" : "") + ">手書き運用</option><option value='dot_matrix'" + (method === "dot_matrix" ? " selected" : "") + ">ドットプリンタ</option></select></label>" +
     "<button type='button' id='shipping-document-outbound-save'" + (shippingDocumentSaving || !dispatch ? " disabled" : "") + ">設定を保存</button></div>" +
@@ -22621,7 +22621,7 @@ function renderShippingDocumentSettingsOverlay() {
   if (!order) return;
   if (mode === "outbound") {
     title.textContent = "商品発送送り状の設定";
-    description.textContent = (order.order_number || ("注文 " + order.id)) + (order.customer_pickup ? " / 当社引取" : " / 運送会社と作成方法、または当社引取を選びます。");
+    description.textContent = (order.order_number || ("注文 " + order.id)) + (order.customer_pickup ? " / 当社引取" : " / 発送方法・当社引取");
     content.innerHTML = shippingDocumentOutboundWaybillHtml(order);
   } else if (mode === "return_print") {
     title.textContent = t(order.status === "shipped" ? "shipping_sheet_reissue_title" : "shipping_sheet_title");
@@ -22762,8 +22762,9 @@ function bindShippingDocumentSettingsActions() {
   var saveWaybill = document.getElementById("shipping-document-return-save");
   if (saveWaybill) saveWaybill.addEventListener("click", function() { saveShippingDocumentReturnWaybill(); });
   var pickupButton = document.querySelector("[data-customer-pickup='documents']");
+  var pickupOrder = shippingDocumentDetail;
   if (pickupButton) pickupButton.addEventListener("click", function() {
-    changeCustomerPickup(shippingDocumentDetail, true, pickupButton);
+    changeCustomerPickup(pickupOrder, true, pickupButton);
   });
   var saveOutbound = document.getElementById("shipping-document-outbound-save");
   if (saveOutbound) saveOutbound.addEventListener("click", function() { saveShippingDocumentOutboundWaybill(); });
