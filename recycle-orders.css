@@ -548,43 +548,18 @@ dialog.recycle-entry-dialog[open], .recycle-entry-dialog #recycle-body,
   }
   .recycle-line-print [data-freight-size] { grid-column: 1/-1; }
 }
-.recycle-freight { display: grid; grid-template-columns: 1fr 1.05fr; gap: 6px; align-self: end; min-width: 0; }
-.recycle-freight label { min-width: 0; }
+.recycle-freight {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  flex: none; gap: 12px; padding: 6px;
+  background: #e6f1ed; border-top: 1px solid #bfd5cb;
+}
+.recycle-entry-products .recycle-freight label {
+  display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 6px; min-width: 0;
+}
+.recycle-freight select { padding-inline: 4px; }
+@media (max-width: 940px), (min-width: 1050px) and (max-width: 1100px) {
+  .recycle-entry-products .recycle-freight label { grid-template-columns: minmax(0,1fr); gap: 2px; }
+}
 .recycle-entry-dialog #recycle-freight { text-align: right; padding-inline: 5px; font-variant-numeric: tabular-nums; }
 .recycle-entry-dialog #recycle-freight[readonly] { color: #154e40; background: #fff; }
 .recycle-entry-dialog #recycle-freight:not([readonly]) { background: #fffbea; border-color: #b78930; }
-.recycle-entry-compact .recycle-freight { grid-column: 1/-1; }
-@media (min-width: 1050px), (min-width: 801px) and (min-height: 821px) {
-  .recycle-print-frame:has(.recycle-freight) { display: grid; grid-template-columns: minmax(0,1.42fr) minmax(0,1fr); }
-  .recycle-print-frame:has(.recycle-freight) .recycle-shipping-group {
-    gap: 6px; grid-template-columns: auto minmax(0,1.35fr) repeat(2,minmax(104px,1fr));
-  }
-  .recycle-print-frame .recycle-shipping-group:has(.recycle-freight) {
-    grid-template-columns: auto minmax(0,1.35fr) repeat(2,minmax(104px,1fr)) minmax(203px,1.95fr);
-  }
-}
-@media (min-width: 1050px) and (max-width: 1199px), (min-width: 801px) and (max-width: 1049px) and (min-height: 821px) {
-  .recycle-print-frame:has(.recycle-freight) .recycle-shipping-group {
-    padding-inline: 4px; gap: 4px; grid-template-columns: minmax(0,1fr) repeat(2,100px);
-  }
-  .recycle-print-frame:has(.recycle-freight) .recycle-shipping-group h3 {
-    grid-area: 1/1; align-self: start; max-width: none; text-align: left; font-size: 14px;
-  }
-  .recycle-print-frame:has(.recycle-freight) .recycle-shipping-group > label:first-of-type { grid-area: 1/1; }
-  .recycle-print-frame:has(.recycle-freight) .recycle-shipping-group > label:first-of-type span { display: none; }
-  .recycle-print-frame .recycle-shipping-group:has(.recycle-freight) {
-    grid-template-columns: minmax(0,1fr) repeat(2,100px) minmax(188px,1.65fr);
-  }
-}
-@media (min-width: 801px) and (max-width: 930px) and (min-height: 821px) {
-  .recycle-print-frame:has(.recycle-freight) { grid-template-columns: minmax(0,1.29fr) minmax(0,1fr); }
-  .recycle-print-frame .recycle-shipping-group:has(.recycle-freight) {
-    grid-template-columns: minmax(0,1fr) repeat(2,100px) 105px;
-  }
-  .recycle-freight { grid-template-columns: 1fr; gap: 1px; }
-  .recycle-freight span { display: none; }
-  .recycle-freight label:last-child { display: flex; align-items: center; }
-  .recycle-freight label:last-child::before { content: "送料"; flex: none; }
-  .recycle-freight input { flex: 1; min-width: 0; }
-  .recycle-entry-dialog .recycle-freight :is(select,input) { min-height: 25px; padding-block: 1px; height: 25px; }
-}

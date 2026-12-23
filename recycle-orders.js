@@ -444,7 +444,7 @@
       "<input id='recycle-product-query' type='search' maxlength='80'" + (recycleChannel() ? " aria-label='カルテ番号' placeholder='例 22 または 00000-000000000022'" : " aria-label='純正品番・メーカー品番' placeholder='品番を入力して検索'") + ">" + button("検索", "products") + "</div>" +
       "<div id='recycle-product-box' class='recycle-entry-popup' aria-label='商品候補' role='region'><div class='recycle-popup-head recycle-compact-only'><strong>商品候補</strong><button type='button' popovertarget='recycle-product-box' popovertargetaction='hide'>閉じる</button></div><p id='recycle-product-status' role='status'></p><div id='recycle-products'></div></div>" +
       "<div class='recycle-cart-head'><h3 id='recycle-items-heading'>商品明細</h3><label id='recycle-packing-field' hidden><input type='checkbox' id='recycle-packed-together'>同梱セット</label>" +
-      (recycleChannel() ? "" : sizeSelect("bundle-size", "同梱後", [60,80,100,120,140,160,180,200], "")) + "</div><div id='recycle-cart' tabindex='0' aria-labelledby='recycle-items-heading' role='region'></div></section>" +
+      (recycleChannel() ? "" : sizeSelect("bundle-size", "同梱後", [60,80,100,120,140,160,180,200], "")) + "</div><div id='recycle-cart' tabindex='0' aria-labelledby='recycle-items-heading' role='region'></div>" + freightPanel() + "</section>" +
       "<div class='recycle-address-stack'><section class='recycle-entry-panel recycle-entry-address' aria-labelledby='recycle-address-heading'><div class='recycle-address-head'><h3 id='recycle-address-heading'>お届け先</h3><small id='recycle-postal-status' role='status'></small></div><div class='recycle-grid'>" +
       "<div class='recycle-postal-field'><label for='recycle-postal'>郵便番号（必須）</label><div class='recycle-postal-row'><input id='recycle-postal' maxlength='8' inputmode='numeric' autocomplete='postal-code' required>" + button("住所検索", "postal") + "</div></div>" +
       input("電話番号（必須）", "phone", "tel", "", "maxlength='20' required autocomplete='tel'") +
@@ -658,7 +658,7 @@
   var freightRead = 0;
   function freightPanel() {
     if (recycleChannel()) return "";
-    return "<div class='recycle-freight'>" +
+    return "<div class='recycle-freight' role='group' aria-label='受注全体の送料'>" +
       "<label><span>送料</span><select id='recycle-freight-mode' aria-label='送料の指定'>" +
       option("auto","自動計算","auto") + option("manual","手入力") + option("free","送料無料") + "</select></label>" +
       "<label><span id='recycle-freight-tax'>金額（税別）</span><input id='recycle-freight' type='text' inputmode='numeric' autocomplete='off' aria-label='送料（円）' readonly></label></div>";
@@ -747,7 +747,7 @@
     var address = order.shipping_address, mode = address.freight_mode, fee = quote.shipping_fee_jpy;
     if (quote.freight_mode_verified !== mode || !Number.isSafeInteger(fee) ||
         (mode === "free" ? fee !== 0 : fee <= 0) || (mode === "manual" && fee !== address.manual_freight_jpy)) {
-      throw new Error("送料の確認結果が指定と異なります。商品発送の送料を確認してください。");
+      throw new Error("送料の確認結果が指定と異なります。商品明細の送料を確認してください。");
     }
     if ((address.bundle_shipping_size_cm || order.items.some(function (item) { return item.manual_shipping_size_cm; })) &&
         quote.freight_size_selection_verified !== true) throw new Error("指定した出荷サイズを確認できませんでした。");
@@ -766,7 +766,7 @@
       "<section class='recycle-entry-panel recycle-shipping-group' aria-labelledby='recycle-send-heading'>" +
       "<h3 id='recycle-send-heading'>商品発送</h3>" +
       "<label><span>運送便</span><select id='recycle-carrier' aria-label='商品発送時の運送便' disabled></select></label>" +
-      printChoice("dispatch", "出荷指示書の印刷") + printChoice("warranty", "保証書の印刷") + freightPanel() + "</section>" +
+      printChoice("dispatch", "出荷指示書の印刷") + printChoice("warranty", "保証書の印刷") + "</section>" +
       "<section class='recycle-entry-panel recycle-shipping-group' id='recycle-return-field' aria-labelledby='recycle-return-heading'>" +
       "<h3 id='recycle-return-heading'>コア返却</h3>" +
       "<label><span>運送便</span><select id='recycle-return-carrier' aria-label='コア返却時の運送便' disabled></select></label>" +

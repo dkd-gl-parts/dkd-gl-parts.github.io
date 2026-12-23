@@ -49,15 +49,19 @@ async function verifyOrderFreightSize(browser) {
           await size.selectOption(String(cm));
           assert.equal(await fee.inputValue(),(cm*10).toLocaleString("ja-JP")+"円");
         }
-        if(await page.locator("#recycle-entry-extra[popover]").count())await page.locator(".recycle-entry-footer [popovertarget=recycle-entry-extra]").click();
         assert.ok(await mode.isVisible());
-        assert.ok(await page.locator("#recycle-entry-extra").evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1));
+        assert.equal(await page.locator(".recycle-entry-products #recycle-cart + .recycle-freight").count(),1);
+        assert.equal(await page.locator("#recycle-print-options .recycle-freight").count(),0);
+        assert.ok(await page.locator(".recycle-freight").evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1));
         await mode.selectOption("manual");await fee.fill("1450");
+        const compact=await page.locator("#recycle-entry-extra[popover]").count();
+        if(compact)await page.locator(".recycle-entry-footer [popovertarget=recycle-entry-extra]").click();
         await page.locator("#recycle-carrier").selectOption({index:1});
+        if(compact)await page.keyboard.press("Escape");
         assert.equal(await fee.inputValue(),"1450");
         await mode.selectOption("free");assert.equal(await fee.inputValue(),"0円");assert.ok(!await fee.isEditable());
         await mode.selectOption("auto");assert.equal(await fee.inputValue(),"1,250円");
-        if(await page.locator("#recycle-entry-extra[popover]").count())await page.keyboard.press("Escape");
+        assert.ok(await mode.isVisible());
         await page.locator("#recycle-quantity-0").fill("2");
         await page.locator("#recycle-packed-together").check();
         const bundle = page.locator("#recycle-bundle-size");
