@@ -9554,3 +9554,35 @@ Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.zh, {
   "受注情報": "订单信息",
   "受注詳細の表示": "订单详情显示"
 });
+
+Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.en, {
+  "返却伝票は印刷不要": "No return label needed",
+  "コア返却用複写伝票を印刷不要にしますか？返送番号の登録も不要になります。": "Skip this return waybill? No return tracking number will be required.",
+  "コア返却用複写伝票を印刷する設定に戻しますか？出荷には返送番号が必要です。": "Restore the return waybill? A return tracking number will be required for dispatch.",
+  "コアの返却は必要です。コア返却シートの設定は変わりません。": "The core must still be returned. The return sheet setting stays the same.",
+  "変更結果が不明です。再送せず、受注を再読込して印刷設定を確認してください。": "Result unknown. Reload the order to check print settings before trying again.",
+  "返却伝票は印刷不要です。コア返却は必要です。": "Return waybill skipped. Core return still required.",
+  "印刷を戻しました。返送番号が必要です。": "Return waybill restored. Enter the return tracking number.",
+  "返送番号不要": "No return number needed",
+  "コア返却は必要": "Core return required",
+  "印刷する設定に戻す": "Restore printing",
+  "手書き内容を表示（": "View handwritten details (",
+  "枚）": " sheets)",
+  "内容を表示": " details"
+});
+
+Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.zh, {
+  "返却伝票は印刷不要": "无需打印返件运单",
+  "コア返却用複写伝票を印刷不要にしますか？返送番号の登録も不要になります。": "此订单无需打印旧件返还运单吗？也无需登记返件单号。",
+  "コア返却用複写伝票を印刷する設定に戻しますか？出荷には返送番号が必要です。": "恢复打印旧件返还运单吗？出库时需要返件单号。",
+  "コアの返却は必要です。コア返却シートの設定は変わりません。": "仍需返还旧件。旧件返还单的设置不变。",
+  "変更結果が不明です。再送せず、受注を再読込して印刷設定を確認してください。": "修改结果不明。请勿重复提交，重新加载订单后确认打印设置。",
+  "返却伝票は印刷不要です。コア返却は必要です。": "无需打印返件运单。仍需返还旧件。",
+  "印刷を戻しました。返送番号が必要です。": "已恢复返件运单。请登记返件单号。",
+  "返送番号不要": "无需返件单号",
+  "コア返却は必要": "仍需返还旧件",
+  "印刷する設定に戻す": "恢复打印",
+  "手書き内容を表示（": "显示手写内容（",
+  "枚）": "张）",
+  "内容を表示": "内容"
+});

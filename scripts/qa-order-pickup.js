@@ -36,7 +36,7 @@ function setup() {
     gltek_part_number:"SAMPLE-001", manufacturer_name:"SAMPLE", manufacturer_part_number:"012345-1234"};
   const order = {
     id:7, order_number:"000001234", customer_name:"テスト販売株式会社", status:"shipping_ready",
-    core_return_required:true, ordered_at:"2026-01-20T02:00:00Z", version:4, order_source:"internal_entry",
+    core_return_required:!params.has("nocore"), return_waybill_skipped:false, ordered_at:"2026-01-20T02:00:00Z", version:4, order_source:"internal_entry",
     shipping_address:{company_name:"テスト商会",postal_code:"0000000",address_line_1:"架空町1-1",phone_number:"0000000000"},
     outbound_shipping_method:{carrier_name:"ヤマト運輸",service_name:"宅急便"},
     core_return_shipping_method:{carrier_name:"佐川急便",service_name:"飛脚宅配便"},
@@ -45,6 +45,10 @@ function setup() {
     scheduled_shipping_date:"2026-01-21",items:[item],allowed_actions:[],b2_exports:[],print_jobs:[],
     dispatch:{id:3,status:"ready",dispatch_number:"D0000000001",items:[{id:12,quantity:1,order_item:item,serials:[]}]}
   };
+  if (params.has("registered")) order.return_waybill.tracking_number="123456789012";
+  if (params.has("printing")) order.print_jobs.push({document_type:"return_waybill",status:"queued"});
+  if (params.has("shipped")) order.status="shipped";
+  if (params.has("handwritten")) order.return_waybill.handling_method="handwritten";
   Object.assign(window, {
     shippingSheetObserver:null,salesOrderRevisionHistoryHtml:()=>"",currentUser:{id:"test"}, canManageSalesOrders:()=>true,canManageFinishedProductShipping:()=>true,
     salesOrderCanRevise:()=>true,openSalesOrderRevisionEditor:()=>{},salesOrderCanStartClaim:()=>false,
@@ -55,6 +59,7 @@ function setup() {
       window.calls.push({name,args});
       if (params.has("failure")) throw new Error("offline");
       if (params.has("stale")) return {error:{code:"P0001",message:"再読込してください。"}};
+      if (name==="save_sales_order_return_waybill") return {data:{...order,version:args.target_expected_version+1,return_waybill_skipped:args.target_handling_method==="skip_print"}};
       return {data:{...order,version:args.target_expected_version+1,customer_pickup:args.target_handling_method==="customer_pickup"}};
     }}
   });
@@ -149,6 +154,79 @@ async function verifyOrderPickup(browser, output) {
     assert.equal(await outbound.locator("[data-waybill-entry], [data-shipping-document-outbound-print], [data-shipping-document-handwritten]").count(),0);
     assert(await page.locator("#shipping-document-detail .shipping-pickup-contact").isVisible());
     await page.screenshot({path:path.join(output,"pickup-documents-"+width+".png")});
+    await open("documents&pickup&long");
+    const choice=page.locator("[data-shipping-document-return-skip]");
+    const waybill=page.locator("#shipping-document-detail [data-document-type=return_waybill]");
+    async function goToWaybill() {
+      for (let i=0;i<5 && !await choice.isVisible();i++) {
+        const next=page.locator("#shipping-detail-pages button").last();
+        if (!await next.isVisible() || !await next.isEnabled()) break;
+        await next.click();
+      }
+      await checkButton(choice);
+      const overflow=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll("#screen-shipping-document-mgmt,#shipping-document-detail,#shipping-document-list,.shipping-document-required-documents,.shipping-document-required-list,[data-document-type=return_waybill],[data-document-type=return_waybill] > *")]
+        .filter(el=>el.clientWidth && (el.scrollWidth-el.clientWidth>1 || el.scrollHeight-el.clientHeight>1))
+        .map(el=>[el.id||el.className,el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]));
+      assert.deepEqual(overflow,[],"return waybill "+width+" "+JSON.stringify(overflow));
+    }
+    await goToWaybill();
+    assert.equal(await choice.innerText(),"印刷不要");
+    const before=await page.evaluate(()=>shippingDocumentPendingCount(shippingDocumentDetail));
+    await page.screenshot({path:path.join(output,"return-choice-"+width+".png")});
+    await choice.click();
+    await goToWaybill();
+    assert.equal(await choice.innerText(),"印刷する設定に戻す");
+    assert.equal(await waybill.locator("[data-waybill-entry],[data-shipping-document-return-print],[data-shipping-document-open-settings]").count(),0);
+    assert.match(await waybill.innerText(),/コア返却は必要/);
+    assert.match(await page.locator("#shipping-document-detail [data-document-type=core_return]").textContent(),/コア返却シート/);
+    assert.deepEqual(await page.evaluate(()=>[shippingDocumentDetail.core_return_required,
+      finishedShipmentTrackingState(shippingDocumentDetail),shippingDocumentPendingCount(shippingDocumentDetail),
+      shippingDocumentDotMatrixOrderIds([7],"return_waybill"),shippingDocumentHandwrittenTasks([7],["return_waybill"])]),
+      [true,{outboundReady:true,returnReady:true},before-1,[],[]]);
+    await page.screenshot({path:path.join(output,"return-skipped-"+width+".png")});
+    await choice.click();
+    await goToWaybill();
+    assert.equal(await choice.innerText(),"印刷不要");
+    assert.deepEqual(await page.evaluate(()=>[finishedShipmentTrackingState(shippingDocumentDetail).returnReady,
+      shippingDocumentPendingCount(shippingDocumentDetail),calls.map(c=>[c.name,c.args.target_handling_method,c.args.target_expected_version])]),
+      [false,before,[["save_sales_order_return_waybill","skip_print",4],["save_sales_order_return_waybill","require_print",5]]]);
+    if (width===1366) {
+      for (const query of ["failure","stale"]) {
+        await open("documents&"+query);
+        await goToWaybill();
+        await choice.click();
+        assert(await choice.isDisabled());
+        assert.deepEqual(await page.evaluate(()=>[calls.length,shippingDocumentDetail.return_waybill_skipped]),[1,false]);
+      }
+      for (const query of ["registered","printing","shipped","nocore"]) {
+        await open("documents&"+query);
+        assert.equal(await choice.count(),0);
+      }
+    }
+    for (const query of ["documents&handwritten","documents&pickup&handwritten"]) {
+      await open(query);
+      await goToWaybill();
+      const recipient=page.locator("[data-sheet-recipient]");
+      if (width<=420 && query==="documents&handwritten") {
+        await checkButton(recipient);
+        await recipient.click();
+        const dialog=page.locator(".shipping-recipient-dialog");
+        assert(await dialog.isVisible());
+        assert.match(await dialog.innerText(),/架空町1-1/);
+        assert(await dialog.evaluate(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1));
+        await page.screenshot({path:path.join(output,"shipping-recipient-"+width+".png")});
+        await dialog.locator("button").click();
+        assert(!await dialog.isVisible());
+      }
+      await choice.click();
+      await goToWaybill();
+      assert.deepEqual(await page.evaluate(()=>finishedShipmentTrackingState(shippingDocumentDetail)),{outboundReady:query.includes("pickup"),returnReady:true});
+      assert.equal(await waybill.locator("[data-waybill-entry],[data-shipping-document-handwritten]").count(),0);
+      await choice.click();
+      await goToWaybill();
+      assert.equal(await choice.innerText(),"印刷不要");
+      if (width===320) await page.screenshot({path:path.join(output,"return-handwritten-"+(query.includes("pickup")?"pickup":"delivery")+".png")});
+    }
     if (width===1366) {
       for (const query of ["failure","stale"]) {
         await open(query);
@@ -160,6 +238,7 @@ async function verifyOrderPickup(browser, output) {
         await open(count===1?"pickup":"pickup&long");
         const print = await page.evaluate(n=>{
           const order = salesOrderDetail;
+          if (n===5) order.return_waybill_skipped=true;
           order.dispatch.items=Array.from({length:n},()=>order.dispatch.items[0]);
           return buildSalesOrderDispatchDocumentHtml(order);
         },count);
@@ -168,6 +247,11 @@ async function verifyOrderPickup(browser, output) {
         const sheets = page.locator(".dispatch-sheet");
         assert.equal(await sheets.count(),Math.ceil(count/4));
         assert.match(await page.locator(".dispatch-documents").innerText(),/当社引取・不要/);
+        if (count===5) {
+          assert.match(await page.locator(".dispatch-documents").innerText(),/印刷不要/);
+          assert.match(await page.locator(".dispatch-documents").innerText(),/コア返却シート\s*5枚/);
+          assert.match(await page.locator(".dispatch-shipping").first().innerText(),/返送用: 印刷不要/);
+        }
         assert.equal(await page.locator(".dispatch-items tbody tr").count(),count);
         assert(await sheets.evaluateAll(els=>els.every(el=>{
           const rect=el.getBoundingClientRect();
@@ -186,6 +270,6 @@ async function verifyOrderPickup(browser, output) {
     assert.deepEqual(errors, []);
     await page.close();
   }
-  console.log("Customer pickup: delivery, reversal, return tracking, settings, stale/unknown responses and A4 PDFs verified");
+  console.log("Customer pickup: delivery, reversal, return waybill choice, tracking, settings, stale/unknown responses and A4 PDFs verified");
 }
 module.exports = {verifyOrderPickup};

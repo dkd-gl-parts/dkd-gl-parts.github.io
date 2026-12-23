@@ -13876,3 +13876,30 @@ body:has(#sales-accounting-export-overlay.show) .screen.active { position:fixed;
     & #sales-order-detail-delivery .sales-order-address-destination { gap:2px; }
   }
 }
+
+/* Short phones show the recipient alongside the document pager. */
+#screen-shipping-document-mgmt .shipping-sheet-switch [data-sheet-recipient] {
+  flex: 1 1 118px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-weight: 700;
+}
+#screen-shipping-document-mgmt .shipping-recipient-dialog {
+  box-sizing: border-box;
+  width: min(96vw, 410px);
+  margin: auto;
+  border: 1px solid #8aa8a1;
+  border-radius: 8px;
+  padding: 10px;
+  color: inherit;
+}
+#screen-shipping-document-mgmt .shipping-recipient-dialog::backdrop { background: rgb(13 28 39 / 35%); }
+#screen-shipping-document-mgmt .shipping-recipient-dialog > button {
+  width: 100%;
+  min-height: 36px;
+  margin-top: 10px;
+}
+@media screen and (max-width: 420px) {
+  #screen-shipping-document-mgmt .shipping-return-full-label { display: none; }
+}
