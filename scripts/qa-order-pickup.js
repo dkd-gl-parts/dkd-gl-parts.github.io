@@ -63,6 +63,10 @@ function setup() {
   screen.classList.add("active");
   if (documents) { document.getElementById("shipping-document-list").insertAdjacentHTML("afterend",shippingSheetPager("shipping-list-pages")); renderShippingDocumentDetail(); }
   else renderSalesOrderDetail();
+  if (!documents && params.has("reference")) {
+    document.getElementById("sales-order-recycle-open").hidden=false;
+    document.querySelector(".sales-order-detail-navigation").insertAdjacentHTML("beforebegin",'<section class="recycle-detail"><p><strong>Recycle+</strong> ／ Recycle+注文番号 00000 ／ カルテ番号 00000-00000000000</p></section>');
+  }
   if (params.has("settings")) openShippingDocumentSettings("outbound");
   document.documentElement.dataset.ready="true";
 }
@@ -91,7 +95,7 @@ async function verifyOrderPickup(browser, output) {
       assert(await el.evaluate(b=>b.scrollWidth<=b.clientWidth+1 && b.scrollHeight<=b.clientHeight+1 &&
         b.getBoundingClientRect().right<=innerWidth && b.getBoundingClientRect().left>=0), "pickup button "+width);
     }
-    await open("long");
+    await open("long&reference");
     await checkButton(button);
     assert.equal(await button.innerText(),"当社引取");
     assert.deepEqual(await page.evaluate(()=>finishedShipmentTrackingState(salesOrderDetail)),{outboundReady:false,returnReady:false});
@@ -102,6 +106,11 @@ async function verifyOrderPickup(browser, output) {
     assert.deepEqual(await page.evaluate(()=>calls.map(c=>[c.args.target_handling_method,c.args.target_expected_version])),[["customer_pickup",4]]);
     assert.equal(await page.locator("#sales-order-detail #sales-order-outbound-tracking").count(),0);
     await checkButton(button);
+
+    if (width>=1180) {
+      const bounds=await page.locator("#sales-order-detail-panel-overview, #sales-order-detail-products, #sales-order-detail-delivery, .sales-order-receipt-actions, #sales-order-detail-products .sales-order-billing-detail-table").evaluateAll(rows=>rows.map(el=>[el.id||el.className,el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]));
+      assert(bounds.length>=5 && bounds.every(([,dx,dy])=>dx<=1 && dy<=1),JSON.stringify({width,bounds}));
+    }
     await page.screenshot({path:path.join(output,"pickup-order-"+width+".png"),fullPage:true});
     await button.click();
     assert.deepEqual(await page.evaluate(()=>calls.map(c=>[c.args.target_handling_method,c.args.target_expected_version])),[["customer_pickup",4],["resume_delivery",5]]);
@@ -116,6 +125,11 @@ async function verifyOrderPickup(browser, output) {
     assert.match(content,/発送伝票不要/);
     assert.doesNotMatch(content,/B2 CSV発行/);
     assert.match(content,/コア返却/);
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    const outbound=page.locator("#shipping-document-detail [data-document-type=outbound_waybill]");
+    assert.match(await outbound.textContent(),/発送伝票不要/);
+    assert.equal(await outbound.locator("[data-waybill-entry], [data-shipping-document-outbound-print], [data-shipping-document-handwritten]").count(),0);
+    assert(await page.locator("#shipping-document-detail .shipping-pickup-contact").isVisible());
     await page.screenshot({path:path.join(output,"pickup-documents-"+width+".png")});
     if (width===1366) {
       for (const query of ["failure","stale"]) {

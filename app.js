@@ -15057,6 +15057,10 @@ function shippingDocumentDestinationContext(order) {
 
 function shippingDocumentDeliveryHtml(order) {
   var destination = shippingDocumentDestinationContext(order);
+  if (order.customer_pickup) {
+    return "<details class='shipping-pickup-contact'><summary>" + esc(destination.label) + "　" + esc(destination.recipient) +
+      "　" + esc("発送伝票不要") + "</summary>" + esc(destination.postalAddress) + "　" + esc(destination.phone) + "</details>";
+  }
   var waybill = salesOrderWaybillRecord(order, "outbound");
   var trackingNumber = waybill.tracking_number || order.outbound_tracking_number || "";
   return "<section class='shipping-document-delivery " + esc(destination.type) + "'><div class='shipping-document-delivery-head'><h3>" + esc(t("shipping_document_delivery_confirmation")) + "</h3></div>" +
