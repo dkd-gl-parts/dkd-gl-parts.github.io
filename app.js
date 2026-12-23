@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1500";
+var APP_VERSION       = "v1.1.1501";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -20772,7 +20772,7 @@ function resetCoreReturnPage() {
 
 function fitCoreReturnPage() {
   var host = document.getElementById("core-return-mgmt-list");
-  if (!host || !host.clientHeight) return;
+  if (!host || !host.clientHeight || !document.getElementById("core-return-prev")) return;
   var rows = host.querySelectorAll("[data-core-return-unit]");
   var end = coreReturnPageStart;
   var height = 0;
@@ -20820,10 +20820,11 @@ async function refreshCoreReturnManagement(options) {
   }
   var from = document.getElementById("core-return-from");
   var to = document.getElementById("core-return-to");
-  var type = document.getElementById("core-return-date-type").value;
-  if (!from.reportValidity() || !to.reportValidity()) return;
-  var start = from.value;
-  var finish = to.value;
+  var dateType = document.getElementById("core-return-date-type");
+  var type = dateType ? dateType.value : "order";
+  if ((from && !from.reportValidity()) || (to && !to.reportValidity())) return;
+  var start = from ? from.value : "";
+  var finish = to ? to.value : "";
   if (start && finish && start > finish) {
     coreReturnManagementSetMessage("終了日は開始日以降にしてください。", true);
     return;
@@ -65170,32 +65171,37 @@ document.getElementById("btn-back-sales-order-mgmt").addEventListener("click", r
 document.getElementById("sales-order-new-internal-order").addEventListener("click", enterInternalCustomerOrderEntry);
 document.getElementById("btn-back-shipping-document-mgmt").addEventListener("click", returnToMenuFresh);
 document.getElementById("btn-back-core-return-mgmt").addEventListener("click", returnToMenuFresh);
-document.getElementById("core-return-prev").addEventListener("click", function() {
-  coreReturnPageStart = coreReturnPreviousPages.pop() || 0;
-  fitCoreReturnPage();
-});
-document.getElementById("core-return-next").addEventListener("click", function() {
-  coreReturnPreviousPages.push(coreReturnPageStart);
-  coreReturnPageStart = coreReturnPageEnd;
-  fitCoreReturnPage();
-});
-document.getElementById("core-return-clear").addEventListener("click", function() {
-  document.getElementById("core-return-from").value = "";
-  document.getElementById("core-return-to").value = "";
-  refreshCoreReturnManagement();
-});
-document.querySelector(".core-return-dates").addEventListener("keydown", function(e) {
-  if (e.key === "Enter" && e.target.type === "date") refreshCoreReturnManagement();
-});
-var coreReturnListSize = "";
-new ResizeObserver(function(entries) {
-  var box = entries[0].contentRect;
-  if (!box.height) return;
-  var size = box.width + ":" + box.height;
-  if (size !== coreReturnListSize) resetCoreReturnPage();
-  coreReturnListSize = size;
-  fitCoreReturnPage();
-}).observe(document.getElementById("core-return-mgmt-list"));
+// A cached pre-1.1.1500 document can load the new script during rollout.
+function bindCoreReturnFilters() {
+  if (!document.getElementById("core-return-prev")) return;
+  document.getElementById("core-return-prev").addEventListener("click", function() {
+    coreReturnPageStart = coreReturnPreviousPages.pop() || 0;
+    fitCoreReturnPage();
+  });
+  document.getElementById("core-return-next").addEventListener("click", function() {
+    coreReturnPreviousPages.push(coreReturnPageStart);
+    coreReturnPageStart = coreReturnPageEnd;
+    fitCoreReturnPage();
+  });
+  document.getElementById("core-return-clear").addEventListener("click", function() {
+    document.getElementById("core-return-from").value = "";
+    document.getElementById("core-return-to").value = "";
+    refreshCoreReturnManagement();
+  });
+  document.querySelector(".core-return-dates").addEventListener("keydown", function(e) {
+    if (e.key === "Enter" && e.target.type === "date") refreshCoreReturnManagement();
+  });
+  var coreReturnListSize = "";
+  new ResizeObserver(function(entries) {
+    var box = entries[0].contentRect;
+    if (!box.height) return;
+    var size = box.width + ":" + box.height;
+    if (size !== coreReturnListSize) resetCoreReturnPage();
+    coreReturnListSize = size;
+    fitCoreReturnPage();
+  }).observe(document.getElementById("core-return-mgmt-list"));
+}
+bindCoreReturnFilters();
 document.getElementById("core-return-mgmt-reload").addEventListener("click", function() { refreshCoreReturnManagement(); });
 document.getElementById("core-return-mgmt-search").addEventListener("keydown", function(e) {
   if (e.key === "Enter") refreshCoreReturnManagement();
