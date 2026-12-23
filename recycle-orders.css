@@ -563,3 +563,48 @@ dialog.recycle-entry-dialog[open], .recycle-entry-dialog #recycle-body,
 .recycle-entry-dialog #recycle-freight { text-align: right; padding-inline: 5px; font-variant-numeric: tabular-nums; }
 .recycle-entry-dialog #recycle-freight[readonly] { color: #154e40; background: #fff; }
 .recycle-entry-dialog #recycle-freight:not([readonly]) { background: #fffbea; border-color: #b78930; }
+
+.order-parcel-dialog {
+  width: min(590px, 96vw); max-width: 96vw; max-height: 96dvh;
+  padding: 14px; box-sizing: border-box; color: #133e39;
+  background: white; border: 1px solid #9fc9bd; border-radius: 10px; margin: auto;
+}
+.order-parcel-dialog[open] { display:flex; flex-direction:column; gap:10px; }
+.order-parcel-dialog::backdrop { background: rgb(10 34 32 / 44%); }
+.order-parcel-dialog :is(header,footer,.op-switch) { display:flex; align-items:center; justify-content:space-between; gap:5px; }
+.order-parcel-dialog section { min-height:0; display:flex; flex-direction:column; gap:10px; }
+.order-parcel-dialog button,.order-parcel-dialog input,.order-parcel-dialog select {
+  color:inherit; font-size:14px; min-width:0; max-width:100%; border:1px solid #95b6ad;
+  background:white; padding:5px 7px; border-radius:5px; min-height:34px; box-sizing:border-box;
+}
+.order-parcel-dialog button:not(:disabled) { cursor:pointer; }
+.order-parcel-dialog button:disabled { opacity:.55; }
+.order-parcel-dialog footer button:last-child { background:#12664f; color:white; }
+.order-parcel-dialog .op-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.order-parcel-dialog label,.order-parcel-dialog output { font-size:14px; min-width:0; overflow-wrap:anywhere; }
+.order-parcel-dialog .op-fields label { display:grid; gap:3px; }
+.order-parcel-dialog .op-items { min-height:48px; max-height:38dvh; overflow-y:auto; }
+.order-parcel-dialog .op-items label { display:grid; grid-template-columns:1fr 68px 48px; align-items:center; gap:5px; padding:4px 0; border-bottom:1px solid #d3e1dc; }
+.order-parcel-dialog .op-switch { background:#eef7f3; padding:4px; border-radius:6px; }
+.order-parcel-dialog output { color:#803e0e; }
+@media (max-width:460px),(max-height:630px) {
+  .order-parcel-dialog { padding:8px; }
+  .order-parcel-dialog[open],.order-parcel-dialog section { gap:6px; }
+  .order-parcel-dialog button,.order-parcel-dialog input { padding:4px; font-size:13px; }
+  .order-parcel-dialog .op-items { max-height:23dvh; }
+  .recycle-entry-dialog .recycle-entry-footer button { padding-inline:3px; }
+}
+
+.order-parcel-dialog section { overflow-wrap:anywhere; }
+.order-parcel-dialog section > label { display:grid; gap:3px; }
+.order-parcel-dialog .op-units label { grid-template-columns:28px 1fr; }
+.order-parcel-dialog .op-units input { width:20px; margin:0; }
+.order-parcel-dialog .op-items:not(.op-units) label:has(button) { grid-template-columns:1fr 65px; }
+.order-parcel-dialog .op-switch b { font-size:14px; }
+.order-parcel-dialog p { margin:0; }
+
+.order-parcel-dialog .op-items [hidden] { display:none; }
+.order-parcel-dialog .op-pages { padding:0; font-size:13px; }
+.order-parcel-dialog .op-pages button { font-size:13px; min-height:28px; padding:3px; }
+.order-parcel-dialog .op-units label { line-height:1.2; padding:2px 0; }
+.order-parcel-dialog .op-units span { overflow-wrap:anywhere; }

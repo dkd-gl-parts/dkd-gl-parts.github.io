@@ -466,7 +466,7 @@
       (recycleChannel() ? input("カルテNo.", "staff-karte-number", "text", "", "maxlength='40' autocomplete='off' placeholder='注文書に記載がある場合'") : "") +
       (recycleChannel() ? "" : "<small id='recycle-delivery-quote' role='status'></small>") + "</div>" +
       "</section><section class='recycle-entry-panel recycle-entry-memo'><h3><label for='recycle-note'>注文メモ</label></h3><input id='recycle-note' type='text' size='20' maxlength='500' autocomplete='off'></section></div>" + printPanel() + "</div></div>" +
-      "<div class='recycle-entry-footer'><button type='button' class='recycle-compact-only' popovertarget='recycle-entry-extra'>受注・配送の補足</button>" + button("登録内容を確認", "place", "class='customer-order-submit-button' data-recycle-write") + "</div>" + (recycleChannel() ? "" : standardOfficePopover()) + "</fieldset>";
+      "<div class='recycle-entry-footer'><button type='button' class='recycle-compact-only' popovertarget='recycle-entry-extra'>受注・配送の補足</button>" + (recycleChannel() ? "" : button("分納・複数口", "split", "data-recycle-write")) + button("登録内容を確認", "place", "class='customer-order-submit-button' data-recycle-write") + "</div>" + (recycleChannel() ? "" : standardOfficePopover()) + "</fieldset>";
   }
   var vehicleFieldNames = [
     ["vehicle-name", "車名", "vehicle_name", 80], ["vehicle-model", "車両型式", "vehicle_model_code", 40],
@@ -743,7 +743,7 @@
       address.bundle_shipping_size_cm = box;
     } else if (mode !== "auto" && mode !== "free") throw new Error("送料の指定方法を確認してください。");
   }
-  function verifyFreight(order, quote) {
+  function verifyFreight(order, quote, isolated) {
     var address = order.shipping_address, mode = address.freight_mode, fee = quote.shipping_fee_jpy;
     if (quote.freight_mode_verified !== mode || !Number.isSafeInteger(fee) ||
         (mode === "free" ? fee !== 0 : fee <= 0) || (mode === "manual" && fee !== address.manual_freight_jpy)) {
@@ -751,7 +751,7 @@
     }
     if ((address.bundle_shipping_size_cm || order.items.some(function (item) { return item.manual_shipping_size_cm; })) &&
         quote.freight_size_selection_verified !== true) throw new Error("指定した出荷サイズを確認できませんでした。");
-    if (mode === "auto") {
+    if (mode === "auto" && !isolated) {
       var output = document.getElementById("recycle-freight");
       ++freightRead;
       output.value = yen(fee);
@@ -1132,6 +1132,175 @@
       return false;
     }
   }
+function orderDialog(title) {
+    var d = document.createElement("dialog");
+    d.className = "order-parcel-dialog";
+    d.setAttribute("aria-label", title);
+    d.innerHTML = "<header><strong>" + e(title) + "</strong><button type='button' data-close>閉じる</button></header><section></section><output aria-live='polite'></output><footer></footer>";
+    document.body.appendChild(d);
+    d.querySelector("[data-close]").onclick = function () { d.close(); };
+    d.addEventListener("close", function () { d.remove(); }, { once:true });
+    d.oncancel = function (event) { if (d.matches("[aria-busy=true]")) event.preventDefault(); };
+    var pages = new MutationObserver(function () {
+      var list = d.querySelector(".op-items");
+      if (!list || list.dataset.paged || !list.clientHeight || list.scrollHeight <= list.clientHeight+1) return;
+      var rows = Array.from(list.children);
+      if (rows.length < 2) return;
+      list.dataset.paged = "true";
+      var nav = document.createElement("div");
+      nav.className = "op-switch op-pages";
+      nav.innerHTML = "<button type='button'>前の明細</button><span></span><button type='button'>次の明細</button>";
+      list.after(nav);
+      var start = 0, end = 0, stack = [];
+      function showPage() {
+        rows.forEach(function (row) { row.hidden = true; });
+        end = start;
+        while (end < rows.length) {
+          rows[end].hidden = false;
+          if (end > start && list.scrollHeight > list.clientHeight+1) { rows[end].hidden = true; break; }
+          end++;
+        }
+        nav.querySelector("span").textContent = (start+1)+"–"+end+" / "+rows.length;
+      }
+      nav.firstChild.onclick = function () { if (stack.length) { start = stack.pop(); showPage(); } };
+      nav.lastChild.onclick = function () { if (end < rows.length) { stack.push(start); start = end; showPage(); } };
+      showPage();
+    });
+    pages.observe(d,{childList:true,subtree:true});
+    d.addEventListener("close",function () { pages.disconnect(); }, {once:true});
+    d.showModal();
+    return d;
+  }
+  function lockDialog(d, busy) {
+    d.setAttribute("aria-busy", String(busy));
+    d.querySelectorAll("input,select,button").forEach(function (el) { el.disabled = busy; });
+  }
+  function splitDelivery() {
+    if (recycleChannel() || !ownerCurrent() || state.busy || state.pending) return;
+    var order = orderPayload(), epoch = state.epoch, count = quantityInCart();
+    if (count < 2) throw new Error("2台以上で振り分けできます。");
+    if (checked("packed-together")) throw new Error("同梱セットを解除してください。口ごとに送料を選べます。");
+    var d = orderDialog("分納・複数口"), body = d.querySelector("section"), msg = d.querySelector("output"), footer = d.querySelector("footer");
+    var parts = [], index = 0, group = uuid(), approved = null;
+    function blank() {
+      return { qty:order.items.map(function () { return 0; }), ships:"", delivery:order.requested_delivery_date || "",
+        mode:order.shipping_address.freight_mode, fee:order.shipping_address.manual_freight_jpy || "" };
+    }
+    function remaining(i) {
+      return order.items[i].quantity - parts.reduce(function (sum, p) { return sum + Number(p.qty[i]); },0);
+    }
+    function readPart() {
+      if (approved) return;
+      var p = parts[index];
+      body.querySelectorAll("[data-qty]").forEach(function (el) { p.qty[Number(el.dataset.qty)] = el.value; });
+      ["ships","delivery","mode","fee"].forEach(function (key) { p[key] = body.querySelector("[name="+key+"]").value; });
+    }
+    function render() {
+      var p = parts[index];
+      body.innerHTML = "<div class='op-switch'><button data-step='-1'>前</button><b>"+(index+1)+" / "+parts.length+"口</b><button data-step='1'>次</button></div>" +
+        (approved ? "<p>発送 "+e(p.ships || "最短")+" ／ お届け "+e(p.delivery || "指定なし")+"</p><strong>送料 "+yen(p.quote.shipping_fee_jpy)+" ／ 税込 "+yen(p.quote.total_jpy)+"</strong>" :
+        "<div class='op-fields'><label>発送予定日<input type='date' name='ships'></label><label>お届け希望日<input type='date' name='delivery'></label>" +
+        "<label>送料（この口）<select name='mode'><option value='auto'>自動計算</option><option value='manual'>手入力</option><option value='free'>送料無料</option></select></label><label>税別金額<input type='number' min='1' max='9999999' name='fee'></label></div>") +
+        "<div class='op-items'>" + order.items.map(function (item,i) {
+          if (approved && !Number(p.qty[i])) return "";
+          var product = state.cart[i];
+          return "<label><span>"+e(product.genuine_part_number || product.manufacturer_part_number || item.dkd_shohin_id)+" ・ "+e(kind(item.product_kind))+
+            "</span>" + (approved ? "<b>"+Number(p.qty[i])+"台</b>" : "<input type='number' min='0' max='"+item.quantity+"' data-qty='"+i+"' value='"+e(p.qty[i])+"'><small data-left='"+i+"'></small>") + "</label>";
+        }).join("") + "</div>";
+      if (!approved) {
+        ["ships","delivery","mode","fee"].forEach(function (key) { body.querySelector("[name="+key+"]").value = p[key]; });
+        reflect();
+      } else msg.textContent = parts.length+"口・"+count+"台　合計 "+yen(parts.reduce(function (sum,x) { return sum+x.quote.total_jpy; },0));
+      footer.innerHTML = approved ? "<button data-edit>修正</button><button data-save>全口を登録</button>" :
+        "<button data-add>口を追加</button><button data-remove>この口を削除</button><button data-check>見積確認</button>";
+    }
+    function reflect() {
+      readPart();
+      body.querySelector("[name=fee]").disabled = parts[index].mode !== "manual";
+      body.querySelectorAll("[data-left]").forEach(function (el,i) { el.textContent = "残"+remaining(i); });
+      msg.textContent = "数量の合計を元の受注に合わせてください。日付は空欄なら既定です。";
+    }
+    function parcelOrder(p) {
+      var sub = JSON.parse(JSON.stringify(order)), address = sub.shipping_address, needReturn = false;
+      sub.items = sub.items.filter(function (x,i) {
+        x.quantity = Number(p.qty[i]);
+        if (x.quantity && lineReturns(state.cart[i])) needReturn = true;
+        return x.quantity > 0;
+      });
+      if (!needReturn) sub.core_return_shipping_method = null;
+      var meta = address.staff_intake;
+      if (meta && meta.item_print_options) {
+        meta.item_print_options = meta.item_print_options.filter(function (x) {
+          return sub.items.some(function (y) { return x.dkd_shohin_id === y.dkd_shohin_id && x.product_kind === y.product_kind; });
+        });
+        if (!meta.item_print_options.length) delete meta.item_print_options;
+      }
+      address.freight_mode = p.mode; delete address.manual_freight_jpy;
+      if (p.mode === "manual") {
+        if (!/^[1-9][0-9]{0,6}$/.test(p.fee)) throw new Error("送料を入力してください。0円の場合は送料無料を選択します。");
+        address.manual_freight_jpy = Number(p.fee);
+      }
+      return sub;
+    }
+    function active() { return d.open && epoch === state.epoch && ownerCurrent() && state.dialog.open; }
+    body.oninput = function () { if (!approved) reflect(); };
+    d.addEventListener("click", async function (event) {
+      var b = event.target.closest("button");
+      if (!b || b.closest(".op-pages") || b.disabled || !active() || b.hasAttribute("data-close")) return;
+      readPart();
+      try {
+        if (b.dataset.step) index = (index+Number(b.dataset.step)+parts.length)%parts.length;
+        else if (b.hasAttribute("data-add")) {
+          if (parts.length >= Math.min(count,100)) throw new Error("これ以上口を追加できません。");
+          index = parts.push(blank())-1;
+        } else if (b.hasAttribute("data-remove")) {
+          if (parts.length <= 2) throw new Error("1口の場合は閉じて通常登録してください。");
+          parts.splice(index,1); index = Math.max(0,index-1);
+        } else if (b.hasAttribute("data-edit")) approved = null;
+        else if (b.hasAttribute("data-check")) {
+          if (order.items.some(function (_,i) { return remaining(i)!==0; }) || parts.some(function (p) {
+            return !p.qty.some(Number) || p.qty.some(function (x) { return !Number.isInteger(Number(x)) || Number(x)<0; });
+          })) throw new Error("各口に1台以上を指定し、各明細の残数を0にしてください。");
+          lockDialog(d,true);
+          var plan = [];
+          for (var i=0;i<parts.length;i++) {
+            msg.textContent = (i+1)+"口目を見積中…";
+            var p = parts[i], sub = parcelOrder(p);
+            var quote = await internalOrderRpc("preview_internal_customer_order", standardPreviewParams(sub));
+            if (!active()) return;
+            if (!quote?.valid || !quote.preview_token || !Number.isSafeInteger(quote.total_jpy)) throw new Error("見積を確認できません。");
+            verifyFreight(sub,quote,true);
+            p.quote = quote;
+            plan.push({token:quote.preview_token, total:quote.total_jpy, ships:p.ships, delivery:p.delivery, time:order.delivery_time, note:order.note});
+          }
+          approved = plan; index = 0;
+        } else if (b.hasAttribute("data-save") && approved) {
+          if (!window.confirm(msg.textContent+"\n口ごとに受注番号を発行し、まとめて登録します。")) return;
+          lockDialog(d,true); msg.textContent = "全口を登録中…";
+          state.pending = {action:"standard_place", actor:actor()}; setButtons();
+          var response = await sb.rpc("place_order_deliveries",{target_group:group,target_parcels:approved});
+          if (response.error) throw response.error;
+          var rows = response.data;
+          if (!active()) return;
+          if (!Array.isArray(rows) || rows.length !== parts.length || !rows[0]?.id) throw new Error("結果を確認できません。");
+          state.pending = null; d.close(); await finishOrder(rows[0]); return;
+        }
+        render();
+      } catch (err) {
+        if (state.pending && !/^(?:[0-9A-Z]{5}|PGRST\d+)$/.test(err.code || "")) {
+          body.innerHTML = ""; footer.innerHTML = "";
+          msg.textContent = "登録結果が不明です。再登録せず受注一覧を確認してください。";
+        } else {
+          state.pending = null; setButtons(); msg.textContent = err.message;
+        }
+      } finally {
+        lockDialog(d,false);
+        if (body.querySelector("[name=fee]")) body.querySelector("[name=fee]").disabled = parts[index].mode !== "manual";
+      }
+    });
+    parts = [blank(),blank()]; render();
+  }
+
   async function place() {
     if (state.busy || state.pending) return;
     var order = orderPayload(), epoch = state.epoch, recycle = recycleChannel(), params = recycle ? null : standardPreviewParams(order);
@@ -1217,9 +1386,137 @@
         renderCart();
         focusEntry(state.cart.length ? "quantity-" + Math.min(index, state.cart.length - 1) : "product-query");
       }
+      else if (action === "split") splitDelivery();
       else if (action === "place") await place();
     } catch (error) { status(error.message, true); }
   }
+async function openOrderAdjustments(order) {
+    if (!allowed() || !actor()) return;
+    var user = actor(), d = orderDialog("分納・返品"), index = 0, historyIndex = 0, data, siblings, page = 0;
+    var body = d.querySelector("section"), footer = d.querySelector("footer"), message = d.querySelector("output");
+    function check() {
+      if (!d.open || actor() !== user || !allowed() || String(salesOrderSelectedId)!==String(order.id)) {
+        d.close(); throw new Error("ログインと選択中の受注を確認してください。");
+      }
+    }
+    async function call(name, args) {
+      check();
+      var result = await sb.rpc(name, Object.assign({target_order_id:order.id},args));
+      check();
+      if (result.error) throw result.error;
+      return result.data;
+    }
+    function action(id,label) { return "<button type='button' data-do='"+id+"'>"+e(label)+"</button>"; }
+    function pager(label) {
+      return "<div class='op-switch'>"+action("prev","前")+"<b>"+e(label)+"</b>"+action("next","次")+"</div>";
+    }
+    function show() {
+      var row = siblings[page], eligible = ["shipped","completed"].includes(order.status);
+      body.innerHTML = row ? pager((page+1)+" / "+siblings.length+"口　"+row.number) +
+        "<p>発送予定 "+e(row.ships)+"　送料 "+yen(row.fee)+"</p><p>送り状 "+e(row.tracking || "未登録")+"　税込 "+yen(row.total)+"</p>" :
+        "<p>受注 "+e(order.order_number)+" ／ 単独発送</p>";
+      footer.innerHTML = (row && String(row.id)!==String(order.id) ? action("open","この受注を開く") : "") +
+        (eligible ? action("return","返品・赤伝") : "");
+      message.textContent = eligible ? "返品は選択中の受注 "+order.order_number+" が対象です。" : "返品は出荷後に登録できます。";
+    }
+    async function refresh() {
+      data = await call("order_credit_detail");
+      if (!data?.lines?.length) throw new Error("対象明細がありません。");
+    }
+    function unitName(unit) {
+      return unit.slot+"台目"+(unit.serial ? " ／ "+unit.serial : "")+(unit.return_code ? " ／ コア "+unit.return_code : "");
+    }
+    function lineName(line) { return line.part+" ／ "+kind(line.kind); }
+    function form() {
+      var line = data.lines[index];
+      body.innerHTML = "<label>返品する明細<select name='line'>"+data.lines.map(function (x,i) {
+        return "<option value='"+i+"'>"+(i+1)+"行目　"+e(lineName(x))+"</option>";
+      }).join("")+"</select></label>"+(lineName(line).length>18 ? "<small>"+e(lineName(line))+"</small>" : "")+"<div class='op-items op-units'>"+line.units.map(function (u) {
+        return "<label><input type='checkbox' value='"+u.slot+"' "+(u.credited ? "disabled" : "")+"><span>"+e(unitName(u))+(u.credited ? "（返品済）" : "")+"</span></label>";
+      }).join("")+"</div><div class='op-fields'><label>コア返金（残"+line.remaining_core+"台）<input name='core' type='number' value='0' min='0' max='"+line.remaining_core+"'></label>"+
+        "<label>送料返金（残"+yen(data.freight)+"）<input name='fee' type='number' value='0' min='0' max='"+data.freight+"'></label></div>"+
+        "<input name='reason' aria-label='返品理由' placeholder='返品理由（必須）' maxlength='200'>";
+      body.querySelector("[name=line]").value = index;
+      body.querySelector("[name=line]").onchange = function (event) { index = Number(event.target.value); form(); };
+      footer.innerHTML = action("history","赤伝履歴 "+data.history.length+"件")+action("preview","金額確認");
+      message.textContent = "返品後の受注残額 "+yen(data.net)+" ／ 在庫は自動で戻りません。";
+    }
+    function history() {
+      var row = data.history[historyIndex];
+      if (!row) { form(); message.textContent = "赤伝はありません。"; return; }
+      var line = data.lines.find(function (x) { return x.id===row.item; });
+      body.innerHTML = pager(row.number+"　"+(historyIndex+1)+"/"+data.history.length)+
+        "<strong>"+e(row.date)+"　"+e(lineName(line))+"</strong><div class='op-items'><div>"+e(row.reason)+"</div>"+
+        line.units.filter(function (u) { return row.slots.includes(u.slot); }).map(function (u) {
+          return "<label><span>"+e(unitName(u))+"</span>"+(row.received.includes(u.slot) ? "入庫済" :
+            data.stock ? action("receive-"+u.slot,"入庫") : "未入庫")+"</label>";
+        }).join("")+"</div><div>返品 "+row.slots.length+"台 ／ コア "+row.core+"台 ／ 送料 "+yen(row.fee)+"<br>赤伝 −"+yen(row.amount)+"　残額 "+yen(data.net)+"</div>";
+      footer.innerHTML = action("form","返品入力")+action("csv",row.saved?"CSV再取得":"赤伝CSV")+
+        (row.saved && !row.done ? action("done","登録確認") : "");
+      message.textContent = row.done ? "販売王 登録確認済み" : row.saved ? "発行済み。二重取込に注意し、販売王と照合後に登録確認してください。" : "元売上の販売王登録を確認後にCSVを発行します。";
+    }
+    async function preview() {
+      var args = {target_item_id:data.lines[index].id,target_slots:Array.from(body.querySelectorAll(":checked")).filter(function(el){return el.type==="checkbox";}).map(function(el){return Number(el.value);}),
+        target_core_count:Number(body.querySelector("[name=core]").value),target_freight:Number(body.querySelector("[name=fee]").value),
+        target_reason:body.querySelector("[name=reason]").value.trim(),target_operation:uuid(),target_quote:null};
+      if (!args.target_slots.length || !args.target_reason) throw new Error("個体を選択して返品理由を入力してください。");
+      if (![args.target_core_count,args.target_freight].every(Number.isSafeInteger)) throw new Error("返金台数と送料は整数です。");
+      var q = await call("post_order_credit",args);
+      if (!window.confirm("返品 "+q.slots.length+"台　商品 "+yen(q.goods)+"\nコア "+q.core_count+"台 "+yen(q.core)+"　送料 "+yen(q.freight)+
+        "\n税額 "+yen(q.tax)+"　赤伝 −"+yen(q.total)+"\n受注残額 "+yen(q.net)+"\nコア返却待ちから "+q.cancelled+"台を除外します。\n在庫は戻りません。返品を確定しますか？")) return;
+      args.target_quote = q;
+      await call("post_order_credit",args);
+      historyIndex = 0; await refresh(); history();
+    }
+    async function operate(id) {
+      var row = data?.history[historyIndex];
+      if (id==="open") { d.close(); await loadSalesOrderDetail(siblings[page].id); }
+      if (id==="return") { await refresh(); form(); }
+      if (id==="preview") await preview();
+      if (id==="form") form();
+      if (id==="history") { historyIndex = 0; history(); }
+      if (id==="prev" || id==="next") {
+        var step = id==="prev"?-1:1;
+        if (data) { historyIndex = (historyIndex+step+data.history.length)%data.history.length; history(); }
+        else { page = (page+step+siblings.length)%siblings.length; show(); }
+      }
+      if (id==="csv" || id==="done") {
+        if (id==="done" && !window.confirm(row.number+" を販売王で照合し、返品金額と請求先が一致していますか？")) return;
+        if (id==="csv" && row.saved && !window.confirm("発行済みです。二重取込に注意してください。同じCSVを再取得しますか？")) return;
+        var file = await call("order_credit_export",{target_credit:row.id,target_confirm:id==="done"});
+        if (id==="csv") await downloadSalesAccountingExportFile(file);
+        await refresh(); history();
+      }
+      if (id.startsWith("receive-")) {
+        var slot = Number(id.split("-")[1]);
+        if (!window.confirm(row.number+" の "+slot+"台目を検品済み・再販可能として1台入庫しますか？")) return;
+        await call("receive_order_credit_unit",{target_credit:row.id,target_slot:slot});
+        await refresh(); history();
+      }
+    }
+    d.addEventListener("click",async function (event) {
+      var id = event.target.closest("[data-do]")?.dataset.do;
+      if (!id || d.matches("[aria-busy=true]")) return;
+      var controls = Array.from(d.querySelectorAll("input:not(:disabled),select,button"));
+      try {
+        check(); lockDialog(d,true); await operate(id);
+      } catch (err) {
+        message.textContent = err.message || "結果を確認できません。";
+        if (!/^(?:[0-9A-Z]{5}|PGRST\d+)$/.test(err.code || "") && (id==="preview" || id==="done" || id==="csv" || id.startsWith("receive-")) && !/個体を選択|整数です/.test(message.textContent)) {
+          body.innerHTML = ""; footer.innerHTML = "";
+          message.textContent += " 再送せず、開き直して赤伝履歴を確認してください。";
+        }
+      } finally { d.removeAttribute("aria-busy"); controls.forEach(function (el) { el.disabled = false; }); }
+    });
+    message.textContent = "読み込み中…";
+    try {
+      siblings = await call("order_delivery_siblings");
+      page = Math.max(0,siblings.findIndex(function (r) { return String(r.id)===String(order.id); }));
+      if (!siblings.length && ["shipped","completed"].includes(order.status)) { await refresh(); form(); }
+      else show();
+    } catch (err) { message.textContent = err.message; }
+  }
+
   function mountDetail(order, host) {
     var r = order && order.recycle, info = order && order.staff_intake;
     if ((!r && !info) || !allowed()) return;
@@ -1254,5 +1551,5 @@
     b.textContent = orderEntryLabels()[0];
     b.onclick = open;
   }
-  window.DcatsRecycleOrders = Object.freeze({ open: open, mountDetail: mountDetail, configureEntryButton: configureEntryButton, isBusy: function () { return ownerCurrent() && (state.busy || !!state.pending || state.dirty); } });
+  window.DcatsRecycleOrders = Object.freeze({ open: open, openOrderAdjustments: openOrderAdjustments, mountDetail: mountDetail, configureEntryButton: configureEntryButton, isBusy: function () { return ownerCurrent() && (state.busy || !!state.pending || state.dirty); } });
 }());
