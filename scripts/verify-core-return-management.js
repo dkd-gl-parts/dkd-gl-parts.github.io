@@ -83,3 +83,7 @@ assert.deepEqual(ids("due","2026-12-31",""), [1,4]);
 assert.deepEqual(ids("due","","2026-12-31"), [2,1]);
 assert.deepEqual(ids("due","2027-01-02",""), []);
 assert.deepEqual(fixtures.map(row => row.id), [1,2,3,4]);
+
+const bind = app.slice(app.indexOf("function bindCoreReturnFilters()"), app.indexOf('document.getElementById("core-return-mgmt-reload").addEventListener'));
+assert.ok(bind.includes("bindCoreReturnFilters();"));
+vm.runInNewContext(bind, {document: {getElementById: () => null}});
