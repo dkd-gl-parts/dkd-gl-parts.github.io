@@ -111,6 +111,19 @@ for (const fragment of [
 requireFragment(html, '<details id="sa-history">');
 requireFragment(source, 'renderSalesOutputPreview(state, selectedOrders, issueCount)');
 if (html.indexOf('id="sales-accounting-export-create"') > html.indexOf('id="sales-accounting-export-candidate-list"')) throw Error("CSV action must precede issues");
+const historyPanel = html.split('<details id="sa-history">')[1].split('</details>')[0];
+for (const item of ['履歴検索', 'id="sales-accounting-day-download"', 'id="sales-accounting-export-history-list"', 'id="sales-accounting-export-search"']) requireFragment(historyPanel, item);
+if (html.includes('id="sales-accounting-day-open"') || html.indexOf('id="sa-history"') < html.indexOf('id="sales-accounting-export-create"')) throw Error("Keep history and daily exports below CSV creation");
+const filterHistory = vm.runInNewContext("(" + functionSource("filterSalesExportHistory") + ")");
+const sampleBatches = [
+  { batch_number: "SA-01", created_at: "2026-12-22T14:59:59Z" },
+  { batch_number: "SA-02", created_at: "2026-12-22T15:00:00Z", file_name: "Sales.csv", registration_status: "registered" }
+];
+if (filterHistory(sampleBatches, "2026-12-23", "sales.CSV")[0] !== sampleBatches[1] ||
+    filterHistory(sampleBatches, "2026-12-22", "sa-02").length ||
+    filterHistory(sampleBatches, "", "").length !== 2) throw Error("History date or keyword mismatch");
+requireFragment(source, 'sb.rpc("get_hanbaiou_sales_day_download", { export_day: day })');
+
 const openExport = functionSource("openSalesAccountingExport");
 requireFragment(openExport, "resetSalesAccountingGuideDisclosureState()");
 

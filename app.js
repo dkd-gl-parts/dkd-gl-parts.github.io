@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1488";
+var APP_VERSION       = "v1.1.1489";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -18579,8 +18579,6 @@ function ensureSalesAccountingExportState() {
 }
 
 function setSalesAccountingExportMessage(message, isError) {
-  var dailyStatus = document.getElementById("sales-accounting-day-message");
-  if (dailyStatus) dailyStatus.textContent = message || "";
   var host = document.getElementById("sales-accounting-export-message");
   if (!host) return;
   host.textContent = message || "";
@@ -18691,7 +18689,7 @@ function updateSalesAccountingExportSelection() {
     field.disabled = salesAccountingExportLoading || salesAccountingExportSaving;
   });
   var dayButton = document.getElementById("sales-accounting-day-download");
-  if (dayButton) dayButton.disabled = salesAccountingExportSaving || salesAccountingExportLoading;
+  if (dayButton) dayButton.disabled = salesAccountingExportSaving || salesAccountingExportLoading || !document.getElementById("sales-accounting-export-day").value;
   if (summary) summary.textContent = salesAccountingExportLoading
     ? t("sales_accounting_issue_loading")
     : tf("sales_accounting_issue_count", { count: issueCount });
@@ -18806,7 +18804,8 @@ function resetSalesAccountingGuideDisclosureState() {
     });
   }
   document.getElementById("sa-history").open = false;
-  document.getElementById("sa-conditions").open = !matchMedia("(max-width: 700px), (max-height: 710px)").matches;
+  document.getElementById("sa-issued").checked = true;
+  resetSalesHistoryFilters();
   if (troubleshootingGuide) troubleshootingGuide.open = false;
   if (productGuide) productGuide.open = false;
 }
@@ -18932,15 +18931,35 @@ function renderSalesAccountingExportCandidates() {
   updateSalesAccountingExportSelection();
 }
 
+function filterSalesExportHistory(batches, day, keyword) {
+  var term = keyword.trim().toLowerCase();
+  var japan = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" });
+  return batches.filter(function(batch) {
+    if (day) {
+      var issued = new Date(batch.created_at);
+      if (!batch.created_at || isNaN(issued.getTime()) || japan.format(issued) !== day) return false;
+    }
+    return !term || [batch.batch_number, batch.file_name].some(function(value) {
+      return String(value || "").toLowerCase().includes(term);
+    });
+  });
+}
+
+function resetSalesHistoryFilters() {
+  document.getElementById("sales-accounting-export-day").value = "";
+  document.getElementById("sa-key").value = "";
+  document.getElementById("sales-accounting-export-history-list-pages").dataset.page = "0";
+  ensureSalesAccountingExportState().registrationConfirmBatchId = null;
+}
+
 function renderSalesAccountingExportHistory() {
   var state = ensureSalesAccountingExportState();
-  var daily = document.getElementById("sales-accounting-day-open");
-  if (daily) {
-    daily.hidden = state.targetSystem !== "hanbaiou";
-    var day = document.getElementById("sales-accounting-export-day");
-    if (!day.value) day.value = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(new Date());
-    document.getElementById("sales-accounting-day-download").onclick = function() { redownloadHanbaiouSalesDay(day.value); };
-  }
+  var day = document.getElementById("sales-accounting-export-day");
+  var daily = document.getElementById("sales-accounting-day-download");
+  daily.hidden = state.targetSystem !== "hanbaiou";
+  daily.disabled = !day.value || salesAccountingExportLoading || salesAccountingExportSaving;
+  document.getElementById("sa-daily-note").hidden = daily.hidden;
+  var batches = filterSalesExportHistory(state.batches, day.value, document.getElementById("sa-key").value);
   var host = document.getElementById("sales-accounting-export-history-list");
   if (!host) return;
   document.getElementById("sales-accounting-export-history-list-pages").hidden = true;
@@ -18952,7 +18971,11 @@ function renderSalesAccountingExportHistory() {
     host.innerHTML = "<div class='sales-accounting-export-candidate-empty'>この出力先の履歴はありません。</div>";
     return;
   }
-  host.innerHTML = state.batches.map(function(batch) {
+  if (!batches.length) {
+    host.innerHTML = "<div class='sales-accounting-export-candidate-empty'>直近50件に一致する履歴はありません。</div>";
+    return;
+  }
+  host.innerHTML = batches.map(function(batch) {
     var registered = batch.registration_status === "registered";
     var confirming = String(state.registrationConfirmBatchId || "") === String(batch.batch_id || "");
     var registrationStatus = registered ? "registered" : "registration-pending";
@@ -18991,7 +19014,7 @@ function renderSalesAccountingExportHistory() {
 function renderSalesAccountingExport() {
   var state = ensureSalesAccountingExportState();
   syncSalesAccountingExportFilters();
-  document.querySelector("#sa-conditions summary").textContent = "検索条件・保存先　" + (state.targetSystem === "hanbaiou" ? "販売王" : "弥生販売") + "　" + (state.requestedOrderNumber || (state.dateFrom === state.dateTo ? state.dateFrom : [state.dateFrom, state.dateTo].join(" ～ ")));
+  document.getElementById("sa-current-scope").textContent = (state.targetSystem === "hanbaiou" ? "販売王" : "弥生販売") + "　" + (state.requestedOrderNumber || (state.dateFrom === state.dateTo ? state.dateFrom : [state.dateFrom, state.dateTo].join(" ～ ")));
   var orderContext = document.getElementById("sales-accounting-export-order-context");
   if (orderContext) {
     orderContext.hidden = !state.requestedOrderId;
@@ -19032,7 +19055,11 @@ async function loadSalesAccountingExportData(options) {
     setSalesAccountingExportSummary("出荷日の開始・終了を確認してください。", true);
     return;
   }
-  if (matchMedia("(max-width: 700px), (max-height: 710px)").matches) document.getElementById("sa-conditions").open = false;
+  if (options && options.currentTarget === document.getElementById("sales-accounting-export-search")) {
+    document.getElementById("sa-history").open = false;
+    document.getElementById("sa-issued").checked = true;
+    resetSalesHistoryFilters();
+  }
   salesAccountingExportLoading = true;
   state.hasSearched = true;
   state.selectedIds = new Set();
@@ -64834,7 +64861,22 @@ document.getElementById("sales-accounting-export-search").addEventListener("clic
     renderSalesAccountingExport();
   });
 });
+document.getElementById("sales-accounting-day-download").addEventListener("click", function() {
+  redownloadHanbaiouSalesDay(document.getElementById("sales-accounting-export-day").value);
+});
+["sales-accounting-export-day", "sa-key"].forEach(function(id) {
+  document.getElementById(id).addEventListener("input", function() {
+    document.getElementById("sales-accounting-export-history-list-pages").dataset.page = "0";
+    ensureSalesAccountingExportState().registrationConfirmBatchId = null;
+    renderSalesAccountingExportHistory();
+  });
+});
+document.getElementById("sa-clear").addEventListener("click", function() {
+  resetSalesHistoryFilters();
+  renderSalesAccountingExportHistory();
+});
 document.getElementById("sales-accounting-export-target").addEventListener("change", function() {
+  resetSalesHistoryFilters();
   var state = readSalesAccountingExportFilters();
   state.profile = null;
   state.orders = [];

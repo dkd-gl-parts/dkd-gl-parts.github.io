@@ -2,6 +2,14 @@
 // Runtime translation is local; this file makes no external requests.
 var DCATS_LEGACY_UI_TRANSLATIONS = {
   "en": {
+    "「履歴検索」の「出荷日・保存先」で条件を変更し、「対象を検索」を押します。注文と合計金額を確認します。": "Under History search, set the shipping dates and destination, then search. Check the orders and total.",
+    "履歴検索": "History search",
+    "出荷日・保存先": "Shipping dates and folder",
+    "発行日（日本時間）": "Issue date (JST)",
+    "バッチ番号・ファイル名": "Batch number or file name",
+    "個別履歴は直近50件から検索": "Search the last 50 exports",
+    "日別再出力は発行日の全件（登録済みを含む）": "Daily download includes all batches issued that day, including registered ones.",
+    "直近50件に一致する履歴はありません。": "No match in the last 50 exports.",
     "検索条件・保存先": "Filters and save location",
     "今回の出力対象": "Orders in this CSV",
     "出力履歴・再出力": "Export history and re-export",
@@ -4508,6 +4516,14 @@ var DCATS_LEGACY_UI_TRANSLATIONS = {
     "回收率": "Recovery rate"
   },
   "zh": {
+    "「履歴検索」の「出荷日・保存先」で条件を変更し、「対象を検索」を押します。注文と合計金額を確認します。": "在历史查询中设置发货日期与保存位置后搜索，核对订单和总金额。",
+    "履歴検索": "历史查询",
+    "出荷日・保存先": "发货日期和保存位置",
+    "発行日（日本時間）": "签发日期（日本时间）",
+    "バッチ番号・ファイル名": "批次号或文件名",
+    "個別履歴は直近50件から検索": "搜索最近50条记录",
+    "日別再出力は発行日の全件（登録済みを含む）": "按日重新导出当天所有批次（含已登记）。",
+    "直近50件に一致する履歴はありません。": "最近50条记录中无匹配项。",
     "検索条件・保存先": "筛选条件和保存位置",
     "今回の出力対象": "本次导出订单",
     "出力履歴・再出力": "导出记录与重新导出",
