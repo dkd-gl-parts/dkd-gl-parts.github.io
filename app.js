@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1496";
+var APP_VERSION       = "v1.1.1497";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -22011,6 +22011,11 @@ async function changeReturnWaybillPrint(order, button) {
   });
   renderShippingDocumentList();
   renderShippingDocumentDetail();
+  if (saved.customer_pickup && salesOrderDetail && !salesOrderSaving && String(salesOrderDetail.id) === String(order.id) && Number(salesOrderDetail.version) < Number(saved.version)) {
+    ++salesOrderDetailSeq;
+    salesOrderDetail = Object.assign({}, salesOrderDetail, saved);
+    renderSalesOrderDetail();
+  }
   setShippingDocumentMessage(skip ? "返却伝票は印刷不要です。コア返却は必要です。" : "印刷を戻しました。返送番号が必要です。", false);
   shippingSheetLayout();
 }
@@ -22077,7 +22082,10 @@ function shippingDocumentShipmentDocumentsHtml(order) {
     }
   }
   var reason = order.customer_pickup
-    ? (order.status === "shipped" || order.status === "completed" ? "当社引取で出荷確定済みです。" : "当社引取。商品照合後に出荷を確定してください。")
+    ? (order.status === "shipped" || order.status === "completed" ? "当社引取で出荷確定済みです。"
+      : dispatch?.status !== "ready" ? "当社引取。商品と製造シリアルを照合してください。"
+      : order.core_return_required && !order.return_waybill_skipped && !order.return_tracking_number ? "当社引取。返送番号を登録するか、返却伝票が不要なら［印刷不要］を選んでください。"
+      : "照合済み。引渡し後に［出荷確定へ］で確定してください。")
     : !dispatch && canIssueDispatch ? t("sales_order_internal_print_timing")
     : !dispatch ? "出荷指示書が未発行です。"
     : dispatch.status !== "shipped" ? (documentsPrinted
@@ -22571,6 +22579,61 @@ function shippingDocumentOrderContentsHtml(order) {
     (rows ? "<div class='shipping-document-order-items'" + (items.length > 1 ? " tabindex='0' role='region' aria-label='" + esc(t("shipping_document_shipment_items")) + "'" : "") + ">" + rows + "</div>" : "<p class='shipping-document-order-empty'>" + esc(t("shipping_document_no_shipment_items")) + "</p>") + "</section>";
 }
 
+// Opening the shipment workspace reloads the dispatch. This shortcut never posts stock.
+function bindPickupDispatchLink(host, order, fromDocuments) {
+  if (!order?.customer_pickup || order.status !== "shipping_ready" ||
+      !canManageSalesOrders() || !canManageFinishedProductShipping()) return;
+  var dispatch = salesOrderDispatch(order);
+  var nav = host.querySelector(".sales-order-workspace-switch");
+  if (!nav || !dispatch || !["ready", "preparing"].includes(dispatch.status)) return;
+  var ready = dispatch.status === "ready" && finishedShipmentTrackingState(order).returnReady;
+  var button = document.createElement("button");
+  button.type = "button";
+  button.setAttribute("data-pickup-dispatch", ready ? "ready" : "check");
+  button.textContent = ready ? "出荷確定へ" : "出荷照合へ";
+  button.onclick = function() {
+    var active = fromDocuments ? shippingDocumentDetail : salesOrderDetail;
+    if (active !== order || salesOrderSaving || shippingDocumentSaving || finishedShipmentSaving ||
+        !canManageSalesOrders() || !canManageFinishedProductShipping()) return;
+    return enterFinishedProductShipping({ order: order, pickupHandover: ready });
+  };
+  nav.appendChild(button);
+  if (!fromDocuments) {
+    var next = document.querySelector("#sales-order-list .sales-order-list-row.selected .sales-order-list-next strong");
+    if (next && String(salesOrderSelectedId) === String(order.id)) next.textContent = salesOrderStatusDetailLabel(order);
+  }
+}
+
+// Keep an already-open order or document tab in sync with a confirmed server response.
+function reflectPickupDispatch(saved) {
+  if (!saved?.customer_pickup || !saved.id || saved.status !== "shipped" || !canManageSalesOrders()) return;
+  function matches(row) {
+    return row && String(row.id) === String(saved.id) && row.status === "shipping_ready" &&
+      (row.version == null || Number(row.version) <= Number(saved.version));
+  }
+  function update(row) { return matches(row) ? Object.assign({}, row, saved) : row; }
+  salesOrderDashboardRows = salesOrderDashboardRows.map(update);
+  var status = salesOrderListStatus();
+  var inShipping = status === "shipping_ready" ||
+    (["shipment_day", "order_day"].includes(status) && salesOrderShipmentDayStage === "shipping_ready");
+  salesOrderRows = salesOrderRows.filter(function(row) { return !inShipping || !matches(row); }).map(update);
+  salesOrderCheckedIdsState.delete(Number(saved.id));
+  renderSalesOrderDashboard();
+  renderSalesOrderList();
+  if (!salesOrderSaving && matches(salesOrderDetail)) {
+    ++salesOrderDetailSeq;
+    salesOrderDetail = update(salesOrderDetail);
+    renderSalesOrderDetail();
+  }
+  shippingDocumentRows = shippingDocumentRows.map(update);
+  renderShippingDocumentList();
+  if (!shippingDocumentSaving && matches(shippingDocumentDetail)) {
+    ++shippingDocumentDetailSeq;
+    shippingDocumentDetail = update(shippingDocumentDetail);
+    renderShippingDocumentDetail();
+  }
+}
+
 function salesOrderWorkspaceNavigationHtml(activeWorkspace) {
   var salesOrderActive = activeWorkspace === "sales-order";
   var salesOrderLabel = t("sales_order_mgmt_title");
@@ -22630,6 +22693,7 @@ function renderShippingDocumentDetail() {
     "<div hidden id='shipping-products' class='shipping-document-order-summary'>" + shippingDocumentOrderContentsHtml(order) + "</div>" +
 
     shippingDocumentShipmentDocumentsHtml(order);
+  bindPickupDispatchLink(host, order, true);
   var returnChoice = host.querySelector("[data-shipping-document-return-skip]");
   if (returnChoice) returnChoice.onclick = function() { changeReturnWaybillPrint(order, returnChoice); };
   host.querySelector("[data-sheet-back]").onclick = function() {
@@ -24326,6 +24390,10 @@ function salesOrderStatusDetailLabel(order) {
     var outboundProgress = salesOrderWaybillProgress(order, "outbound");
     if (!outboundProgress.trackingNumber) return outboundProgress.status;
   }
+  if (order.customer_pickup) {
+    if (!dispatch) return "出荷状況を確認";
+    if (dispatch.status === "ready") return order.core_return_required && !order.return_waybill_skipped && !order.return_tracking_number ? "返送番号待ち" : "出荷確定待ち";
+  }
   return dispatch ? salesOrderDispatchStatusLabel(dispatch.status) : "出荷指示待ち";
 }
 
@@ -24606,7 +24674,7 @@ function salesOrderLifecycleHtml(order) {
   var steps = [
     { key: "submitted", label: "受付待ち" },
     { key: "accepted", label: "受付済み" },
-    { key: "shipping_ready", label: "出荷処理中" },
+    { key: "shipping_ready", label: normalized === "shipping_ready" && order?.customer_pickup && order.dispatch?.status === "ready" ? salesOrderStatusDetailLabel(order) : "出荷処理中" },
     { key: "shipped", label: "出荷済み" },
     { key: "completed", label: "完了" }
   ];
@@ -24810,7 +24878,7 @@ function renderSalesOrderDetail() {
     pricingButton = "<div class='sales-order-receipt-actions'>" + customerPickupAction(order, false) + pricingButton + "</div>";
   }
   var nextActions = actions
-    ? "<div class='sales-order-detail-next-actions'><span>次の操作</span><div>" + actions + "</div></div>"
+    ? "<div class='sales-order-detail-next-actions'><span>" + (order.customer_pickup && order.status === "shipping_ready" ? "関連操作" : "次の操作") + "</span><div>" + actions + "</div></div>"
     : "";
   var lifecycle = salesOrderLifecycleHtml(order);
   var compactTotal = "<div class='sales-order-detail-total'><span>請求合計</span><strong>" + esc(customerOrderCurrency(order.total_jpy)) + "</strong></div>";
@@ -24838,6 +24906,7 @@ function renderSalesOrderDetail() {
 "<section class='sales-order-detail-panel sales-order-detail-section sales-order-history' id='sales-order-detail-history' role='tabpanel' aria-labelledby='sales-order-detail-tab-history' data-sales-order-detail-panel='history' hidden><div class='sales-order-section-heading'><div><h3>処理履歴</h3></div></div><div class='sales-order-history-groups'><section class='sales-order-history-group'><h4>発送履歴</h4>" + salesOrderShipmentHistoryHtml(order.shipment_history) + "</section>" + (salesOrderPricingHistoryHtml(order.pricing_adjustments) || "<section class='sales-order-history-group sales-order-history-empty'><h4>金額修正履歴</h4><span>履歴はありません。</span></section>") + salesOrderRevisionHistoryHtml(order.revision_history, order) + "</div></section>" +
     "</div>" +
     "<div id='sales-order-detail-message' class='sales-order-detail-message' aria-live='polite'></div>";
+  bindPickupDispatchLink(host, order, false);
   var creditButton = host.querySelector("[data-credit-menu]");
   if (creditButton) creditButton.addEventListener("click", function() { window.DcatsRecycleOrders.openOrderAdjustments(order); });
   host.querySelectorAll("[data-sales-order-detail-view]").forEach(function(button) {
@@ -42041,7 +42110,9 @@ function renderFinishedShipmentReadiness() {
     return;
   }
   if (host) {
-    host.textContent = t(readiness.desktopKey);
+    host.textContent = order.customer_pickup && readiness.state === "ready"
+      ? "当社引取の照合が完了しました。引渡し後に出荷を確定すると実在庫が減ります。"
+      : t(readiness.desktopKey);
     host.className = "finished-shipment-readiness " + readiness.state;
   }
   if (mobileHost) {
@@ -42372,11 +42443,14 @@ function finishedShipmentFlattenAssignments() {
 }
 
 function refreshFinishedShipmentContext(order) {
+  var handover = document.getElementById("screen-finished-product-shipping")?.classList.contains("pickup-handover");
+  var samePickup = order?.id && String(order.id) === String(finishedShipmentOrderContext?.id);
   finishedShipmentOrderContext = order || null;
   finishedShipmentOrderAssignments = finishedShipmentFlattenAssignments();
   finishedShipmentUnits = finishedShipmentOrderAssignments.slice();
   renderFinishedShipmentOrderContext();
   renderFinishedShipmentUnits();
+  if (handover) showPickupHandover(samePickup ? order : null);
 }
 
 function renderFinishedShipmentOrderContext() {
@@ -42954,10 +43028,68 @@ function focusFinishedShipmentScanner() {
   }
 }
 
+function closePickupHandover() {
+  var screen = document.getElementById("screen-finished-product-shipping");
+  if (!screen) return;
+  screen.classList.remove("pickup-handover");
+  screen.querySelector(".pickup-handover-summary")?.remove();
+  screen.querySelectorAll("#finished-shipment-warranty-summary [hidden]").forEach(function(el) { el.hidden = false; });
+}
+
+function showPickupHandover(order) {
+  closePickupHandover();
+  var dispatch = salesOrderDispatch(order);
+  if (!order?.customer_pickup || !dispatch || !["ready", "shipped"].includes(dispatch.status)) return;
+  var done = dispatch.status === "shipped";
+  if (!done && finishedShipmentReadinessState(order, dispatch)?.state !== "ready") return;
+  var screen = document.getElementById("screen-finished-product-shipping");
+  var form = document.getElementById("finished-shipment-order-form");
+  var panel = document.createElement("section");
+  var destination = shippingDocumentDestinationContext(order);
+  panel.className = "pickup-handover-summary";
+  panel.innerHTML = "<div class='pickup-handover-heading'><h3>" + (done ? "引渡し・出荷確定済み" : "当社引取・出荷確定待ち") +
+    "</h3><button type='button' data-pickup-check>照合画面へ</button></div>" +
+    "<div class='pickup-handover-order'><strong>受注 " + esc(order.order_number) + "</strong>　" + esc(destination.recipient || order.customer_name) + "</div>" +
+    "<div class='pickup-handover-items'><button type='button' data-pickup-prev>前へ</button><span aria-live='polite'></span><button type='button' data-pickup-next>次へ</button></div>" +
+    (done ? "<p>" + esc(t("finished_shipping_saved")) + "</p>" : "");
+  form.before(panel);
+  var entries = [];
+  (dispatch.items || []).forEach(function(line, index) {
+    var item = line.order_item || {};
+    var serials = line.serials?.length ? line.serials : [null];
+    serials.forEach(function(serial) {
+      var part = item.genuine_part_number || item.manufacturer_part_number || item.gltek_part_number || "-";
+      var number = serial?.manufacturing_serial || serial?.product_no || "";
+      entries.push({ index: index, text: part + (number ? " / " + number : " × " + line.quantity) });
+    });
+  });
+  function selectItem(i) {
+    var prev = panel.querySelector("[data-pickup-prev]");
+    var next = panel.querySelector("[data-pickup-next]");
+    prev.hidden = next.hidden = entries.length < 2;
+    prev.disabled = i <= 0;
+    next.disabled = i >= entries.length - 1;
+    prev.onclick = function() { selectItem(i - 1); };
+    next.onclick = function() { selectItem(i + 1); };
+    panel.querySelector(".pickup-handover-items span").textContent = entries.length
+      ? (i + 1) + " / " + entries.length + "　" + entries[i].text : dispatch.dispatch_number;
+    form.querySelectorAll("#finished-shipment-warranty-summary > span").forEach(function(badge, index) {
+      badge.hidden = !!entries.length && index !== entries[i].index;
+    });
+  }
+  selectItem(0);
+  panel.querySelector("[data-pickup-check]").onclick = function() {
+    closePickupHandover();
+    focusFinishedShipmentScanner();
+  };
+  screen.classList.add("pickup-handover");
+}
+
 async function enterFinishedProductShipping(options) {
   if (!canManageFinishedProductShipping()) { alert(t("err_perm")); return; }
   if (window.DcatsNineTabs && window.DcatsNineTabs.beforeEnter("finished-product-shipping", options && options.order)) return;
   options = options || {};
+  closePickupHandover();
   closeFinishedShipmentCamera();
   finishedShipmentAwaitingInstruction = false;
   finishedShipmentOrderContext = options.order || null;
@@ -42993,6 +43125,11 @@ async function enterFinishedProductShipping(options) {
   await loadFinishedWarrantyPolicies(false);
   if (dispatch) await loadFinishedShipmentDispatch();
   else refreshFinishedShipmentContext(finishedShipmentOrderContext);
+  if (options.pickupHandover && options.order?.id && String(options.order.id) === String(finishedShipmentOrderContext?.id) &&
+      finishedShipmentOrderContext?.customer_pickup && finishedShipmentDispatch()?.status === "ready") {
+    if (shippedOn) shippedOn.value = salesOrderTokyoTodayValue();
+    showPickupHandover(finishedShipmentOrderContext);
+  }
   closeFinishedShipmentCandidates();
   var back = document.getElementById("btn-back-finished-product-shipping");
   if (back) back.textContent = finishedShipmentOrderContext ? "← " + t("sales_order_mgmt_title") : t("btn_back");
@@ -43003,6 +43140,7 @@ async function enterFinishedProductShipping(options) {
 }
 
 async function returnFromFinishedProductShipping() {
+  closePickupHandover();
   closeFinishedShipmentCamera();
   var orderId = finishedShipmentOrderContext && finishedShipmentOrderContext.id;
   finishedShipmentOrderContext = null;
@@ -43428,6 +43566,9 @@ async function saveFinishedProductShipment() {
     refreshFinishedShipmentContext(result);
     closeFinishedShipmentCandidates();
     setFinishedShipmentSaveMessage(t("finished_shipping_saved"), false);
+    if (result?.customer_pickup && String(result.id) === String(order.id)) {
+      try { reflectPickupDispatch(result); } catch (error) { console.warn("pickup display refresh failed", error); }
+    }
     focusFinishedShipmentScanner();
     await loadFinishedShipmentHistory();
   } catch (e) {

@@ -9586,3 +9586,35 @@ Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.zh, {
   "枚）": "张）",
   "内容を表示": "内容"
 });
+
+Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.en, {
+  "当社引取。商品と製造シリアルを照合してください。": "Pickup. Match the product and serial number.",
+  "当社引取。返送番号を登録するか、返却伝票が不要なら［印刷不要］を選んでください。": "Pickup. Enter the return number or skip printing if no return waybill is needed.",
+  "照合済み。引渡し後に［出荷確定へ］で確定してください。": "Matched. After handover, open Confirm shipment and complete the shipment.",
+  "出荷確定へ": "Confirm shipment",
+  "出荷照合へ": "Check shipment",
+  "出荷状況を確認": "Check status",
+  "返送番号待ち": "Return number needed",
+  "出荷確定待ち": "Awaiting confirmation",
+  "当社引取の照合が完了しました。引渡し後に出荷を確定すると実在庫が減ります。": "Pickup matched. Confirm after handover to deduct inventory.",
+  "関連操作": "Related actions",
+  "引渡し・出荷確定済み": "Pickup completed",
+  "当社引取・出荷確定待ち": "Confirm pickup",
+  "照合画面へ": "Matching screen"
+});
+
+Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.zh, {
+  "当社引取。商品と製造シリアルを照合してください。": "自提。请核对商品和生产序列号。",
+  "当社引取。返送番号を登録するか、返却伝票が不要なら［印刷不要］を選んでください。": "自提。请登记返件单号，如无需返件运单请选择无需打印。",
+  "照合済み。引渡し後に［出荷確定へ］で確定してください。": "核对完成。交货后请进入出库确认并完成出库。",
+  "出荷確定へ": "出库确认",
+  "出荷照合へ": "出库核对",
+  "出荷状況を確認": "查看出库状态",
+  "返送番号待ち": "等待返件单号",
+  "出荷確定待ち": "等待确认出库",
+  "当社引取の照合が完了しました。引渡し後に出荷を確定すると実在庫が減ります。": "自提核对完成。交货后确认出库将扣减实物库存。",
+  "関連操作": "相关操作",
+  "引渡し・出荷確定済み": "已确认自提出库",
+  "当社引取・出荷確定待ち": "自提待出库确认",
+  "照合画面へ": "返回核对"
+});

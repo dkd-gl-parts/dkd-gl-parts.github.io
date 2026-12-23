@@ -46,6 +46,8 @@ function setup() {
     dispatch:{id:3,status:"ready",dispatch_number:"D0000000001",items:[{id:12,quantity:1,order_item:item,serials:[]}]}
   };
   if (params.has("registered")) order.return_waybill.tracking_number="123456789012";
+  if (params.has("skip")) order.return_waybill_skipped=true;
+  if (params.has("preparing")) order.dispatch.status="preparing";
   if (params.has("printing")) order.print_jobs.push({document_type:"return_waybill",status:"queued"});
   if (params.has("shipped")) order.status="shipped";
   if (params.has("handwritten")) order.return_waybill.handling_method="handwritten";
@@ -55,10 +57,33 @@ function setup() {
     isSystemAdmin:()=>false,renderSalesOrderList:()=>{},renderShippingDocumentList:()=>{},
     salesOrderRows:[order],shippingDocumentRows:[order],salesOrderDetail:order,shippingDocumentDetail:order,
     shippingDocumentSelectedId:order.id,salesOrderSelectedId:order.id,
+    salesOrderDashboardRows:[order],renderSalesOrderDashboard:()=>{},
+    enterFinishedProductShipping:({order:current,pickupHandover})=>{
+      window.openedOrder=current;
+      window.finishedShipmentOrderContext=current;
+      document.getElementById("finished-shipment-shipped-on").value="2026-01-21";
+      if (params.has("handover") && pickupHandover) {
+        for (const el of document.querySelectorAll(".screen")) el.classList.remove("active");
+        const shipping=document.getElementById("screen-finished-product-shipping");
+        shipping.classList.add("active","mobile-shipment-action-active");
+        shipping.insertAdjacentHTML("afterbegin","<div style='height:35px;flex:none'></div>");
+        const item=current.dispatch.items[0];
+        item.serials=[{manufacturing_serial:"M2026-000001"}];
+        item.warranty_snapshot={warranty_months:24};
+        current.dispatch.items.push({...item,serials:[{manufacturing_serial:"M2026-000002"}]});
+        document.getElementById("finished-shipment-order-form").hidden=false;
+        renderFinishedShipmentWarrantySummary();
+        showPickupHandover(current);
+      }
+      updateFinishedShipmentSaveButtonState();
+    },
+    refreshFinishedShipmentContext:saved=>{window.finishedShipmentOrderContext=saved;},
+    closeFinishedShipmentCandidates:()=>{},focusFinishedShipmentScanner:()=>{},loadFinishedShipmentHistory:async()=>{},
     calls:[],sb:{async rpc(name,args) {
       window.calls.push({name,args});
       if (params.has("failure")) throw new Error("offline");
       if (params.has("stale")) return {error:{code:"P0001",message:"再読込してください。"}};
+      if (name==="confirm_sales_order_dispatch") return {data:{...window.openedOrder,status:"shipped",version:args.target_expected_version+1,dispatch:{...order.dispatch,status:"shipped"}}};
       if (name==="save_sales_order_return_waybill") return {data:{...order,version:args.target_expected_version+1,return_waybill_skipped:args.target_handling_method==="skip_print"}};
       return {data:{...order,version:args.target_expected_version+1,customer_pickup:args.target_handling_method==="customer_pickup"}};
     }}
@@ -156,6 +181,8 @@ async function verifyOrderPickup(browser, output) {
     await page.screenshot({path:path.join(output,"pickup-documents-"+width+".png")});
     await open("documents&pickup&long");
     const choice=page.locator("[data-shipping-document-return-skip]");
+    const advance=page.locator("#shipping-document-detail [data-pickup-dispatch]");
+    assert.equal(await advance.innerText(),"出荷照合へ");
     const waybill=page.locator("#shipping-document-detail [data-document-type=return_waybill]");
     async function goToWaybill() {
       for (let i=0;i<5 && !await choice.isVisible();i++) {
@@ -176,6 +203,12 @@ async function verifyOrderPickup(browser, output) {
     await choice.click();
     await goToWaybill();
     assert.equal(await choice.innerText(),"印刷する設定に戻す");
+    await checkButton(advance);
+    assert.equal(await advance.innerText(),"出荷確定へ");
+    assert.equal(await page.evaluate(()=>shippingDocumentDetail.status),"shipping_ready");
+    assert.equal(await page.evaluate(()=>calls.length),1);
+    await advance.click();
+    assert.deepEqual(await page.evaluate(()=>[window.openedOrder.id,window.openedOrder.version,calls.length,document.getElementById("btn-finished-shipment-save").disabled]),[7,5,1,false]);
     assert.equal(await waybill.locator("[data-waybill-entry],[data-shipping-document-return-print],[data-shipping-document-open-settings]").count(),0);
     assert.match(await waybill.innerText(),/コア返却は必要/);
     assert.match(await page.locator("#shipping-document-detail [data-document-type=core_return]").textContent(),/コア返却シート/);
@@ -203,6 +236,41 @@ async function verifyOrderPickup(browser, output) {
         assert.equal(await choice.count(),0);
       }
     }
+    await open("pickup&skip&reference");
+    const orderAdvance=page.locator("#sales-order-detail [data-pickup-dispatch]");
+    await checkButton(orderAdvance);
+    assert.equal(await orderAdvance.innerText(),"出荷確定へ");
+    assert.match(await page.locator("#sales-order-detail .sales-order-progress").textContent(),/出荷確定待ち/);
+    await orderAdvance.click();
+    assert.equal(await page.evaluate(()=>calls.length),0);
+    await page.evaluate(()=>saveFinishedProductShipment());
+    assert.deepEqual(await page.evaluate(()=>[salesOrderDetail.status,shippingDocumentDetail.status,salesOrderDashboardRows[0].status,calls.map(x=>x.name)]),
+      ["shipped","shipped","shipped",["confirm_sales_order_dispatch"]]);
+    assert.equal(await orderAdvance.count(),0);
+    await open("pickup&skip&handover");
+    await orderAdvance.click();
+    const finalButton=page.locator("#btn-finished-shipment-save");
+    const finalSummary=page.locator(".pickup-handover-summary");
+    await checkButton(finalButton);
+    assert(await finalButton.isEnabled());
+    assert.match(await finalSummary.innerText(),/000001234/);
+    assert.match(await finalSummary.innerText(),/M2026-000001/);
+    const handoverBounds=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll("#screen-finished-product-shipping,.finished-shipment-body,.finished-shipment-shell,.finished-shipment-right,.pickup-handover-summary,#finished-shipment-order-form,.finished-label-form-grid,#finished-shipment-warranty-summary,#btn-finished-shipment-save")]
+      .filter(el=>el.clientWidth && (el.scrollWidth-el.clientWidth>1 || el.scrollHeight-el.clientHeight>1))
+      .map(el=>[el.id||el.className,el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]));
+    await page.screenshot({path:path.join(output,"handover-"+width+".png")});
+    assert.deepEqual(handoverBounds,[],"pickup handover "+width+" "+JSON.stringify(handoverBounds));
+    await page.locator("[data-pickup-next]").click();
+    assert.match(await finalSummary.innerText(),/M2026-000002/);
+    await page.locator("[data-pickup-prev]").click();
+    assert.equal(await page.evaluate(()=>calls.length),0);
+    await page.locator("[data-pickup-check]").click();
+    assert.equal(await finalSummary.count(),0);
+    assert.equal(await page.evaluate(()=>calls.length),0);
+    await open("documents&pickup&preparing&skip");
+    assert.equal(await advance.innerText(),"出荷照合へ");
+    await open("documents&pickup&shipped");
+    assert.equal(await advance.count(),0);
     for (const query of ["documents&handwritten","documents&pickup&handwritten"]) {
       await open(query);
       await goToWaybill();
