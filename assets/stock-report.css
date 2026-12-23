@@ -1,0 +1,66 @@
+#stock-report {
+  box-sizing: border-box;
+  margin: auto;
+  width: min(510px, 96vw);
+  max-width: 96vw;
+  padding: 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  color: #182237;
+  background: white;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+#stock-report::backdrop { background: rgb(17 24 39 / 45%); }
+#stock-report h2 { margin: 0 0 10px; font-size: 18px; }
+#stock-report fieldset {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  min-width: 0;
+  gap: 10px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+#stock-report label { min-width: 0; }
+#stock-report :is(input,select) {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 3px;
+  padding: 7px;
+  border: 1px solid #bcc8d8;
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+#stock-report p { margin: 10px 0; overflow-wrap: anywhere; }
+#stock-report footer { display: flex; justify-content: flex-end; gap: 10px; }
+#stock-report footer button { min-height: 36px; }
+#stock-report-sheet { display: none; }
+@page stock-list { size: A4 landscape; margin: 10mm; }
+@media print {
+  html:has(body.stock-reporting), body.stock-reporting { height: auto !important; overflow: visible !important; }
+  body.stock-reporting { display: block; margin: 0; background: white; color: black; }
+  body.stock-reporting > :not(#stock-report-sheet) { display: none !important; }
+  body.stock-reporting > #stock-report-sheet {
+    display: block !important;
+    page: stock-list;
+    font: 10pt/1.28 sans-serif;
+    overflow-wrap: anywhere;
+  }
+  #stock-report-sheet table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  #stock-report-sheet thead { display: table-header-group; }
+  #stock-report-sheet tr { break-inside: avoid; }
+  #stock-report-sheet :is(th,td) { padding: 1.2mm; border: .25mm solid #606975; vertical-align: top; text-align: left; }
+  #stock-report-sheet th { font-weight: bold; }
+  #stock-report-sheet tr:first-child th[colspan] { border: none; padding: 0 0 3mm; font-weight: normal; }
+  #stock-report-sheet strong { font-size: 15pt; margin-right: 6mm; }
+  #stock-report-sheet :is(th,td):nth-child(6) { text-align: right; font-weight: bold; }
+  #stock-report-sheet col:nth-child(1) { width: 11%; }
+  #stock-report-sheet col:nth-child(2), #stock-report-sheet col:nth-child(3) { width: 16%; }
+  #stock-report-sheet col:nth-child(4) { width: 13%; }
+  #stock-report-sheet col:nth-child(5) { width: 11%; }
+  #stock-report-sheet col:nth-child(6) { width: 7%; }
+  #stock-report-sheet col:nth-child(7) { width: 12%; }
+}

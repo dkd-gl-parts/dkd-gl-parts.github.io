@@ -87,6 +87,7 @@ async function main() {
     '<script src="/harness.js"></script></body></html>';
   const browser = await chromium.launch({ headless: true });
   try {
+    await require("./qa-stock-report")(browser, index, app);
     const page = await browser.newPage({ acceptDownloads: true });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
