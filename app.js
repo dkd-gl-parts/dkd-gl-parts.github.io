@@ -21271,6 +21271,37 @@ function shippingSheetLayout() {
   var products = detail.querySelector(".shipping-document-order-summary");
   var documents = detail.querySelector(".shipping-document-required-documents");
   var nav = detail.querySelector("#shipping-detail-pages");
+  // Keep the recipient visible in the pager even when a handwritten slip needs two action rows.
+  var delivery = detail.querySelector(".shipping-document-delivery");
+  var preview = switcher.querySelector("[data-sheet-recipient]");
+  var address = detail.querySelector(".shipping-recipient-dialog");
+  var compactDelivery = delivery && detail.querySelector("[data-shipping-document-return-skip]") &&
+    window.matchMedia("(max-width: 420px) and (max-height: 680px)").matches;
+  if (compactDelivery && !address) {
+    address = document.createElement("dialog");
+    address.className = "shipping-recipient-dialog";
+    address.setAttribute("aria-label", t("shipping_document_delivery_confirmation"));
+    delivery.before(address);
+    address.appendChild(delivery);
+    var close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "閉じる";
+    close.onclick = function() { address.close(); };
+    address.appendChild(close);
+    preview = document.createElement("button");
+    preview.type = "button";
+    preview.setAttribute("data-sheet-recipient", "");
+    preview.setAttribute("aria-haspopup", "dialog");
+    preview.textContent = delivery.querySelector(".shipping-document-destination-label").textContent +
+      " " + delivery.querySelector(".shipping-document-destination-card strong").textContent + " ▾";
+    preview.title = t("shipping_document_delivery_confirmation");
+    preview.onclick = function() { address.showModal(); };
+    nav.before(preview);
+  } else if (!compactDelivery && address) {
+    if (address.open) address.close();
+    address.replaceWith(delivery);
+    preview.remove();
+  }
   var toggle = switcher.querySelector("[data-sheet-toggle]");
   var fits = function() { return detail.scrollHeight <= detail.clientHeight + 1; };
   var items = products.querySelectorAll(".shipping-document-order-item");
@@ -21980,7 +22011,7 @@ async function changeReturnWaybillPrint(order, button) {
   });
   renderShippingDocumentList();
   renderShippingDocumentDetail();
-  setShippingDocumentMessage(skip ? "返却伝票は印刷不要です。コア返却は必要です。" : "返却伝票の設定を戻しました。返送番号を登録してください。", false);
+  setShippingDocumentMessage(skip ? "返却伝票は印刷不要です。コア返却は必要です。" : "印刷を戻しました。返送番号が必要です。", false);
   shippingSheetLayout();
 }
 
@@ -22092,7 +22123,7 @@ function shippingDocumentShipmentDocumentsHtml(order) {
       numberAction: order.core_return_required && returnMethod === "handwritten" && !returnPrintBusy ? "return" : "",
       number: waybill.tracking_number,
       state: returnState, ready: !!order.core_return_required,
-      actions: order.core_return_required ? (returnMethod === "dot_matrix" ? "<button type='button' class='primary' data-shipping-document-return-print" + (returnCanPrint ? "" : " disabled") + ">" + (returnDone && (returnDone === returnSheets.length || order.status === "shipped") ? esc(t("shipping_sheet_reissue")) : esc(t("shipping_sheet_open"))) + "</button>" : "<button type='button' class='primary' data-shipping-document-handwritten='return_waybill'" + (returnCanHandwrite ? "" : " disabled") + ">手書き内容を表示（" + returnWaybillCopyCount + "枚）</button>") + "<button type='button' data-shipping-document-open-settings='return'>" + esc(t("shipping_document_return_settings")) + "</button>" : "<span class='shipping-document-no-action'>発行不要</span>"
+      actions: order.core_return_required ? (returnMethod === "dot_matrix" ? "<button type='button' class='primary' data-shipping-document-return-print" + (returnCanPrint ? "" : " disabled") + ">" + (returnDone && (returnDone === returnSheets.length || order.status === "shipped") ? esc(t("shipping_sheet_reissue")) : esc(t("shipping_sheet_open"))) + "</button>" : "<button type='button' class='primary' data-shipping-document-handwritten='return_waybill'" + (returnCanHandwrite ? "" : " disabled") + " aria-label='" + esc("手書き内容を表示（" + returnWaybillCopyCount + "枚）") + "'>手書き<span class='shipping-return-full-label'>内容を表示</span>（" + returnWaybillCopyCount + "枚）</button>") + "<button type='button' data-shipping-document-open-settings='return'>" + esc(t("shipping_document_return_settings")) + "</button>" : "<span class='shipping-document-no-action'>発行不要</span>"
     }
   ];
   return "<section class='shipping-document-section shipping-document-required-documents'><div class='shipping-document-section-head'><div><h3>帳票の状態と発行</h3><p>" + esc(t("shipping_document_issuance_guidance")) + "</p></div><span class='shipping-document-ready-state " + (documentsPrinted ? "ready" : "pending") + "'>" + esc(documentsPrinted ? "印刷済み" : "未印刷 " + pendingDocumentCount + "件") + "</span></div>" +

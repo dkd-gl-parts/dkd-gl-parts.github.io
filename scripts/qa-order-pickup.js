@@ -202,11 +202,30 @@ async function verifyOrderPickup(browser, output) {
         await open("documents&"+query);
         assert.equal(await choice.count(),0);
       }
-      await open("documents&handwritten");
+    }
+    for (const query of ["documents&handwritten","documents&pickup&handwritten"]) {
+      await open(query);
       await goToWaybill();
+      const recipient=page.locator("[data-sheet-recipient]");
+      if (width<=420 && query==="documents&handwritten") {
+        await checkButton(recipient);
+        await recipient.click();
+        const dialog=page.locator(".shipping-recipient-dialog");
+        assert(await dialog.isVisible());
+        assert.match(await dialog.innerText(),/架空町1-1/);
+        assert(await dialog.evaluate(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1));
+        await page.screenshot({path:path.join(output,"shipping-recipient-"+width+".png")});
+        await dialog.locator("button").click();
+        assert(!await dialog.isVisible());
+      }
       await choice.click();
-      assert.deepEqual(await page.evaluate(()=>finishedShipmentTrackingState(shippingDocumentDetail)),{outboundReady:false,returnReady:true});
+      await goToWaybill();
+      assert.deepEqual(await page.evaluate(()=>finishedShipmentTrackingState(shippingDocumentDetail)),{outboundReady:query.includes("pickup"),returnReady:true});
       assert.equal(await waybill.locator("[data-waybill-entry],[data-shipping-document-handwritten]").count(),0);
+      await choice.click();
+      await goToWaybill();
+      assert.equal(await choice.innerText(),"印刷不要");
+      if (width===320) await page.screenshot({path:path.join(output,"return-handwritten-"+(query.includes("pickup")?"pickup":"delivery")+".png")});
     }
     if (width===1366) {
       for (const query of ["failure","stale"]) {
