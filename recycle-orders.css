@@ -608,3 +608,17 @@ dialog.recycle-entry-dialog[open], .recycle-entry-dialog #recycle-body,
 .order-parcel-dialog .op-pages button { font-size:13px; min-height:28px; padding:3px; }
 .order-parcel-dialog .op-units label { line-height:1.2; padding:2px 0; }
 .order-parcel-dialog .op-units span { overflow-wrap:anywhere; }
+
+/* Keep the active accounting controls within the low-height order workspace. */
+@media screen and (max-height: 760px), screen and (max-width: 900px) {
+  #screen-sales-order-mgmt #sales-order-detail-panel-accounting { padding: 4px 1px; }
+  #screen-sales-order-mgmt #sales-order-detail-panel-accounting .sales-order-accounting-panel { gap: 5px; margin: 0; padding: 0; }
+  #screen-sales-order-mgmt #sales-order-detail-panel-accounting .sales-order-section-heading { margin: 0; padding: 0; }
+  #screen-sales-order-mgmt #sales-order-detail-panel-accounting .sales-order-accounting-facts > div { padding: 4px 6px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 7px; }
+  #screen-sales-order-mgmt #sales-order-detail-panel-accounting .sales-order-accounting-facts dd { margin: 0; overflow-wrap: anywhere; }
+  #screen-sales-order-mgmt #sales-order-detail-panel-accounting .sales-order-accounting-actions { gap: 5px; }
+}
+@media screen and (max-width: 900px) {
+  #screen-sales-order-mgmt #sales-order-detail-panel-accounting .sales-order-accounting-facts { grid-template-columns: minmax(0,1fr); }
+  #screen-sales-order-mgmt #sales-order-detail-panel-accounting .sales-order-accounting-facts > div { justify-content: space-between; }
+}
