@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=55#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=56#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=55#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=56#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -1127,7 +1127,7 @@ async function verifyCancellationTab(browser, output) {
   const app=fs.readFileSync(path.join(root,"app.js"),"utf8");
   const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
   const screen=html.match(/<div id="screen-sales-order-mgmt"[\s\S]*?\n<\/div>/)[0];
-  const names=new Set(["renderSalesOrderDetail","salesOrderAccountingPanelHtml","setSalesOrderDetailView","salesOrderCancellationAction"]);
+  const names=new Set(["bindPickupDispatchLink","renderSalesOrderDetail","salesOrderAccountingPanelHtml","setSalesOrderDetailView","salesOrderCancellationAction"]);
   const nodes=acorn.parse(app,{ecmaVersion:"latest"}).body.filter(n=>n.type==="FunctionDeclaration" && names.has(n.id.name));
   const source=nodes.map(n=>app.slice(n.start,n.end)).join("\n");
   for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
@@ -1144,6 +1144,7 @@ async function verifyCancellationTab(browser, output) {
       });
       const cancel=page.locator('[data-sales-order-action="cancel"]');
       assert.equal(await cancel.count(),1);
+      assert.equal(await page.locator("[data-pickup-dispatch]").count(),0);
       assert.equal(await cancel.isVisible(),false);
       await page.locator('#sales-order-detail-tab-accounting').evaluate(el=>el.click());
       assert.equal(await cancel.isVisible(),true);

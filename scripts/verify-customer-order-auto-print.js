@@ -196,10 +196,10 @@ for (const fragment of [
 }
 
 for (const versionFragment of [
-  'content="v1.1.1496"',
-  'styles.css?v=1.1.1496',
-  'app.js?v=1.1.1496',
-  'var APP_VERSION       = "v1.1.1496"'
+  'content="v1.1.1497"',
+  'styles.css?v=1.1.1497',
+  'app.js?v=1.1.1497',
+  'var APP_VERSION       = "v1.1.1497"'
 ]) {
   const versionSource = versionFragment.startsWith("var ") ? source : html;
   if (!versionSource.includes(versionFragment)) throw new Error(`Release version is inconsistent: ${versionFragment}`);
