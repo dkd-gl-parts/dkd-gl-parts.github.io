@@ -2,6 +2,7 @@
 // Runtime translation is local; this file makes no external requests.
 var DCATS_LEGACY_UI_TRANSLATIONS = {
   "en": {
+    "分納・返品": "Split deliveries and returns",
     "「履歴検索」の「出荷日・保存先」で条件を変更し、「対象を検索」を押します。注文と合計金額を確認します。": "Under History search, set the shipping dates and destination, then search. Check the orders and total.",
     "履歴検索": "History search",
     "出荷日・保存先": "Shipping dates and folder",
@@ -4521,6 +4522,7 @@ var DCATS_LEGACY_UI_TRANSLATIONS = {
     "回收率": "Recovery rate"
   },
   "zh": {
+    "分納・返品": "分批交货与退货",
     "「履歴検索」の「出荷日・保存先」で条件を変更し、「対象を検索」を押します。注文と合計金額を確認します。": "在历史查询中设置发货日期与保存位置后搜索，核对订单和总金额。",
     "履歴検索": "历史查询",
     "出荷日・保存先": "发货日期和保存位置",

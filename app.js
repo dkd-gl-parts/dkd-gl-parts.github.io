@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1490";
+var APP_VERSION       = "v1.1.1491";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -24565,6 +24565,7 @@ function renderSalesOrderDetail() {
   var accountingOrderActions = cancellationAction
     ? "<button type='button' class='sales-order-action cancel' data-sales-order-action='" + cancellationAction + "'>" + esc(actionLabels[cancellationAction]) + "</button>"
     : "";
+  if (!order.recycle && canManageSalesOrders()) accountingOrderActions = "<button type='button' data-credit-menu>分納・返品</button>" + accountingOrderActions;
   if (isSystemAdmin() && purgeStatus.is_development_test_order) {
     var purgeUnavailableTitle = "取消済み・未出荷・販売管理未登録のテスト受注だけ削除できます。";
     accountingOrderActions += "<button type='button' class='sales-order-action cancel development-test-order-purge-open' data-development-test-order-purge-open" +
@@ -24611,6 +24612,8 @@ function renderSalesOrderDetail() {
 "<section class='sales-order-detail-panel sales-order-detail-section sales-order-history' id='sales-order-detail-history' role='tabpanel' aria-labelledby='sales-order-detail-tab-history' data-sales-order-detail-panel='history' hidden><div class='sales-order-section-heading'><div><h3>処理履歴</h3></div></div><div class='sales-order-history-groups'><section class='sales-order-history-group'><h4>発送履歴</h4>" + salesOrderShipmentHistoryHtml(order.shipment_history) + "</section>" + (salesOrderPricingHistoryHtml(order.pricing_adjustments) || "<section class='sales-order-history-group sales-order-history-empty'><h4>金額修正履歴</h4><span>履歴はありません。</span></section>") + salesOrderRevisionHistoryHtml(order.revision_history, order) + "</div></section>" +
     "</div>" +
     "<div id='sales-order-detail-message' class='sales-order-detail-message' aria-live='polite'></div>";
+  var creditButton = host.querySelector("[data-credit-menu]");
+  if (creditButton) creditButton.addEventListener("click", function() { window.DcatsRecycleOrders.openOrderAdjustments(order); });
   host.querySelectorAll("[data-sales-order-detail-view]").forEach(function(button) {
     button.addEventListener("click", function() { setSalesOrderDetailView(button.dataset.salesOrderDetailView, false); });
     button.addEventListener("keydown", function(event) {
