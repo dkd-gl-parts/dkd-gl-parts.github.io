@@ -13969,3 +13969,17 @@ body:has(#sales-accounting-export-overlay.show) .screen.active { position:fixed;
   #screen-finished-product-shipping.pickup-handover .page-header :is(.page-header-left,.page-header-right) { display:contents; }
   #screen-finished-product-shipping.pickup-handover .pickup-handover-items span { min-width:0; overflow-wrap:anywhere; }
 }
+
+/* On a short phone, the search and batch settings share space so a full order stays visible. */
+#shipping-document-batch-switch { display: none; }
+@media screen and (max-width: 520px) and (max-height: 700px) {
+  #screen-shipping-document-mgmt #shipping-document-batch-switch {
+    display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between;
+    min-height: 36px; padding: 5px 12px; border: 1px solid #96bfaf; border-radius: 5px;
+    background: #f1faf6; color: #175441; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  #shipping-document-batch-switch::after { content: "▸"; }
+  #shipping-document-batch-switch[aria-expanded="true"]::after { content: "▾"; }
+  #screen-shipping-document-mgmt #shipping-document-batch-switch[aria-expanded="false"] + .shipping-document-batch-panel,
+  #screen-shipping-document-mgmt:has(#shipping-document-batch-switch[aria-expanded="true"]) .shipping-document-toolbar { display: none; }
+}

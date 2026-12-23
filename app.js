@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1498";
+var APP_VERSION       = "v1.1.1499";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -21331,6 +21331,11 @@ function shippingSheetPager(id) {
   return "<nav hidden id='" + id + "' class='shipping-sheet-pages' aria-label='" + (id === "shipping-list-pages" ? "受注一覧" : id === "shipping-item-pages" ? "出荷商品" : "帳票") + "'><button type='button'>前へ</button><span aria-live='polite'></span><button type='button'>次へ</button></nav>";
 }
 function renderShippingDocumentList() {
+  var batchSwitch = document.getElementById("shipping-document-batch-switch");
+  if (batchSwitch) batchSwitch.onclick = function() {
+    batchSwitch.setAttribute("aria-expanded", String(batchSwitch.getAttribute("aria-expanded") !== "true"));
+    shippingSheetLayout();
+  };
   var host = document.getElementById("shipping-document-list");
   var count = document.getElementById("shipping-document-count");
   if (!host) return;
