@@ -13866,3 +13866,13 @@ body:has(#sales-accounting-export-overlay.show) .screen.active { position:fixed;
     & .shipping-document-required-documents .shipping-document-row-actions button { min-height:30px; padding:3px; }
   }
 }
+
+@media screen and (max-width:400px) {
+  #screen-sales-order-mgmt:has(.order-small-nav):has(#sales-order-detail-tab-overview[aria-selected="true"]) {
+    & .page-header :is(.back-btn,.logo-text,.btn-logout) { order:-1; }
+    & .page-header .logo-text { font-size:16px; }
+    & .page-header :is(.back-btn,.btn-logout) { padding-inline:6px; }
+    & #sales-order-detail-delivery > dl { gap:2px; line-height:1.3; }
+    & #sales-order-detail-delivery .sales-order-address-destination { gap:2px; }
+  }
+}
