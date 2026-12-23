@@ -20811,6 +20811,13 @@ async function enterCoreReturnManagement() {
 
 async function refreshCoreReturnManagement(options) {
   options = options || {};
+  var status = String((document.getElementById("core-return-mgmt-status") || {}).value || "awaiting_return");
+  var search = String((document.getElementById("core-return-mgmt-search") || {}).value || "").trim();
+  var claimReference = search.normalize("NFKC").toUpperCase().replace(/[-\s]/g, "");
+  if (/^C(?:R)?[0-9]{9}$/.test(claimReference)) {
+    await enterClaimCaseMgmt({search:claimReference,state:"all",openSingle:true});
+    return;
+  }
   var from = document.getElementById("core-return-from");
   var to = document.getElementById("core-return-to");
   var type = document.getElementById("core-return-date-type").value;
@@ -20819,13 +20826,6 @@ async function refreshCoreReturnManagement(options) {
   var finish = to.value;
   if (start && finish && start > finish) {
     coreReturnManagementSetMessage("終了日は開始日以降にしてください。", true);
-    return;
-  }
-  var status = String((document.getElementById("core-return-mgmt-status") || {}).value || "awaiting_return");
-  var search = String((document.getElementById("core-return-mgmt-search") || {}).value || "").trim();
-  var claimReference = search.normalize("NFKC").toUpperCase().replace(/[-\s]/g, "");
-  if (/^C(?:R)?[0-9]{9}$/.test(claimReference)) {
-    await enterClaimCaseMgmt({search:claimReference,state:"all",openSingle:true});
     return;
   }
   var seq = ++coreReturnManagementListSeq;
