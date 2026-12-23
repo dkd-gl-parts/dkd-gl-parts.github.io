@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1497";
+var APP_VERSION       = "v1.1.1498";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -21348,11 +21348,18 @@ function renderShippingDocumentList() {
     var checked = shippingDocumentCheckedIdsState.has(parseInt(order.id, 10));
     var pendingCount = shippingDocumentPendingCount(order);
     var destination = shippingDocumentDestinationContext(order);
+    // A search result has flat dispatch fields. Opening an order passes the full detail.
+    var dispatchNumber = order.dispatch?.dispatch_number || order.dispatch_number;
+    var pickupMatched = order.customer_pickup && order.status === "shipping_ready" &&
+      (order.dispatch?.status || order.dispatch_status) === "ready";
+    var statusLabel = pickupMatched
+      ? (finishedShipmentTrackingState(order).returnReady ? "出荷確定待ち" : "返送番号待ち")
+      : customerOrderStatusLabel(order.status);
     return "<div class='shipping-document-list-row" + (selected ? " selected" : "") + "' data-shipping-document-order='" + esc(order.id) + "'>" +
       "<label class='shipping-document-row-check' aria-label='印刷対象'><input type='checkbox' data-shipping-document-check value='" + esc(order.id) + "'" + (checked ? " checked" : "") + "></label>" +
-      "<span class='shipping-document-list-main'><span class='shipping-document-order-id-label'>" + esc(t("sales_order_id_label")) + "</span><strong>" + esc(order.order_number || ("注文 " + order.id)) + "</strong><small>" + esc(order.customer_name || "-") + "</small><span class='shipping-document-list-progress'>" + esc(order.dispatch_number || "指示書未発行") + (pendingCount ? " / 未印刷 " + pendingCount : " / 印刷済み") + "</span></span>" +
+      "<span class='shipping-document-list-main'><span class='shipping-document-order-id-label'>" + esc(t("sales_order_id_label")) + "</span><strong>" + esc(order.order_number || ("注文 " + order.id)) + "</strong><small>" + esc(order.customer_name || "-") + "</small><span class='shipping-document-list-progress'>" + esc(dispatchNumber || "指示書未発行") + (pendingCount ? " / 未印刷 " + pendingCount : " / 印刷済み") + "</span></span>" +
       "<span class='shipping-document-list-meta'>" + (destination.type === "office" ? "<strong class='" + esc(destination.type) + "'>" + esc(destination.badge) + "</strong>" : "") + "<small>" + esc(destination.summary) + "</small><small>" + esc(customerOrderDateTimeText(order.ordered_at || order.created_at)) + "</small></span>" +
-      "<span class='sales-order-status " + esc(order.status || "") + "'>" + esc(customerOrderStatusLabel(order.status)) + "</span>" +
+      "<span class='sales-order-status " + esc(order.status || "") + "'>" + esc(statusLabel) + "</span>" +
     "</div>";
   }).join("");
   host.querySelectorAll("[data-shipping-document-order]").forEach(function(row) {

@@ -1246,7 +1246,7 @@ async function verifyShippingDocumentCancelledOrders(browser, output) {
   const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const screen = html.match(/<div id="screen-shipping-document-mgmt"[\s\S]*?\n<\/div>/)[0];
-  const names = new Set(["shippingSheetPager", "shippingSheetLayout", "loadShippingDocumentOrders", "loadShippingDocumentDetail", "removeCancelledShippingDocumentOrder", "lookupShippingDocumentOrder", "shippingDocumentExactOrder", "renderShippingDocumentList", "shippingDocumentStatusValue", "shippingDocumentSearchValue", "normalizeCustomerOrderReference"]);
+  const names = new Set(["shippingSheetPager", "shippingSheetLayout", "loadShippingDocumentOrders", "loadShippingDocumentDetail", "removeCancelledShippingDocumentOrder", "lookupShippingDocumentOrder", "shippingDocumentExactOrder", "renderShippingDocumentList", "finishedShipmentTrackingState", "shippingDocumentStatusValue", "shippingDocumentSearchValue", "normalizeCustomerOrderReference"]);
   const source = acorn.parse(app, {ecmaVersion:"latest"}).body.filter(n => n.type === "FunctionDeclaration" && names.has(n.id.name)).map(n => app.slice(n.start,n.end));
   assert.equal(source.length, names.size);
   for (const [width,height] of [[1366,768],[1024,600],[390,640],[320,568]]) {
@@ -1278,6 +1278,25 @@ async function verifyShippingDocumentCancelledOrders(browser, output) {
       assert.equal(await page.locator("#shipping-document-count").innerText(), "1 件 / 選択 0 件");
       assert.equal(await page.evaluate(()=>shippingDocumentDetail), null);
       await page.screenshot({path:path.join(output,"shipping-document-exclude-cancelled-"+width+".png")});
+      const states=await page.evaluate(()=>{
+        const original = shippingDocumentRows;
+        function render(fields) {
+          shippingDocumentRows=[{...original[0],customer_pickup:true,core_return_required:true,return_waybill_skipped:true,...fields}];
+          renderShippingDocumentList();
+          const row=document.querySelector("[data-shipping-document-order]");
+          return [row.querySelector(".sales-order-status").textContent,row.querySelector(".shipping-document-list-progress").textContent];
+        }
+        const detail={dispatch:{id:3,status:"ready",dispatch_number:"D0000000003"}};
+        const flat={dispatch_number:"D0000000003",dispatch_status:"ready"};
+        const list=[render(detail),render(flat),render({...detail,return_waybill_skipped:false}),
+          render({...flat,customer_pickup:false}),render({...detail,status:"shipped"}),render({})];
+        shippingDocumentRows=original;
+        renderShippingDocumentList();
+        return list;
+      });
+      assert.deepEqual(states.map(row=>row[0]),["出荷確定待ち","出荷確定待ち","返送番号待ち","shipping_ready","shipped","shipping_ready"]);
+      assert(states.slice(0,5).every(row=>row[1].startsWith("D0000000003 / ")));
+      assert(states[5][1].startsWith("指示書未発行 / "));
       for (const key of ["100000001","D0000000001"]) {
         await page.locator("#shipping-document-search").fill(key);
         await page.evaluate(()=>lookupShippingDocumentOrder());
