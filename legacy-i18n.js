@@ -9634,3 +9634,41 @@ Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.zh, {
   "当社引取・出荷確定待ち": "自提待出库确认",
   "照合画面へ": "返回核对"
 });
+
+Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.en, {
+  "在庫一覧表を印刷": "Print stock list",
+  "在庫一覧表の印刷": "Print stock list",
+  "品番・DKD・メーカー": "Part / DKD / maker",
+  "在庫状態": "Stock status",
+  "置場順": "Location",
+  "純正品番順": "OEM number",
+  "件数を確認": "Count items",
+  "部分一致": "Contains",
+  "登録済みの全件が対象です。未保存の変更は印刷されません。": "All matching saved items are included. Unsaved edits are excluded.",
+  "未保存の変更があります。保存済みの値だけを印刷します。": "Unsaved edits will be excluded.",
+  "在庫を取得しています…": "Loading stock…",
+  "該当する登録済み在庫はありません。": "No matching stock records.",
+  "印刷画面を開けませんでした。": "Could not open the print dialog.",
+  "ログイン状態と閲覧権限を確認してください。": "Check your sign-in and viewing permissions.",
+  "全件を取得できませんでした。もう一度件数を確認してください。": "The list is incomplete. Count the items again.",
+  "在庫一覧表": "Stock list"
+});
+
+Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.zh, {
+  "在庫一覧表を印刷": "打印库存清单",
+  "在庫一覧表の印刷": "打印库存清单",
+  "品番・DKD・メーカー": "件号、DKD、厂商",
+  "在庫状態": "库存状态",
+  "置場順": "按库位",
+  "純正品番順": "按原厂件号",
+  "件数を確認": "确认数量",
+  "部分一致": "部分匹配",
+  "登録済みの全件が対象です。未保存の変更は印刷されません。": "包括所有已登记的匹配记录。不会打印未保存的更改。",
+  "未保存の変更があります。保存済みの値だけを印刷します。": "有未保存的更改。只打印已保存的值。",
+  "在庫を取得しています…": "正在读取库存…",
+  "該当する登録済み在庫はありません。": "没有匹配的库存记录。",
+  "印刷画面を開けませんでした。": "无法打开打印窗口。",
+  "ログイン状態と閲覧権限を確認してください。": "请确认登录状态和查看权限。",
+  "全件を取得できませんでした。もう一度件数を確認してください。": "未能获取全部记录。请重新确认数量。",
+  "在庫一覧表": "库存清单"
+});
