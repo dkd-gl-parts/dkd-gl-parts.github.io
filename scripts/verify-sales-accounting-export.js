@@ -29,7 +29,7 @@ for (const id of [
   "sales-accounting-export-target",
   "sales-accounting-export-date-from",
   "sales-accounting-export-date-to",
-  "sales-accounting-export-include-exported",
+  "sa-key",
   "sales-accounting-export-directory",
   "sales-accounting-export-directory-state",
   "sales-accounting-export-directory-select",
@@ -72,7 +72,8 @@ for (const fragment of [
   'sb.rpc("list_sales_accounting_export_candidates"',
   'sb.rpc("list_sales_accounting_export_batches"',
   "target_date_from: state.dateFrom || null",
-  "include_exported: state.includeExported",
+  "include_exported: false",
+  "include_exported: true",
   "state.orders.filter(salesAccountingExportCanSelect).slice(0, 100)",
 ]) requireFragment(load, fragment);
 
@@ -124,6 +125,13 @@ if (filterHistory(sampleBatches, "2026-12-23", "sales.CSV")[0] !== sampleBatches
     filterHistory(sampleBatches, "", "").length !== 2) throw Error("History date or keyword mismatch");
 requireFragment(source, 'sb.rpc("get_hanbaiou_sales_day_download", { export_day: day })');
 
+if (historyPanel.includes('type="radio"')) throw Error("History search must use one set of fields");
+const byShipment = vm.runInNewContext("(" + functionSource("salesHistoryForShipments") + ")");
+const issuedOrders = [{ order_id: 9, exported_batch_number: "SA-02" }];
+if (byShipment(sampleBatches, issuedOrders, null)[0] !== sampleBatches[1] ||
+    byShipment(sampleBatches, issuedOrders, 8).length ||
+    byShipment([{orders:[{order_id:9}]}], issuedOrders, null).length !== 1 ||
+    filterHistory([{orders:[{order_number:"X0009"}]}], "", "x0009").length !== 1) throw Error("Shipment and order matching failed");
 const openExport = functionSource("openSalesAccountingExport");
 requireFragment(openExport, "resetSalesAccountingGuideDisclosureState()");
 
