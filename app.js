@@ -20787,7 +20787,7 @@ function fitCoreReturnPage() {
   document.getElementById("core-return-prev").disabled = !coreReturnPreviousPages.length;
   document.getElementById("core-return-next").disabled = end >= rows.length;
   document.getElementById("core-return-mgmt-count").textContent = rows.length
-    ? (coreReturnPageStart + 1) + "–" + end + " / " + rows.length + "件" : "0件";
+    ? (coreReturnPageStart + 1) + "–" + end + " / " + rows.length + "件" : rows.length + "件";
 }
 
 async function enterCoreReturnManagement() {
