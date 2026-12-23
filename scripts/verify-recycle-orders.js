@@ -90,7 +90,7 @@ const ctx = {
         });
         const addr=args.target_shipping_address||{};
         return {data:{valid:true,items,freight_size_selection_verified:true,freight_mode_verified:addr.freight_mode,
-          shipping_fee_jpy:addr.freight_mode==='free'?0:addr.manual_freight_jpy||800,total_jpy:23100,preview_token:'synthetic-preview',core_charge_total_jpy:items.reduce((sum,i)=>sum+i.core_charge_jpy*i.quantity,0),recycle_policy:channel==='recycle'?{settlement_mode:'external'}:undefined}};
+          shipping_fee_jpy:channel==='recycle'?args.shipping_fee_jpy:(addr.freight_mode==='free'?0:addr.manual_freight_jpy||800),total_jpy:23100,preview_token:'synthetic-preview',core_charge_total_jpy:items.reduce((sum,i)=>sum+i.core_charge_jpy*i.quantity,0),recycle_policy:channel==='recycle'?{settlement_mode:'external'}:undefined}};
       }
       if (action==='place') {
         writes.push({channel,args});
@@ -190,6 +190,12 @@ vm.runInContext(source,ctx);
   await select('freight-mode','free');eq(el('freight').value,'0円');await click('place');
   eq(previews.at(-1).args.target_shipping_address.freight_mode,'free');eq(previews.at(-1).args.target_shipping_address.manual_freight_jpy,undefined);
   eq(confirmText.includes('送料無料'),true);
+  eq(previews.at(-1).args.target_shipping_address.staff_intake?.customer_pickup,undefined);
+  await select('freight-mode','customer_pickup');eq(el('freight').value,'0円');
+  await click('place');
+  eq(previews.at(-1).args.target_shipping_address.freight_mode,'free');
+  eq(previews.at(-1).args.target_shipping_address.staff_intake.customer_pickup,true);
+  eq(confirmText.includes("当社引取・送料0円・発送伝票不要"),true);
   await select('freight-mode','auto');eq(el('freight').value,'1,550円');
   await select('prefecture','13');eq(el('freight').value,'1,050円');
   await select('core-0','waive_no_return');await click('place');
@@ -301,6 +307,14 @@ vm.runInContext(source,ctx);
   eq(pp.args.items[0].manual_core_charge_jpy,4500);eq(pp.args.items[0].karte_number,'00000-000000000022');
   eq(pp.args.shipping_address.staff_intake.print_options?.return_waybill,undefined);eq(pp.args.core_return_shipping_method,null);eq(confirmText.includes('9,000円'),true);
   eq(confirmText.includes('手数料'),false);eq(confirmText.includes('決済'),false);
+  input('shipping','1234');await select('shipping-tax','customer_pickup');eq(el('shipping').value,'0');eq(el('shipping').readOnly,true);
+  await click('place');
+  eq(previews.at(-1).args.shipping_address.staff_intake.customer_pickup,true);
+  eq(previews.at(-1).args.shipping_fee_jpy,0);eq(previews.at(-1).args.shipping_tax_type,"excluded");
+  eq(previews.at(-1).args.requested_delivery_date,null);
+  eq(confirmText.includes("当社引取・送料0円・発送伝票不要"),true);
+  eq(confirmText.includes("発送用送り状1枚"),false);
+  await select('shipping-tax','excluded');eq(el('shipping').value,"1234");input('shipping','0');
   await select('core-0','charge_with_return');eq(el('return-field').hidden,false);
   await click('place');eq(previews.at(-1).args.core_return_shipping_method.service_name,coreCarrier.service_name);
   await select('core-0','standard');await click('place');eq(previews.at(-1).args.items[0].manual_core_charge_jpy,undefined);

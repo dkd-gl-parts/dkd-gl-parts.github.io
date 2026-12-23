@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1493";
+var APP_VERSION       = "v1.1.1494";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -24715,12 +24715,14 @@ function renderSalesOrderDetail() {
     var panelId = tab.key === "history" ? "sales-order-detail-" + tab.key : "sales-order-detail-panel-" + tab.key;
     return "<button type='button' role='tab' id='sales-order-detail-tab-" + tab.key + "' aria-controls='" + panelId + "' aria-selected='" + (selected ? "true" : "false") + "' tabindex='" + (selected ? "0" : "-1") + "' data-sales-order-detail-view='" + tab.key + "'>" + tab.label + "</button>";
   }).join("");
-  host.innerHTML = "<div class='sales-order-detail-head'><div class='sales-order-detail-identity'><div class='sales-order-detail-meta'><span>" + esc(customerOrderDateTimeText(order.ordered_at || order.created_at)) + "</span>" + customerOrderSourceBadgeHtml(order.order_source) + "</div><h2>" + esc(order.order_number || ("注文 " + order.id)) + "</h2><strong>" + esc(order.customer_name || "-") + "</strong></div>" + lifecycle + "<div class='sales-order-detail-state'><div class='sales-order-detail-state-summary'>" + compactTotal + "</div>" + nextActions + "</div></div>" +
+  var compactNav = pricingButton.indexOf("data-customer-pickup") >= 0
+    ? "<div class='order-small-nav'><button type='button' data-sales-back-list>受注一覧へ</button><select aria-label='受注詳細の表示'><option value='bill'>請求明細</option><option value='delivery'>配送・引取</option><option value='schedule'>予定日・車両</option><option value='info'>受注情報</option></select></div>" : "";
+  host.innerHTML = compactNav + "<div class='sales-order-detail-head'><div class='sales-order-detail-identity'><div class='sales-order-detail-meta'><span>" + esc(customerOrderDateTimeText(order.ordered_at || order.created_at)) + "</span>" + customerOrderSourceBadgeHtml(order.order_source) + "</div><h2>" + esc(order.order_number || ("注文 " + order.id)) + "</h2><strong>" + esc(order.customer_name || "-") + "</strong></div>" + lifecycle + "<div class='sales-order-detail-state'><div class='sales-order-detail-state-summary'>" + compactTotal + "</div>" + nextActions + "</div></div>" +
     "<div class='sales-order-detail-navigation'><nav class='sales-order-detail-nav' role='tablist' aria-label='注文詳細の作業項目'>" + tabHtml + "</nav>" + salesOrderWorkspaceNavigationHtml("sales-order") + "</div>" +
     "<div class='sales-order-detail-panels'>" +
       "<section class='sales-order-detail-panel sales-order-detail-overview' id='sales-order-detail-panel-overview' role='tabpanel' aria-labelledby='sales-order-detail-tab-overview' data-sales-order-detail-panel='overview'><div class='sales-order-detail-overview-grid'>" +
         "<section class='sales-order-detail-section sales-order-billing' id='sales-order-detail-products'><div class='sales-order-section-heading'><div><h3>請求明細</h3></div>" + pricingButton + "</div>" + salesOrderBillingDetailsHtml(order, orderAdjustments, orderDiscount) + "</section>" +
-        "<section class='sales-order-detail-section sales-order-address' id='sales-order-detail-delivery'><div class='sales-order-section-heading'><div><h3>" + (order.customer_pickup ? "当社引取・ご連絡先" : "お届け先・運送便") + "</h3></div></div>" + salesOrderDestinationHtml(address) + "<dl>" + deliveryFacts + "</dl>" + salesOrderShippingScheduleHtml(order) + customerOrderVehicleInformationHtml(order.vehicle_information, "sales-order-vehicle-information") + "</section>" +
+        "<section class='sales-order-detail-section sales-order-address' id='sales-order-detail-delivery'><div class='sales-order-section-heading'><div><h3>" + (order.customer_pickup ? "当社引取・ご連絡先" : "お届け先・運送便") + "</h3></div>" + (compactNav ? "<label class='order-schedule-toggle'><input type='checkbox'>予定日・車両</label>" : "") + "</div>" + salesOrderDestinationHtml(address) + "<dl>" + deliveryFacts + "</dl>" + salesOrderShippingScheduleHtml(order) + customerOrderVehicleInformationHtml(order.vehicle_information, "sales-order-vehicle-information") + "</section>" +
       "</div></section>" +
       "<div class='sales-order-detail-panel' id='sales-order-detail-panel-fulfillment' role='tabpanel' aria-labelledby='sales-order-detail-tab-fulfillment' data-sales-order-detail-panel='fulfillment' hidden>" + salesOrderDispatchHtml(order) + "</div>" +
       "<div class='sales-order-detail-panel' id='sales-order-detail-panel-accounting' role='tabpanel' aria-labelledby='sales-order-detail-tab-accounting' data-sales-order-detail-panel='accounting' hidden>" + salesOrderAccountingPanelHtml(order, accountingOrderActions) + "</div>" +
@@ -24757,6 +24759,12 @@ function renderSalesOrderDetail() {
   var trackingButton = document.getElementById("sales-order-save-tracking");
   var trackingEditButton = document.getElementById("sales-order-edit-tracking");
   var trackingCancelButton = document.getElementById("sales-order-cancel-tracking");
+  var backToOrders = host.querySelector("[data-sales-back-list]");
+  if (backToOrders) backToOrders.addEventListener("click", function() {
+    if (salesOrderSaving || shippingDocumentSaving) return;
+    clearSalesOrderDetailSelection();
+    renderSalesOrderList();
+  });
   var pickupButton = host.querySelector("[data-customer-pickup='order']");
   if (pickupButton) pickupButton.addEventListener("click", function() {
     changeCustomerPickup(order, false, pickupButton);

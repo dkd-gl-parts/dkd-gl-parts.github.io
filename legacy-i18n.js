@@ -9540,3 +9540,17 @@ Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.zh, {
   "当社引取・ご連絡先": "自提 · 联系人",
   "当社引取・不要": "自提 · 无需开单"
 });
+
+Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.en, {
+  "配送・引取": "Delivery / pickup",
+  "予定日・車両": "Date & vehicle",
+  "受注情報": "Order details",
+  "受注詳細の表示": "Order detail view"
+});
+
+Object.assign(DCATS_LEGACY_UI_TRANSLATIONS.zh, {
+  "配送・引取": "配送或自提",
+  "予定日・車両": "日期和车辆",
+  "受注情報": "订单信息",
+  "受注詳細の表示": "订单详情显示"
+});

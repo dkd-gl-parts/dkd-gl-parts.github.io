@@ -96,6 +96,24 @@ async function verifyOrderPickup(browser, output) {
         b.getBoundingClientRect().right<=innerWidth && b.getBoundingClientRect().left>=0), "pickup button "+width);
     }
     await open("long&reference");
+    if (width<821) {
+      const picker=page.locator(".order-small-nav select");
+      for (const [value,visible] of [["bill","#sales-order-detail-products"],["delivery","#sales-order-detail-delivery .sales-order-address-destination"],["schedule","#sales-order-scheduled-shipping-date"],["info","#sales-order-detail .sales-order-progress"],["bill","[data-customer-pickup=order]"]]) {
+        await picker.selectOption(value);
+        assert(await page.locator(visible).isVisible(),value);
+        const overflow=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll("#sales-order-detail-panel-overview,.sales-order-receipt-actions,.sales-order-billing-detail-table,.sales-order-detail-nav")]
+          .filter(el=>el.clientWidth && (el.scrollWidth-el.clientWidth>1 || el.scrollHeight-el.clientHeight>1))
+          .map(el=>[el.id||el.className,el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]));
+        assert.deepEqual(overflow,[],value+" at "+width+" "+JSON.stringify(overflow));
+      }
+    }
+    if (width===1280) {
+      const toggle=page.locator(".order-schedule-toggle input");
+      await toggle.check();
+      assert(await page.locator("#sales-order-scheduled-shipping-date").isVisible());
+      await toggle.uncheck();
+      assert(await page.locator("#sales-order-detail-delivery .sales-order-address-destination").isVisible());
+    }
     await checkButton(button);
     assert.equal(await button.innerText(),"当社引取");
     assert.deepEqual(await page.evaluate(()=>finishedShipmentTrackingState(salesOrderDetail)),{outboundReady:false,returnReady:false});
