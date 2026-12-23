@@ -13455,7 +13455,6 @@ html[data-product-3d-paused] :is(
   #sa-history small { display:block; margin:3px 0 0 14px; }
 }
 
-#sa-conditions { color:#31445b; border-bottom:1px solid #d7dfe8; background:#fff; }
 .sales-accounting-export-card .sales-accounting-export-section-head { min-height:0; }
 .sales-accounting-export-card .sales-accounting-export-summary:not(.error) { display:none; }
 .sales-accounting-export-card .sales-accounting-export-order-simple > * { grid-row:auto; min-width:0; }
@@ -13541,16 +13540,6 @@ body:has(#sales-accounting-export-overlay.show) .screen.active { position:fixed;
 #sa-history[open] > summary small { display:none; }
 #sa-history[open] > summary::after { margin-left:auto; }
 #sa-history[open] > summary::before { content:"▼"; }
-.sa-mode { display:flex; gap:4px; padding:6px 12px; background:#f0f5fb; }
-.sa-mode label { display:flex; align-items:center; justify-content:center; gap:5px; padding:6px 10px; border:1px solid #bdcede; border-radius:6px; background:white; color:#274363; font-size:13px; font-weight:700; cursor:pointer; }
-.sa-mode input { margin:0; accent-color:#276444; }
-.sa-mode label:has(:checked) { background:#244568; color:white; border-color:#244568; }
-#sa-history:has(#sa-issued:checked) #sa-conditions,
-#sa-history:has(#sa-shipped:checked) #sa-archive { display:none; }
-.sa-lookup { display:grid; grid-template-columns:180px minmax(160px,1fr) auto auto; gap:10px; padding:8px 14px; align-items:end; }
-.sa-lookup label { display:grid; gap:4px; min-width:0; font-size:12px; font-weight:700; }
-.sa-lookup input, .sa-lookup button { width:100%; min-width:0; height:34px; border-radius:5px; border:1px solid #aabacc; padding:4px 8px; font-size:13px; }
-.sa-lookup button { background:white; color:#244568; cursor:pointer; font-weight:700; }
 #sales-accounting-day-download { background:#28684e; color:white; border-color:#28684e; }
 #sales-accounting-day-download:disabled { color:#52655e; background:#e3eae7; border-color:#cfdad5; cursor:default; }
 .sa-scope { display:flex; flex-wrap:wrap; gap:4px 20px; padding:3px 14px 7px; border-bottom:1px solid #d2deea; font-size:12px; color:#485d71; }
@@ -13562,10 +13551,6 @@ body:has(#sales-accounting-export-overlay.show) .screen.active { position:fixed;
 .sales-accounting-export-body:has(#sa-history[open]) > :is(.sales-accounting-export-candidates,details:not(#sa-history)),
 .sales-accounting-export-body:has(#sa-history[open]) :is(#sa-orders,#sa-orders-pages) { display:none; }
 @media(max-width:900px) {
-  .sa-lookup { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; padding:6px; }
-  .sa-lookup button, .sa-lookup input { font-size:12px; padding:3px; }
-  .sa-mode { padding:4px; }
-  .sa-mode label { flex:1; font-size:12px; padding:6px 2px; gap:3px; }
   .sa-scope { gap:1px; padding:3px 6px; }
   #sa-history > summary small { margin-left:5px; }
   #sa-history .sales-accounting-export-history-row { padding:5px 7px; }
@@ -13578,3 +13563,47 @@ body:has(#sales-accounting-export-overlay.show) .screen.active { position:fixed;
 @media(max-width:700px) and (max-height:740px), (max-height:620px) {
   .sales-accounting-export-body:has(#sa-history[open]) > :is(#sales-accounting-sales-guide,.sa-ready,#sales-accounting-export-order-context) { display:none; }
 }
+
+/* Shared search fields for shipment and issue dates */
+#sa-history .sa-unified { display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1.65fr auto; align-items:end; gap:8px; padding:10px 14px; }
+#sa-history .sa-unified label { display:grid; gap:3px; }
+#sa-history .sa-unified label > span { font-size:12px; margin:0; white-space:normal; }
+#sa-history .sa-unified :is(input,select) { width:100%; min-width:0; font-size:13px; height:34px; padding:3px 5px; border:1px solid #abbace; border-radius:5px; background:white; }
+.sa-query-actions { display:flex; gap:5px; }
+.sa-query-actions button, #sales-accounting-day-download { min-width:0; padding:4px 9px; min-height:34px; height:auto; font-size:13px; font-weight:700; border-radius:5px; cursor:pointer; }
+#sa-clear { color:#334e67; background:white; border:1px solid #b2c1d0; }
+#sa-history .sa-scope { justify-content:space-between; align-items:center; padding:7px 14px; background:#f2f8f5; }
+#sa-daily-note { margin-left:16px; }
+#sa-limit { color:#9e3b1d; padding:4px 10px; font-size:12px; }
+#sa-history .sales-accounting-export-directory { border-top:1px solid #d7dfe8; }
+#sa-history .sales-accounting-export-history-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(240px,34%); column-gap:12px; }
+#sa-history .sales-accounting-export-history-row > * { grid-column:1; }
+#sa-history .sales-accounting-export-history-actions { grid-column:2; grid-row:1/4; align-items:center; margin:0; }
+#sa-history .sales-accounting-export-registration-confirm { grid-column:1/-1; }
+@media(max-width:1120px) {
+  #sa-history .sa-unified { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  #sa-history .sa-unified label:nth-child(5) { grid-column:span 3; }
+  .sa-query-actions button { flex:auto; }
+}
+@media(max-width:780px) {
+  #sa-history .sa-unified { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 6px; padding:5px 7px; }
+  #sa-history .sa-unified label, #sa-history .sa-unified label:nth-child(5) { grid-column:auto; }
+  #sa-history .sa-unified label:nth-child(5) { grid-column:1/-1; }
+  #sa-history .sa-unified label:first-child { grid-column:1; }
+  #sa-history .sa-unified label:nth-child(4) { grid-column:2; grid-row:1; }
+  #sa-history .sa-unified :is(input,select) { height:29px; font-size:12px; }
+  .sa-query-actions { grid-column:1/-1; }
+  .sa-query-actions button, #sales-accounting-day-download { min-height:28px; padding:3px 5px; font-size:12px; }
+  #sa-history .sa-scope { padding:4px 6px; gap:3px; }
+  #sa-daily-note { display:block; margin:0; }
+  #sa-history .sales-accounting-export-history-row { display:block; }
+  #sa-history .sales-accounting-export-history-actions { margin-top:4px; }
+  #sa-history .sales-accounting-export-directory small { display:none; }
+  #sa-history .sales-accounting-export-directory { padding:4px 6px; }
+  #sa-history:has(.sales-accounting-export-registration-confirm) .sa-unified { display:none; }
+}
+@media(max-height:700px), (max-width:780px) and (max-height:800px) {
+  .sales-accounting-export-body:has(#sa-history[open]) > :is(#sales-accounting-sales-guide,.sa-ready,#sales-accounting-export-order-context) { display:none; }
+}
+
+@media(max-width:360px) and (max-height:640px){#sa-history .sa-unified{padding-block:2px;gap:2px 6px}#sa-history .sa-unified label{gap:1px}#sa-history .sales-accounting-export-history-row small{margin-top:0}#sa-history .sa-scope{padding-block:1px}#sa-history .sales-accounting-export-history-actions{margin:0}#sa-history .sales-accounting-export-history-row{padding-block:2px}#sa-history .sales-accounting-export-directory{padding-block:2px}}
