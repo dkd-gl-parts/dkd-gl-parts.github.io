@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1491";
+var APP_VERSION       = "v1.1.1492";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -24615,7 +24615,12 @@ function renderSalesOrderDetail() {
   var creditButton = host.querySelector("[data-credit-menu]");
   if (creditButton) creditButton.addEventListener("click", function() { window.DcatsRecycleOrders.openOrderAdjustments(order); });
   host.querySelectorAll("[data-sales-order-detail-view]").forEach(function(button) {
-    button.addEventListener("click", function() { setSalesOrderDetailView(button.dataset.salesOrderDetailView, false); });
+    button.addEventListener("click", function() {
+      setSalesOrderDetailView(button.dataset.salesOrderDetailView, false);
+      if (button.dataset.salesOrderDetailView === "accounting" && window.innerWidth <= 900) {
+        host.querySelector("#sales-order-detail-panel-accounting")?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+      }
+    });
     button.addEventListener("keydown", function(event) {
       if (["ArrowLeft", "ArrowRight", "Home", "End"].indexOf(event.key) < 0) return;
       var tabs = Array.from(host.querySelectorAll("[data-sales-order-detail-view]"));
