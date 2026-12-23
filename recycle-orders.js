@@ -131,7 +131,8 @@
         }
         if (id === "recycle-entry-channel") changeOrderContext(event.target);
         if (id === "recycle-search-category") resetProductSearch();
-        if (id === "recycle-packed-together" || id === "recycle-freight-mode") updatePackingField();
+        if (id === "recycle-packed-together") updatePackingField();
+        if (id === "recycle-freight-mode" || id === "recycle-shipping-tax") applyPickupChoice();
         if (id === "recycle-bundle-size" || id.startsWith("recycle-size-")) { rememberCart(); void updateFreight(); }
         if (id === "recycle-destination") applyOfficeDestination();
         if (["recycle-destination","recycle-carrier","recycle-postal","recycle-address1","recycle-prefecture"].includes(id)) void updateStandardDelivery();
@@ -459,7 +460,7 @@
       (recycleChannel() ? "<section class='recycle-entry-panel recycle-entry-order' aria-labelledby='recycle-order-heading'><h3 id='recycle-order-heading'>受注情報</h3><div class='recycle-grid'>" +
         input("Recycle+注文番号（任意）", "external", "text", "", "maxlength='120'") + input("元の発注会社（参考）", "buyer", "text", "", "maxlength='200'") +
         input("成立した送料", "shipping", "number", 0, "min='0' max='9999999' step='1'") +
-        "<label><span>送料の税</span><select id='recycle-shipping-tax'><option value='excluded'>税別</option><option value='included'>税込</option></select></label></div></section>" :
+        "<label><span>送料の扱い</span><select id='recycle-shipping-tax'><option value='excluded'>税別</option><option value='included'>税込</option><option value='customer_pickup'>当社引取</option></select></label></div></section>" :
         "<section class='recycle-entry-panel recycle-extra-actions' aria-label='受注情報'><h3>受注情報</h3><button type='button' popovertarget='recycle-office-box'>営業所受取</button></section>") +
       "<div class='recycle-delivery-stack'><section class='recycle-entry-panel recycle-entry-delivery' aria-labelledby='recycle-delivery-heading'><div class='recycle-delivery-head'><h3 id='recycle-delivery-heading'>配送</h3>" + button("配送設定を再読込", "retry_shipping", "id='recycle-shipping-retry' hidden") + "</div><div class='recycle-grid'>" +
       input("お届け希望日", "delivery-date", "date", "") + "<label><span>時間帯</span><select id='recycle-delivery-time'><option value=''>指定なし</option><option value='0812'>午前中</option><option value='1416'>14～16時</option><option value='1618'>16～18時</option><option value='1820'>18～20時</option><option value='1921'>19～21時</option></select></label>" +
@@ -660,8 +661,26 @@
     if (recycleChannel()) return "";
     return "<div class='recycle-freight' role='group' aria-label='受注全体の送料'>" +
       "<label><span>送料</span><select id='recycle-freight-mode' aria-label='送料の指定'>" +
-      option("auto","自動計算","auto") + option("manual","手入力") + option("free","送料無料") + "</select></label>" +
+      option("auto","自動計算","auto") + option("manual","手入力") + option("free","送料無料") + option("customer_pickup","当社引取") + "</select></label>" +
       "<label><span id='recycle-freight-tax'>金額（税別）</span><input id='recycle-freight' type='text' inputmode='numeric' autocomplete='off' aria-label='送料（円）' readonly></label></div>";
+  }
+  function pickupSelected() {
+    return field(recycleChannel() ? "shipping-tax" : "freight-mode") === "customer_pickup";
+  }
+  function applyPickupChoice() {
+    var pickup = pickupSelected();
+    if (recycleChannel()) {
+      var amount = document.getElementById("recycle-shipping");
+      if (pickup && !amount.readOnly) {
+        amount.dataset.previous = amount.value;
+        amount.value = "0";
+      } else if (!pickup && amount.readOnly) amount.value = amount.dataset.previous || "0";
+      amount.readOnly = pickup;
+      ["delivery-date","delivery-time"].forEach(function(key) {
+        document.getElementById("recycle-" + key).disabled = pickup;
+      });
+    } else void updateStandardDelivery();
+    updatePackingField();
   }
   function autoFreight() { return field("freight-mode") === "auto"; }
   function sizeSelect(id, label, sizes, selected) {
@@ -689,7 +708,7 @@
     output.value = "";
     output.placeholder = "未計算";
     delete output.dataset.autoFee;
-    if (mode === "free") { output.value = "0円"; return; }
+    if (mode === "free" || mode === "customer_pickup") { output.value = "0円"; return; }
     if (!state.shippingReady || !state.cart.length) return;
     var service = customerOrderDeliveryServiceFromKey(field("carrier"));
     var prefecture = Number(field("prefecture"));
@@ -727,6 +746,7 @@
   }
   function setFreight(address, packed) {
     var mode = field("freight-mode");
+    if (mode === "customer_pickup") mode = "free";
     address.freight_mode = mode;
     if (mode === "manual") {
       var fee = field("freight").normalize("NFKC");
@@ -816,7 +836,7 @@
   function updatePackingField() {
     var toggle=document.getElementById("recycle-packed-together");
     if (!toggle) return;
-    var available=quantityInCart()>=2;
+    var available=quantityInCart()>=2 && !pickupSelected();
     document.getElementById("recycle-packing-field").hidden=!available;
     toggle.disabled=!available;
     if (!available) toggle.checked=false;
@@ -890,8 +910,9 @@
       var selected = linePrintOptions(p);
       if (Object.keys(selected).length) lineChoices.push(Object.assign({ dkd_shohin_id: p.dkd_shohin_id, product_kind: p.product_kind }, selected));
     });
-    if (karteNo || packedTogether || Object.keys(overrides).length || lineChoices.length) {
+    if (pickupSelected() || karteNo || packedTogether || Object.keys(overrides).length || lineChoices.length) {
       address.staff_intake = { packed_together: packedTogether };
+      if (pickupSelected()) address.staff_intake.customer_pickup = true;
       if (lineChoices.length) address.staff_intake.item_print_options = lineChoices;
       if (karteNo) address.staff_intake.karte_number = karteNo;
       if (Object.keys(overrides).length) address.staff_intake.print_options = overrides;
@@ -905,8 +926,9 @@
       requested_delivery_date: field("delivery-date") || null, delivery_time: field("delivery-time"), note: field("note") };
     if (recycleChannel()) Object.assign(order, {
       settlement_mode: "external", external_order_number: field("external") || null, buyer_reference: field("buyer"),
-      shipping_fee_jpy: money(field("shipping"), "送料"), shipping_tax_type: field("shipping-tax")
+      shipping_fee_jpy: pickupSelected() ? 0 : money(field("shipping"), "送料"), shipping_tax_type: pickupSelected() ? "excluded" : field("shipping-tax")
     });
+    if (pickupSelected()) { order.requested_delivery_date = null; order.delivery_time = ""; }
     return order;
   }
   function renderPostal() {
@@ -1097,6 +1119,12 @@
     var request = ++state.deliveryRead, epoch = state.epoch, owner = actor();
     var date = document.getElementById("recycle-delivery-date"), time = document.getElementById("recycle-delivery-time");
     date.removeAttribute("min"); date.removeAttribute("max"); output.textContent = "";
+    if (pickupSelected()) {
+      date.disabled = true;
+      time.disabled = true;
+      output.textContent = "当社引取・発送伝票不要";
+      return true;
+    }
     date.disabled = false; time.disabled = false;
     Array.from(time.options).forEach(function (choice) { choice.disabled = false; choice.hidden = false; });
     if (!service || (!address && postal.length !== 7)) return;
@@ -1184,7 +1212,7 @@ function orderDialog(title) {
     var parts = [], index = 0, group = uuid(), approved = null;
     function blank() {
       return { qty:order.items.map(function () { return 0; }), ships:"", delivery:order.requested_delivery_date || "",
-        mode:order.shipping_address.freight_mode, fee:order.shipping_address.manual_freight_jpy || "" };
+        mode:pickupSelected() ? "customer_pickup" : order.shipping_address.freight_mode, fee:order.shipping_address.manual_freight_jpy || "" };
     }
     function remaining(i) {
       return order.items[i].quantity - parts.reduce(function (sum, p) { return sum + Number(p.qty[i]); },0);
@@ -1198,9 +1226,9 @@ function orderDialog(title) {
     function render() {
       var p = parts[index];
       body.innerHTML = "<div class='op-switch'><button data-step='-1'>前</button><b>"+(index+1)+" / "+parts.length+"口</b><button data-step='1'>次</button></div>" +
-        (approved ? "<p>発送 "+e(p.ships || "最短")+" ／ お届け "+e(p.delivery || "指定なし")+"</p><strong>送料 "+yen(p.quote.shipping_fee_jpy)+" ／ 税込 "+yen(p.quote.total_jpy)+"</strong>" :
+        (approved ? "<p>"+(p.mode === "customer_pickup" ? "当社引取・発送伝票不要" : "発送 "+e(p.ships || "最短")+" ／ お届け "+e(p.delivery || "指定なし"))+"</p><strong>送料 "+yen(p.quote.shipping_fee_jpy)+" ／ 税込 "+yen(p.quote.total_jpy)+"</strong>" :
         "<div class='op-fields'><label>発送予定日<input type='date' name='ships'></label><label>お届け希望日<input type='date' name='delivery'></label>" +
-        "<label>送料（この口）<select name='mode'><option value='auto'>自動計算</option><option value='manual'>手入力</option><option value='free'>送料無料</option></select></label><label>税別金額<input type='number' min='1' max='9999999' name='fee'></label></div>") +
+        "<label>送料（この口）<select name='mode'><option value='auto'>自動計算</option><option value='manual'>手入力</option><option value='free'>送料無料</option><option value='customer_pickup'>当社引取</option></select></label><label>税別金額<input type='number' min='1' max='9999999' name='fee'></label></div>") +
         "<div class='op-items'>" + order.items.map(function (item,i) {
           if (approved && !Number(p.qty[i])) return "";
           var product = state.cart[i];
@@ -1235,7 +1263,11 @@ function orderDialog(title) {
         });
         if (!meta.item_print_options.length) delete meta.item_print_options;
       }
-      address.freight_mode = p.mode; delete address.manual_freight_jpy;
+      address.freight_mode = p.mode === "customer_pickup" ? "free" : p.mode;
+      if (p.mode === "customer_pickup") {
+        address.staff_intake = Object.assign({}, meta, { customer_pickup:true });
+      } else if (meta) delete meta.customer_pickup;
+      delete address.manual_freight_jpy;
       if (p.mode === "manual") {
         if (!/^[1-9][0-9]{0,6}$/.test(p.fee)) throw new Error("送料を入力してください。0円の場合は送料無料を選択します。");
         address.manual_freight_jpy = Number(p.fee);
@@ -1271,7 +1303,7 @@ function orderDialog(title) {
             if (!quote?.valid || !quote.preview_token || !Number.isSafeInteger(quote.total_jpy)) throw new Error("見積を確認できません。");
             verifyFreight(sub,quote,true);
             p.quote = quote;
-            plan.push({token:quote.preview_token, total:quote.total_jpy, ships:p.ships, delivery:p.delivery, time:order.delivery_time, note:order.note});
+            plan.push({token:quote.preview_token, total:quote.total_jpy, ships:p.ships, delivery:p.mode === "customer_pickup" ? "" : p.delivery, time:p.mode === "customer_pickup" ? "" : order.delivery_time, note:order.note});
           }
           approved = plan; index = 0;
         } else if (b.hasAttribute("data-save") && approved) {
@@ -1309,7 +1341,7 @@ function orderDialog(title) {
     try {
       if (!recycle) {
         if (!await updateStandardDelivery()) throw new Error(document.getElementById("recycle-delivery-quote")?.textContent || "お届け先と運送便を確認してください。");
-        order.requested_delivery_date = field("delivery-date") || null; order.delivery_time = field("delivery-time");
+        if (!pickupSelected()) { order.requested_delivery_date = field("delivery-date") || null; order.delivery_time = field("delivery-time"); }
       }
       quote = recycle ? await rpc("preview", order) : await internalOrderRpc("preview_internal_customer_order", params);
       if (epoch !== state.epoch || !ownerCurrent()) return;
@@ -1329,6 +1361,10 @@ function orderDialog(title) {
     var packingSummary = order.shipping_address.staff_intake?.packed_together
       ? "\n同梱セット " + quantityInCart() + "点 ／ 発送用送り状1枚" : "";
     var confirmation = label + " ／ " + customer + "\n合計 " + yen(quote.total_jpy) + (recycle ? "" : verifyFreight(order, quote)) + coreChargeSummary + packingSummary;
+    if (order.shipping_address.staff_intake?.customer_pickup) {
+      if (quote.shipping_fee_jpy !== 0) throw new Error("当社引取の送料を確認できません。");
+      confirmation += "\n当社引取・送料0円・発送伝票不要";
+    }
     var printChanges = printSummary(order.shipping_address.staff_intake?.print_options);
     if (printChanges) confirmation += "\n印刷指定　" + printChanges;
     state.cart.forEach(function (p, i) {
@@ -1413,7 +1449,7 @@ async function openOrderAdjustments(order) {
     function show() {
       var row = siblings[page], eligible = ["shipped","completed"].includes(order.status);
       body.innerHTML = row ? pager((page+1)+" / "+siblings.length+"口　"+row.number) +
-        "<p>発送予定 "+e(row.ships)+"　送料 "+yen(row.fee)+"</p><p>送り状 "+e(row.tracking || "未登録")+"　税込 "+yen(row.total)+"</p>" :
+        "<p>発送予定 "+e(row.ships)+"　送料 "+yen(row.fee)+"</p><p>送り状 "+e(row.customer_pickup ? "当社引取・不要" : row.tracking || "未登録")+"　税込 "+yen(row.total)+"</p>" :
         "<p>受注 "+e(order.order_number)+" ／ 単独発送</p>";
       footer.innerHTML = (row && String(row.id)!==String(order.id) ? action("open","この受注を開く") : "") +
         (eligible ? action("return","返品・赤伝") : "");
@@ -1527,7 +1563,7 @@ async function openOrderAdjustments(order) {
       r?.external_order_number ? "Recycle+注文番号 " + e(r.external_order_number) : "",
       info?.karte_number ? "カルテNo. " + e(info.karte_number) : "",
       karte.length === 1 && karte[0].karte_number !== info?.karte_number ? "カルテ番号 " + e(karte[0].karte_number) : "",
-      info?.packed_together ? "<strong>同梱セット（1箱・発送用送り状1枚）</strong>" : ""
+      !order.customer_pickup && info?.packed_together ? "<strong>同梱セット（1箱・発送用送り状1枚）</strong>" : ""
     ].filter(Boolean);
     section.innerHTML = (references.length ? "<p>" + references.join(" ／ ") + "</p>" : "") +
       (karte.length > 1 ? "<details><summary>カルテ番号・商品明細（" + karte.length + "件）</summary><ul>" + karte.map(function (item) {

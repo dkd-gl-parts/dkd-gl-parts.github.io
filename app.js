@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1492";
+var APP_VERSION       = "v1.1.1493";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -14782,6 +14782,7 @@ function customerOrderSavedShippingMethod(order, purpose) {
       service_name: order.return_service_name || ""
     };
   }
+  if (order.customer_pickup === true) return { carrier_name: "当社引取", service_name: "" };
   return order.outbound_shipping_method || order.shipping_method || {
     carrier_name: order.carrier_name || order.outbound_carrier_name || "",
     service_name: order.service_name || order.outbound_service_name || ""
@@ -14796,6 +14797,88 @@ function customerOrderShippingMethodLabel(method, fallback) {
   return [method.carrier_name, method.service_name].filter(Boolean).join(" / ") || fallback || "-";
 }
 
+function customerPickupAction(order, fromDocuments) {
+  if (!order || typeof order.customer_pickup !== "boolean" || order.version == null ||
+      !["submitted", "accepted", "shipping_ready"].includes(order.status) || !canManageSalesOrders()) return "";
+  var label = order.customer_pickup ? "配送に戻す" : "当社引取";
+  var hint = "";
+  if (!order.customer_pickup) {
+    if (order.outbound_tracking_number || order.outbound_waybill?.tracking_number || order.b2_exports?.length) {
+      hint = "発送伝票発行済み";
+    } else if (order.recycle?.payment_status === "confirmed" && Number(order.shipping_fee_jpy) > 0) {
+      hint = "決済済み・送料あり";
+    }
+  }
+  var disabled = shippingDocumentSaving || salesOrderSaving || !!hint;
+  return "<button type='button' class='sales-order-pricing-open' data-customer-pickup='" +
+    (fromDocuments ? "documents" : "order") + "'" + (disabled ? " disabled" : "") +
+    ">" + (hint || label) + "</button>";
+}
+
+async function changeCustomerPickup(order, fromDocuments, button) {
+  var actor = currentUser && currentUser.id;
+  var pickup = !order.customer_pickup;
+  var message = fromDocuments ? setShippingDocumentMessage : setSalesOrderDetailMessage;
+  function selected() {
+    return actor && currentUser && currentUser.id === actor && canManageSalesOrders() &&
+      (fromDocuments ? shippingDocumentDetail === order && String(shippingDocumentSelectedId) === String(order.id)
+                     : salesOrderDetail === order && String(salesOrderSelectedId) === String(order.id));
+  }
+  if (button.disabled || !selected() || salesOrderSaving || shippingDocumentSaving || order.version == null) return;
+  var question = pickup
+    ? "当社引取に変更しますか？\n送料 " + customerOrderCurrency(order.shipping_fee_jpy) + " → 0円。消費税と合計を再計算します。\n商品発送の送り状・B2 CSVは不要です。商品照合と必要なコア返却は続けてください。"
+    : "配送に戻しますか？\n送料は0円のままです。発送前に送料・お届け先・発送方法を確認してください。";
+  if (!window.confirm("受注 " + order.order_number + "\n" + question)) return;
+  button.disabled = true;
+  if (fromDocuments) shippingDocumentSaving = true;
+  else salesOrderSaving = true;
+  var saved;
+  try {
+    var result = await sb.rpc("save_sales_order_outbound_waybill", {
+      target_order_id: order.id, target_expected_version: order.version,
+      target_handling_method: pickup ? "customer_pickup" : "resume_delivery",
+      target_carrier_code: null, target_tracking_number: null
+    });
+    if (!selected()) return;
+    if (result.error && /^[0-9A-Z]{5}$/.test(result.error.code || "")) {
+      message(result.error.message || "再読込して受注の状態を確認してください。", true);
+      return;
+    }
+    saved = Array.isArray(result.data) ? result.data[0] : result.data;
+    if (result.error || !saved || String(saved.id) !== String(order.id) || saved.customer_pickup !== pickup ||
+        saved.shipping_fee_jpy !== 0 || !(Number(saved.version) > Number(order.version))) throw new Error();
+  } catch (_) {
+    if (selected()) message("変更結果が不明です。再送せず、受注を再読込して受取方法を確認してください。", true);
+    return;
+  } finally {
+    if (fromDocuments) shippingDocumentSaving = false;
+    else salesOrderSaving = false;
+  }
+  var notice = (pickup ? "当社引取・発送伝票不要" : "配送に変更・送料を確認してください") +
+    "　送料 0円　請求合計 " + customerOrderCurrency(saved.total_jpy);
+  if (fromDocuments) {
+    ++shippingDocumentDetailSeq;
+    closeShippingDocumentSettings();
+    shippingDocumentDetail = Object.assign({}, order, saved);
+    shippingDocumentRows = shippingDocumentRows.map(function(row) {
+      return String(row.id) !== String(order.id) ? row : Object.assign({}, row, saved, {
+        outbound_waybill_method: pickup ? "customer_pickup" : "b2_cloud"
+      });
+    });
+    renderShippingDocumentList();
+    renderShippingDocumentDetail();
+  } else {
+    ++salesOrderDetailSeq;
+    salesOrderDetail = Object.assign({}, order, saved);
+    salesOrderRows = salesOrderRows.map(function(row) {
+      return String(row.id) !== String(order.id) ? row : Object.assign({}, row, saved);
+    });
+    renderSalesOrderList();
+    renderSalesOrderDetail();
+  }
+  message(notice, false);
+}
+
 function salesOrderWaybillRecord(order, purpose) {
   order = order || {};
   var waybill = purpose === "core_return" ? order.return_waybill : order.outbound_waybill;
@@ -14806,6 +14889,7 @@ function salesOrderWaybillRecord(order, purpose) {
 }
 
 function salesOrderWaybillCarrierLabel(order, purpose) {
+  if (purpose === "outbound" && order?.customer_pickup === true) return "当社引取";
   var waybill = salesOrderWaybillRecord(order, purpose);
   var labels = {
     yamato_prepaid: "ヤマト運輸 / 宅急便 元払い",
@@ -14856,6 +14940,7 @@ function salesOrderCarrierTrackingLinkHtml(order, purpose, trackingNumber) {
 }
 
 function salesOrderWaybillDetailLabel(order, purpose) {
+  if (purpose === "outbound" && order?.customer_pickup === true) return "発送伝票不要";
   order = order || {};
   if (purpose === "core_return" && !order.core_return_required) return "返却用伝票なし";
   var waybill = salesOrderWaybillRecord(order, purpose);
@@ -14908,6 +14993,7 @@ function salesOrderCoreReturnSummary(order) {
 }
 
 function salesOrderDeliveryPreferenceLabel(order) {
+  if (order?.customer_pickup === true) return "対象外";
   order = order || {};
   var date = String(order.requested_delivery_date || "").trim();
   var time = String(order.delivery_time_label || "").trim();
@@ -14946,7 +15032,7 @@ function shippingDocumentComparableName(value) {
 function shippingDocumentDestinationContext(order) {
   order = order || {};
   var address = order.shipping_address && typeof order.shipping_address === "object" ? order.shipping_address : {};
-  var officePickup = address.destination_type === "yamato_office";
+  var officePickup = !order.customer_pickup && address.destination_type === "yamato_office";
   var customerName = shippingDocumentComparableName(order.customer_name);
   var destinationCompany = shippingDocumentComparableName(address.company_name);
   var direct = !officePickup && !!customerName && !!destinationCompany && customerName !== destinationCompany;
@@ -14958,9 +15044,9 @@ function shippingDocumentDestinationContext(order) {
   var officeName = String(address.yamato_office_name || "営業所").trim() || "営業所";
   var officeCode = String(address.yamato_office_code || "").trim();
   return {
-    type: officePickup ? "office" : direct ? "direct" : "standard",
-    badge: officePickup ? t("shipping_document_office_badge") : direct ? t("shipping_document_direct_badge") : t("shipping_document_standard_badge"),
-    label: officePickup ? t("shipping_document_office_destination") : direct ? t("shipping_document_direct_destination") : t("shipping_document_destination"),
+    type: order.customer_pickup ? "standard" : officePickup ? "office" : direct ? "direct" : "standard",
+    badge: order.customer_pickup ? "発送なし" : officePickup ? t("shipping_document_office_badge") : direct ? t("shipping_document_direct_badge") : t("shipping_document_standard_badge"),
+    label: order.customer_pickup ? "当社引取・受取人" : officePickup ? t("shipping_document_office_destination") : direct ? t("shipping_document_direct_destination") : t("shipping_document_destination"),
     recipient: officePickup ? officeName : recipient,
     recipientDetail: officePickup ? t("shipping_document_recipient") + "　" + recipient + (officeCode ? " / " + t("shipping_document_office_code") + " " + officeCode : "") : "",
     postalAddress: "〒" + String(address.postal_code || "-") + (street ? "　" + street : ""),
@@ -14979,7 +15065,7 @@ function shippingDocumentDeliveryHtml(order) {
     "<span>" + esc(destination.postalAddress) + "</span><span>" + esc(destination.phone) + "</span></div>" +
     "<dl class='shipping-document-delivery-facts'><div class='shipping-document-outbound-service'><dt>" + esc(t("shipping_document_outbound_service")) + "</dt><dd>" + esc(salesOrderWaybillCarrierLabel(order, "outbound")) + "</dd></div>" +
     "<div><dt>" + esc(t("shipping_document_delivery_preference")) + "</dt><dd>" + esc(salesOrderDeliveryPreferenceLabel(order)) + "</dd></div>" +
-    "<div><dt>" + esc(t("customer_order_waybill_number")) + "</dt><dd>" + esc(trackingNumber ? shippingDocumentWaybillNumberFormat(trackingNumber) : "未登録") + "</dd></div></dl></div></section>";
+    "<div><dt>" + esc(t("customer_order_waybill_number")) + "</dt><dd>" + esc(order.customer_pickup ? "不要" : trackingNumber ? shippingDocumentWaybillNumberFormat(trackingNumber) : "未登録") + "</dd></div></dl></div></section>";
 }
 
 function updateCustomerOrderCoreReturnServiceVisibility() {
@@ -16627,7 +16713,7 @@ function renderCustomerOrderHistory() {
     var coreReturnService = !orderCancelled && order.core_return_required
       ? customerOrderShippingMethodLabel(customerOrderSavedShippingMethod(order, "core_return"), "未登録")
       : "-";
-    var outboundTracking = orderCancelled ? "-" : (customerOrderTrackingNumberText(order.outbound_tracking_number) || t("customer_order_tracking_unissued"));
+    var outboundTracking = orderCancelled ? "-" : order.customer_pickup ? "不要" : (customerOrderTrackingNumberText(order.outbound_tracking_number) || t("customer_order_tracking_unissued"));
     var returnTracking = !orderCancelled && order.core_return_required
       ? (customerOrderTrackingNumberText(order.return_tracking_number) || t("customer_order_tracking_unissued"))
       : "-";
@@ -21094,6 +21180,7 @@ function shippingDocumentPendingCount(order) {
   var returnWaybill = order && order.return_waybill && typeof order.return_waybill === "object" ? order.return_waybill : {};
   var outboundMethod = order && (order.outbound_waybill_method || outboundWaybill.handling_method);
   var returnMethod = order && (order.return_waybill_method || returnWaybill.handling_method);
+  if (order && order.customer_pickup) outboundMethod = "customer_pickup";
   var requiredTypes = ["dispatch"];
   if (salesOrderWarrantyDocumentRequired(order)) requiredTypes.push("warranty");
   if (order && order.core_return_required) requiredTypes.push("core_return");
@@ -21258,7 +21345,7 @@ function shippingDocumentSelectedTypes() {
 
 function shippingDocumentHandwrittenTaskReady(order, documentType) {
   if (!order || !order.dispatch_id) return false;
-  if (documentType === "outbound_waybill") return true;
+  if (documentType === "outbound_waybill") return !order.customer_pickup;
   return !!order.core_return_required;
 }
 
@@ -21781,6 +21868,11 @@ function shippingDocumentDefaultStateHtml() {
 }
 
 function shippingDocumentOutboundWaybillHtml(order) {
+  var pickupButton = typeof order.customer_pickup === "boolean" ? customerPickupAction(order, true) : "";
+  if (order.customer_pickup) {
+    return "<section class='shipping-document-waybill-card'><div class='shipping-document-section-head'><h3>当社引取</h3>" + pickupButton +
+      "</div><p>送料0円。商品発送の送り状・B2 CSVは不要です。コア返却が必要な場合は返送方法を別に設定します。</p></section>";
+  }
   var waybill = order.outbound_waybill && typeof order.outbound_waybill === "object" ? order.outbound_waybill : {};
   var method = waybill.handling_method || "b2_cloud";
   var carrier = waybill.carrier_code || "yamato_prepaid";
@@ -21793,6 +21885,7 @@ function shippingDocumentOutboundWaybillHtml(order) {
     : "複写伝票は［送り状番号の登録へ］で用紙の番号を登録してから、手書きまたは印刷に進みます。";
   return "<div class='shipping-document-waybill-card' id='shipping-document-outbound-waybill-section'><div class='shipping-document-section-head'><div><h3>商品発送送り状</h3><p>B2または運送会社別の元払い複写伝票を注文単位で選択します。</p></div><span class='shipping-document-ready-state " + (order.outbound_tracking_number ? "ready" : "pending") + "'>" + esc(order.outbound_tracking_number ? "番号登録済み" : modeLabel) + "</span></div>" +
     "<div class='shipping-document-carrier-context' id='shipping-document-outbound-carrier-brand'>" + shippingCarrierBrandHtml(carrier, false) + "</div>" +
+    pickupButton +
     "<div class='shipping-document-waybill-form'><label><span>運送会社</span><select id='shipping-document-outbound-carrier'><option value='yamato_prepaid'" + (carrier === "yamato_prepaid" ? " selected" : "") + ">ヤマト宅急便　元払い</option><option value='sagawa_prepaid'" + (carrier === "sagawa_prepaid" ? " selected" : "") + ">佐川急便　元払い</option></select></label>" +
     "<label><span>作成方法</span><select id='shipping-document-outbound-method'><option value='b2_cloud'" + (method === "b2_cloud" ? " selected" : "") + ">B2クラウド</option><option value='handwritten'" + (method === "handwritten" ? " selected" : "") + ">手書き運用</option><option value='dot_matrix'" + (method === "dot_matrix" ? " selected" : "") + ">ドットプリンタ</option></select></label>" +
     "<button type='button' id='shipping-document-outbound-save'" + (shippingDocumentSaving || !dispatch ? " disabled" : "") + ">設定を保存</button></div>" +
@@ -21896,7 +21989,9 @@ function shippingDocumentShipmentDocumentsHtml(order) {
       returnState.note = [returnState.note, trackingNote].filter(Boolean).join(" · ");
     }
   }
-  var reason = !dispatch && canIssueDispatch ? t("sales_order_internal_print_timing")
+  var reason = order.customer_pickup
+    ? (order.status === "shipped" || order.status === "completed" ? "当社引取で出荷確定済みです。" : "当社引取。商品照合後に出荷を確定してください。")
+    : !dispatch && canIssueDispatch ? t("sales_order_internal_print_timing")
     : !dispatch ? "出荷指示書が未発行です。"
     : dispatch.status !== "shipped" ? (documentsPrinted
       ? "帳票の印刷は完了しています。次は商品と製造シリアルを照合してください。"
@@ -21911,7 +22006,11 @@ function shippingDocumentShipmentDocumentsHtml(order) {
       temporary: shippingDocumentHasTemporaryOutput(order, "dispatch") ? "今回のみ: " + shippingDocumentOutputModeLabel(shippingDocumentTemporaryOutputMode(order, "dispatch")) : "",
       actions: shippingDocumentManualOutputActions(order, "dispatch", canIssueDispatch)
     },
-    {
+    order.customer_pickup ? {
+      key: "outbound_waybill", name: "商品発送送り状", standard: "当社引取", detail: "送料無料",
+      state: { label: "発送伝票不要", tone: "success" }, ready: true,
+      actions: "<button type='button' data-shipping-document-open-settings='outbound'>発送方法設定</button>"
+    } : {
       key: "outbound_waybill", name: "商品発送送り状", standard: outboundModeLabel, detail: outboundCarrierLabel,
       carrierCode: outboundWaybill.carrier_code || "yamato_prepaid",
       numberAction: outboundMethod !== "b2_cloud" && dispatch && !outboundPrintBusy ? "outbound" : "",
@@ -22522,7 +22621,7 @@ function renderShippingDocumentSettingsOverlay() {
   if (!order) return;
   if (mode === "outbound") {
     title.textContent = "商品発送送り状の設定";
-    description.textContent = "" + (order.order_number || ("注文 " + order.id)) + " / 運送会社と作成方法を選びます。";
+    description.textContent = (order.order_number || ("注文 " + order.id)) + (order.customer_pickup ? " / 当社引取" : " / 運送会社と作成方法、または当社引取を選びます。");
     content.innerHTML = shippingDocumentOutboundWaybillHtml(order);
   } else if (mode === "return_print") {
     title.textContent = t(order.status === "shipped" ? "shipping_sheet_reissue_title" : "shipping_sheet_title");
@@ -22662,6 +22761,10 @@ function bindShippingDocumentSettingsActions() {
   if (form) bindShippingDocumentReturnSheet(form, shippingDocumentDetail);
   var saveWaybill = document.getElementById("shipping-document-return-save");
   if (saveWaybill) saveWaybill.addEventListener("click", function() { saveShippingDocumentReturnWaybill(); });
+  var pickupButton = document.querySelector("[data-customer-pickup='documents']");
+  if (pickupButton) pickupButton.addEventListener("click", function() {
+    changeCustomerPickup(shippingDocumentDetail, true, pickupButton);
+  });
   var saveOutbound = document.getElementById("shipping-document-outbound-save");
   if (saveOutbound) saveOutbound.addEventListener("click", function() { saveShippingDocumentOutboundWaybill(); });
   var outboundMethod = document.getElementById("shipping-document-outbound-method");
@@ -22909,6 +23012,7 @@ async function openShippingDocumentOrderInSalesOrderMgmt() {
 }
 
 function shippingDocumentCanIssueB2(order) {
+  if (order?.customer_pickup) return false;
   var waybill = order && order.outbound_waybill && typeof order.outbound_waybill === "object" ? order.outbound_waybill : {};
   return !!order && ["accepted", "shipping_ready", "shipped"].indexOf(order.status) >= 0 && (waybill.handling_method || "b2_cloud") === "b2_cloud";
 }
@@ -24185,6 +24289,9 @@ function salesOrderPrintJobsHtml(order) {
 function salesOrderWaybillProgress(order, purpose) {
   order = order || {};
   var coreReturn = purpose === "core_return";
+  if (!coreReturn && order.customer_pickup) {
+    return { purpose: "outbound", label: "発送用送り状", carrier: "当社引取", method: "発送伝票不要", trackingNumber: "", status: "不要", tone: "success" };
+  }
   if (coreReturn && !order.core_return_required) {
     return { purpose: "core_return", label: "返却用送り状", carrier: "-", method: "-", trackingNumber: "", status: "不要", tone: "neutral" };
   }
@@ -24252,10 +24359,10 @@ function salesOrderWaybillProgressHtml(order) {
       var trackingActions = hasTrackingNumber
         ? "<button type='button' id='sales-order-edit-tracking' aria-controls='sales-order-outbound-tracking sales-order-shipped-on'>" + esc(t("purchase_link_change")) + "</button><button type='button' id='sales-order-save-tracking' hidden>" + esc(t("product_kind_stock_save_all")) + "</button><button type='button' class='secondary' id='sales-order-cancel-tracking' hidden>" + esc(t("component_cancel")) + "</button>"
         : "<button type='button' id='sales-order-save-tracking'>送り状番号を登録</button>";
-      var editor = outbound
+      var editor = outbound && !order.customer_pickup
         ? "<div class='sales-order-waybill-progress-editor'>" + (description ? "<p>" + esc(description) + "</p>" : "") + "<div class='sales-order-tracking-grid outbound-only'><label><span>" + esc(numberLabel) + "</span><input id='sales-order-outbound-tracking' type='text' inputmode='numeric' maxlength='12' value='" + esc(row.trackingNumber) + "'" + trackingLockAttributes + "></label><label><span>" + esc(scheduleLabel) + "</span><input id='sales-order-shipped-on' type='date' value='" + esc(order.shipped_on || new Date().toISOString().slice(0, 10)) + "'" + shippingDateLockAttributes + "></label><div class='sales-order-tracking-actions'>" + trackingActions + "</div></div></div>"
         : row.status === "不要" ? "" : "<p class='sales-order-waybill-progress-note'>番号の登録・変更は「出荷帳票発行」で行います。</p>";
-      return "<article class='sales-order-waybill-progress-card" + (outbound ? " has-editor" : "") + "' data-waybill-purpose='" + esc(row.purpose) + "'>" +
+      return "<article class='sales-order-waybill-progress-card" + (outbound && !order.customer_pickup ? " has-editor" : "") + "' data-waybill-purpose='" + esc(row.purpose) + "'>" +
         "<div class='sales-order-waybill-progress-card-head'><strong>" + esc(row.label) + "</strong><span class='sales-order-waybill-progress-status " + esc(row.tone) + "'>" + esc(row.status) + "</span></div>" +
         "<dl><div><dt>運送会社</dt><dd>" + esc(row.carrier) + "</dd></div>" + methodDetail + trackingDetail + "</dl>" + editor +
         (trackingLink ? "<div class='sales-order-carrier-tracking-row'>" + trackingLink + "</div>" : "") +
@@ -24301,7 +24408,7 @@ function salesOrderDispatchHtml(order) {
     return total + (parseInt(item.quantity, 10) || 0);
   }, 0);
   var assignedQuantity = dispatch ? salesOrderDispatchAssignedQuantity(dispatch) : 0;
-  var shipmentDocumentsReady = !!(dispatch && dispatch.status === "shipped" && order && order.outbound_tracking_number);
+  var shipmentDocumentsReady = !!(dispatch && dispatch.status === "shipped" && order && (order.outbound_tracking_number || order.customer_pickup));
   var controls = "";
   if (canIssue) controls += "<button type='button' class='sales-order-dispatch-primary' id='sales-order-issue-dispatch'>出荷指示書を発行</button>";
   if (dispatch) {
@@ -24585,6 +24692,9 @@ function renderSalesOrderDetail() {
   var orderAdjustments = Array.isArray(order.order_adjustments) ? order.order_adjustments : [];
   var pricingButton = typeof salesOrderCanRevise === "function" && salesOrderCanRevise(order)
     ? "<button type='button' class='sales-order-pricing-open' id='sales-order-revision-open'>受注修正</button>" : "";
+  if (typeof order.customer_pickup === "boolean") {
+    pricingButton = "<div class='sales-order-receipt-actions'>" + customerPickupAction(order, false) + pricingButton + "</div>";
+  }
   var nextActions = actions
     ? "<div class='sales-order-detail-next-actions'><span>次の操作</span><div>" + actions + "</div></div>"
     : "";
@@ -24605,7 +24715,7 @@ function renderSalesOrderDetail() {
     "<div class='sales-order-detail-panels'>" +
       "<section class='sales-order-detail-panel sales-order-detail-overview' id='sales-order-detail-panel-overview' role='tabpanel' aria-labelledby='sales-order-detail-tab-overview' data-sales-order-detail-panel='overview'><div class='sales-order-detail-overview-grid'>" +
         "<section class='sales-order-detail-section sales-order-billing' id='sales-order-detail-products'><div class='sales-order-section-heading'><div><h3>請求明細</h3></div>" + pricingButton + "</div>" + salesOrderBillingDetailsHtml(order, orderAdjustments, orderDiscount) + "</section>" +
-        "<section class='sales-order-detail-section sales-order-address' id='sales-order-detail-delivery'><div class='sales-order-section-heading'><div><h3>お届け先・運送便</h3></div></div>" + salesOrderDestinationHtml(address) + "<dl>" + deliveryFacts + "</dl>" + salesOrderShippingScheduleHtml(order) + customerOrderVehicleInformationHtml(order.vehicle_information, "sales-order-vehicle-information") + "</section>" +
+        "<section class='sales-order-detail-section sales-order-address' id='sales-order-detail-delivery'><div class='sales-order-section-heading'><div><h3>" + (order.customer_pickup ? "当社引取・ご連絡先" : "お届け先・運送便") + "</h3></div></div>" + salesOrderDestinationHtml(address) + "<dl>" + deliveryFacts + "</dl>" + salesOrderShippingScheduleHtml(order) + customerOrderVehicleInformationHtml(order.vehicle_information, "sales-order-vehicle-information") + "</section>" +
       "</div></section>" +
       "<div class='sales-order-detail-panel' id='sales-order-detail-panel-fulfillment' role='tabpanel' aria-labelledby='sales-order-detail-tab-fulfillment' data-sales-order-detail-panel='fulfillment' hidden>" + salesOrderDispatchHtml(order) + "</div>" +
       "<div class='sales-order-detail-panel' id='sales-order-detail-panel-accounting' role='tabpanel' aria-labelledby='sales-order-detail-tab-accounting' data-sales-order-detail-panel='accounting' hidden>" + salesOrderAccountingPanelHtml(order, accountingOrderActions) + "</div>" +
@@ -24642,6 +24752,10 @@ function renderSalesOrderDetail() {
   var trackingButton = document.getElementById("sales-order-save-tracking");
   var trackingEditButton = document.getElementById("sales-order-edit-tracking");
   var trackingCancelButton = document.getElementById("sales-order-cancel-tracking");
+  var pickupButton = host.querySelector("[data-customer-pickup='order']");
+  if (pickupButton) pickupButton.addEventListener("click", function() {
+    changeCustomerPickup(order, false, pickupButton);
+  });
   var revisionButton = document.getElementById("sales-order-revision-open");
   var shippingDateButton = document.getElementById("sales-order-save-shipping-date");
   var accountingButton = host.querySelector("[data-sales-order-accounting-open]");
@@ -24720,7 +24834,7 @@ async function requeueSalesOrderPrintJobs() {
   if (!canManageSalesOrders() || salesOrderSaving || !salesOrderDetail || !salesOrderDispatch(salesOrderDetail)) return;
   salesOrderSaving = true;
   var dispatch = salesOrderDispatch(salesOrderDetail);
-  var documentLabel = dispatch && dispatch.status === "shipped" && salesOrderDetail.outbound_tracking_number ? "出荷同梱帳票" : "出荷指示書";
+  var documentLabel = dispatch && dispatch.status === "shipped" && (salesOrderDetail.outbound_tracking_number || salesOrderDetail.customer_pickup) ? "出荷同梱帳票" : "出荷指示書";
   setSalesOrderDetailMessage(documentLabel + "を印刷端末へ送信しています。", false);
   var orderId = salesOrderDetail.id;
   var result = await sb.rpc("requeue_customer_order_print_jobs", { target_order_id: orderId });
@@ -24810,7 +24924,7 @@ function salesOrderDispatchDocumentSet(order) {
   if (order.print_options?.return_waybill === false) returnCount = 0;
   var returned = returnCount > 0 ? customerOrderShippingMethodLabel(customerOrderSavedShippingMethod(order, "core_return"), "未登録") : "";
   return [
-    { name: "商品発送送り状", detail: outbound + " / 受注1件", required: true },
+    { name: "商品発送送り状", detail: order.customer_pickup ? "当社引取・不要" : outbound + " / 受注1件", required: !order.customer_pickup },
     { name: "製品保証書", detail: warrantyCount > 0 ? warrantyCount + "枚" : "不要", required: warrantyCount > 0 },
     { name: "コア返却シート", detail: sheetCount > 0 ? sheetCount + "枚" : "不要", required: sheetCount > 0 },
     { name: "コア返却用複写伝票", detail: returnCount > 0 ? returnCount + "枚 / " + returned : "不要", required: returnCount > 0 }
@@ -24845,7 +24959,7 @@ function buildSalesOrderDispatchPage(order, pageItems, pageIndex, pageCount, bar
     "<header class='dispatch-header'><div><span>D-CATS / GLTEK</span><h1>出荷指示書</h1></div><div class='dispatch-code'><strong>" + esc(dispatch.dispatch_number || "-") + "</strong><img src='" + esc(barcodeDataUrl) + "' alt='" + esc(dispatch.dispatch_number || "") + "'><small>出荷指示番号バーコード</small></div><span class='dispatch-page-number'>ページ " + esc(String(pageIndex + 1)) + " / " + esc(String(pageCount)) + "</span></header>" +
     "<section class='dispatch-meta'><dl><div><dt>注文番号</dt><dd>" + esc(order.order_number || "-") + "</dd><dt>得意先</dt><dd>" + esc(order.customer_name || "-") + "</dd><dt>発行日</dt><dd>" + esc(customerOrderDateTimeText(dispatch.issued_at)) + "</dd></div><div class='shipment-document-destination " + esc(destination.type) + "'><dt>" + esc(destination.label) + " <span>" + esc(destination.badge) + "</span></dt><dd><strong>" + esc(destination.recipient) + "</strong>" + (destination.recipientDetail ? "<small>" + esc(destination.recipientDetail) + "</small>" : "") + "<small>" + esc(destination.postalAddress) + "</small><small>TEL " + esc(destination.phone) + "</small></dd></div></dl></section>" +
     "<table class='dispatch-items'><thead><tr><th>No.</th><th>GLTEK品番 / 参照品番</th><th>区分</th><th>数量</th><th>コア返却</th><th>製造シリアル・照合</th></tr></thead><tbody>" + itemRows + "</tbody></table>" +
-    "<section class='dispatch-shipping'><div><span>商品発送時の運送便</span><strong>" + esc(outbound) + "</strong><small>送り状: " + esc(order.outbound_tracking_number || "未登録") + "</small></div><div><span>コア返却時の運送便</span><strong>" + esc(returned) + "</strong><small>返送用: " + esc(order.core_return_required ? (order.return_tracking_number || "未登録") : "不要") + "</small></div></section>" +
+    "<section class='dispatch-shipping'><div><span>商品発送時の運送便</span><strong>" + esc(outbound) + "</strong><small>送り状: " + esc(order.customer_pickup ? "不要" : order.outbound_tracking_number || "未登録") + "</small></div><div><span>コア返却時の運送便</span><strong>" + esc(returned) + "</strong><small>返送用: " + esc(order.core_return_required ? (order.return_tracking_number || "未登録") : "不要") + "</small></div></section>" +
     "<p class='dispatch-note'>" + esc(note) + "</p><footer class='dispatch-signoff'><span>梱包担当</span><i></i><span>照合担当</span><i></i><span>出荷確定</span><i></i></footer>" + documentSet + "</main>";
 }
 
@@ -41744,7 +41858,7 @@ function finishedShipmentSaveDisabled(active, dispatchStatus, saving, pickingBlo
 function finishedShipmentTrackingState(order) {
   order = order || {};
   return {
-    outboundReady: !!String(order.outbound_tracking_number || "").trim(),
+    outboundReady: order.customer_pickup === true || !!String(order.outbound_tracking_number || "").trim(),
     returnReady: !order.core_return_required || !!String(order.return_tracking_number || "").trim()
   };
 }
@@ -42190,7 +42304,7 @@ function renderFinishedShipmentOrderContext() {
   host.innerHTML = "<div class='finished-shipment-order-head'><div><strong>" + esc(dispatch.dispatch_number) + "</strong><span>" + esc((order.order_number || ("注文 " + order.id)) + " / " + (order.customer_name || "-")) + "</span></div><em>" + esc(salesOrderDispatchStatusLabel(dispatch.status)) + "</em></div>" +
     "<dl class='finished-shipment-order-grid'>" +
       "<div><dt>商品発送便</dt><dd>" + esc([outbound.carrier_name, outbound.service_name].filter(Boolean).join(" / ") || "-") + "</dd></div>" +
-      "<div><dt>商品発送送り状</dt><dd>" + esc(order.outbound_tracking_number || outbound.tracking_number || "未登録") + "</dd></div>" +
+      "<div><dt>商品発送送り状</dt><dd>" + esc(order.customer_pickup ? "当社引取・不要" : order.outbound_tracking_number || outbound.tracking_number || "未登録") + "</dd></div>" +
       "<div><dt>返送用送り状</dt><dd>" + esc(order.core_return_required ? (order.return_tracking_number || "未登録") : "不要") + "</dd></div>" +
     "</dl>" +
     "<div class='finished-shipment-order-items'>" + (itemRows || "<p class='finished-shipment-order-note'>シリアル管理対象のリビルト品はありません。</p>") + "</div>" +
@@ -43171,10 +43285,10 @@ async function saveFinishedProductShipment() {
   if (!order || !dispatch) { setFinishedShipmentSaveMessage(t("finished_shipping_order_link_wait"), true); return; }
   if (finishedShipmentPickingBlocked) { setFinishedShipmentSaveMessage(t("finished_shipping_picking_blocked"), true); return; }
   if (dispatch.status !== "ready") { setFinishedShipmentSaveMessage(t("finished_shipping_serial_required"), true); return; }
-  if (!String(order.outbound_tracking_number || "").trim()) { setFinishedShipmentSaveMessage(t("finished_shipping_tracking_required"), true); return; }
+  if (!finishedShipmentTrackingState(order).outboundReady) { setFinishedShipmentSaveMessage(t("finished_shipping_tracking_required"), true); return; }
   if (order.core_return_required && !String(order.return_tracking_number || "").trim()) { setFinishedShipmentSaveMessage(t("finished_shipping_return_tracking_required"), true); return; }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(shippedOn)) { setFinishedShipmentSaveMessage(t("finished_shipping_date_required"), true); return; }
-  if (!window.confirm(t("finished_shipping_confirm"))) return;
+  if (!window.confirm((order.customer_pickup ? "当社引取・発送伝票不要\n" : "") + t("finished_shipping_confirm"))) return;
 
   finishedShipmentSaving = true;
   updateFinishedShipmentSaveButtonState();
