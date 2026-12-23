@@ -62,3 +62,24 @@ if (!/core-return-mgmt-reload"\)\.addEventListener\("click"/.test(app)) {
 }
 
 console.log("Core-return management frontend verification passed.");
+
+const vm = require("node:vm");
+const assert = require("node:assert/strict");
+const dates = app.slice(app.indexOf("var coreReturnDayFormat"), app.indexOf("function resetCoreReturnPage"));
+const filter = vm.runInNewContext(dates + "\ncoreReturnByDate");
+const fixtures = [
+  {id:1, ordered_at:"2026-12-01T14:59:59Z", return_due_on:"2026-12-31"},
+  {id:2, ordered_at:"2026-12-01T15:00:00Z", return_due_on:"2026-12-30"},
+  {id:3, ordered_at:"2026-12-01T15:00:00Z", return_due_on:null},
+  {id:4, ordered_at:null, return_due_on:"2027-01-01"}
+];
+function ids(type, start, end) {
+  return filter(fixtures, type, start, end).map(row => row.id);
+}
+assert.deepEqual(ids("order","",""), [3,2,1,4]);
+assert.deepEqual(ids("order","2026-12-02","2026-12-02"), [3,2]);
+assert.deepEqual(ids("order","","2026-12-01"), [1]);
+assert.deepEqual(ids("due","2026-12-31",""), [1,4]);
+assert.deepEqual(ids("due","","2026-12-31"), [2,1]);
+assert.deepEqual(ids("due","2027-01-02",""), []);
+assert.deepEqual(fixtures.map(row => row.id), [1,2,3,4]);

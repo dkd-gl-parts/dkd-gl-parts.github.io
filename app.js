@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1499";
+var APP_VERSION       = "v1.1.1500";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -20746,6 +20746,50 @@ async function enterClaimCaseMgmt(options) {
   });
   await claimCaseWorkspace.enter(options || {});
 }
+var coreReturnPageStart = 0;
+var coreReturnPageEnd = 0;
+var coreReturnPreviousPages = [];
+var coreReturnDayFormat = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" });
+
+function coreReturnOrderDay(row) {
+  var time = Date.parse(row.ordered_at);
+  return Number.isFinite(time) ? coreReturnDayFormat.format(time) : "";
+}
+
+function coreReturnByDate(rows, type, from, to) {
+  return rows.filter(function(row) {
+    var day = type === "due" ? row.return_due_on : coreReturnOrderDay(row);
+    return (!from || day >= from) && (!to || (day && day <= to));
+  }).sort(function(a, b) {
+    return (Date.parse(b.ordered_at) || 0) - (Date.parse(a.ordered_at) || 0) || b.id - a.id;
+  });
+}
+
+function resetCoreReturnPage() {
+  coreReturnPreviousPages = [];
+  coreReturnPageStart = 0;
+}
+
+function fitCoreReturnPage() {
+  var host = document.getElementById("core-return-mgmt-list");
+  if (!host || !host.clientHeight) return;
+  var rows = host.querySelectorAll("[data-core-return-unit]");
+  var end = coreReturnPageStart;
+  var height = 0;
+  rows.forEach(function(row, index) {
+    row.hidden = index !== end;
+    if (row.hidden) return;
+    height += row.getBoundingClientRect().height;
+    if (height > host.clientHeight && index > coreReturnPageStart) row.hidden = true;
+    else end++;
+  });
+  coreReturnPageEnd = end;
+  document.getElementById("core-return-prev").disabled = !coreReturnPreviousPages.length;
+  document.getElementById("core-return-next").disabled = end >= rows.length;
+  document.getElementById("core-return-mgmt-count").textContent = rows.length
+    ? (coreReturnPageStart + 1) + "–" + end + " / " + rows.length + "件" : "0件";
+}
+
 async function enterCoreReturnManagement() {
   if (!canManageSalesOrders()) {
     showPermissionDenied("open_core_return_management", "customer_order_core_return_units");
@@ -20756,6 +20800,8 @@ async function enterCoreReturnManagement() {
   coreReturnManagementSelectedId = null;
   coreReturnManagementDetail = null;
   coreReturnManagementSaving = false;
+  ++coreReturnManagementDetailSeq;
+  resetCoreReturnPage();
   showScreen("core-return-mgmt");
   updateAllHeaders();
   renderCoreReturnManagementList();
@@ -20765,7 +20811,16 @@ async function enterCoreReturnManagement() {
 
 async function refreshCoreReturnManagement(options) {
   options = options || {};
-  var seq = ++coreReturnManagementListSeq;
+  var from = document.getElementById("core-return-from");
+  var to = document.getElementById("core-return-to");
+  var type = document.getElementById("core-return-date-type").value;
+  if (!from.reportValidity() || !to.reportValidity()) return;
+  var start = from.value;
+  var finish = to.value;
+  if (start && finish && start > finish) {
+    coreReturnManagementSetMessage("終了日は開始日以降にしてください。", true);
+    return;
+  }
   var status = String((document.getElementById("core-return-mgmt-status") || {}).value || "awaiting_return");
   var search = String((document.getElementById("core-return-mgmt-search") || {}).value || "").trim();
   var claimReference = search.normalize("NFKC").toUpperCase().replace(/[-\s]/g, "");
@@ -20773,28 +20828,39 @@ async function refreshCoreReturnManagement(options) {
     await enterClaimCaseMgmt({search:claimReference,state:"all",openSingle:true});
     return;
   }
+  var seq = ++coreReturnManagementListSeq;
   var reload = document.getElementById("core-return-mgmt-reload");
   if (reload) reload.disabled = true;
   coreReturnManagementSetMessage("返却対象を読み込んでいます。", false);
   var result = await sb.rpc("list_core_return_management", {
     target_status: status,
     target_search: search || null,
-    target_limit: 200
+    target_limit: 500
   });
   if (seq !== coreReturnManagementListSeq) return;
   if (reload) reload.disabled = false;
+  resetCoreReturnPage();
   if (result.error) {
+    ++coreReturnManagementDetailSeq;
+    coreReturnManagementSelectedId = coreReturnManagementDetail = null;
+    renderCoreReturnManagementDetail();
     coreReturnManagementRows = [];
     renderCoreReturnManagementList();
     coreReturnManagementSetMessage(result.error.message || "返却対象を読み込めませんでした。", true);
     return;
   }
-  coreReturnManagementRows = Array.isArray(result.data && result.data.rows) ? result.data.rows : [];
+  var rows = Array.isArray(result.data && result.data.rows) ? result.data.rows : [];
+  coreReturnManagementRows = coreReturnByDate(rows, type, start, finish);
   renderCoreReturnManagementList();
-  coreReturnManagementSetMessage(coreReturnManagementRows.length + "件を表示しました。", false);
+  coreReturnManagementSetMessage(rows.length === 500 ? "取得上限500件内の結果です。状態・番号で絞ってください。" : "受注日時の新しい順", rows.length === 500);
   var selectedExists = coreReturnManagementRows.some(function(row) {
     return String(row.id) === String(coreReturnManagementSelectedId);
   });
+  if (!selectedExists && !options.keepSelection) {
+    ++coreReturnManagementDetailSeq;
+    coreReturnManagementSelectedId = coreReturnManagementDetail = null;
+    renderCoreReturnManagementDetail();
+  }
   if (!selectedExists && options.keepSelection !== true && search && coreReturnManagementRows.length === 1) {
     await loadCoreReturnManagementDetail(coreReturnManagementRows[0].id);
   }
@@ -20807,6 +20873,7 @@ function renderCoreReturnManagementList() {
   if (count) count.textContent = coreReturnManagementRows.length + "件";
   if (!coreReturnManagementRows.length) {
     host.innerHTML = "<div class='core-return-mgmt-list-empty'>条件に一致する返却対象はありません。</div>";
+    fitCoreReturnPage();
     return;
   }
   host.innerHTML = coreReturnManagementRows.map(function(row) {
@@ -20814,16 +20881,52 @@ function renderCoreReturnManagementList() {
     var stateClass = row.is_overdue ? "overdue" : String(row.status || "");
     return "<button type='button' class='core-return-mgmt-list-row " + esc(stateClass) + (selected ? " selected" : "") + "' data-core-return-unit='" + esc(row.id) + "'>" +
       "<span class='core-return-mgmt-list-top'><strong>" + esc(row.return_code_display || row.return_code || "-") + "</strong><em>" + esc(row.is_overdue ? "期限超過" : coreReturnManagementStatusLabel(row.status)) + "</em></span>" +
-      "<span class='core-return-mgmt-list-order'>受注 " + esc(row.order_number || "-") + " / " + esc(row.customer_name || "-") + "</span>" +
+      "<span class='core-return-mgmt-list-order'>受注 " + esc(coreReturnOrderDay(row)) + " ・ " + esc(row.order_number || "-") + " / " + esc(row.customer_name || "-") + "</span>" +
       "<span class='core-return-mgmt-list-part'>" + esc(coreReturnManagementPartLabel(row)) + "<small>" + esc([row.manufacturer, row.manufacturer_part_number].filter(Boolean).join(" / ") || "-") + "</small></span>" +
       "<span class='core-return-mgmt-list-bottom'><small>返却期限 " + esc(row.return_due_on || "未設定") + "</small><small>" + esc(row.returned_serial || row.return_tracking_number || "") + "</small></span>" +
       "</button>";
   }).join("");
+  fitCoreReturnPage();
   host.querySelectorAll("[data-core-return-unit]").forEach(function(button) {
     button.addEventListener("click", function() {
       loadCoreReturnManagementDetail(button.dataset.coreReturnUnit);
     });
   });
+}
+
+function setupCoreReturnPanels(host) {
+  var sections = Array.from(host.querySelectorAll(".core-return-mgmt-section, .core-return-mgmt-history"));
+  var facts = host.querySelector(".core-return-mgmt-facts");
+  var nav = document.createElement("div");
+  nav.className = "core-return-nav";
+  host.insertBefore(nav, facts);
+  var back = document.createElement("button");
+  back.type = "button";
+  back.textContent = "一覧へ";
+  back.className = "core-return-back";
+  back.onclick = function() {
+    document.getElementById("screen-core-return-mgmt").classList.remove("show-unit");
+    var selected = document.querySelector(".core-return-mgmt-list-row.selected");
+    if (selected) selected.focus();
+  };
+  nav.append(back);
+  var panels = [facts].concat(sections);
+  var buttons = panels.map(function(panel, index) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = index ? panel.querySelector("h3").textContent : "対象情報";
+    button.onclick = function() { showPanel(index); };
+    nav.append(button);
+    return button;
+  });
+  function showPanel(index) {
+    panels.forEach(function(panel, i) {
+      panel.hidden = i !== index;
+      buttons[i].setAttribute("aria-pressed", String(i === index));
+    });
+  }
+  showPanel(0);
+  document.getElementById("screen-core-return-mgmt").classList.add("show-unit");
 }
 
 async function loadCoreReturnManagementDetail(unitId) {
@@ -20870,6 +20973,7 @@ function renderCoreReturnManagementDetail() {
   if (!host) return;
   var detail = coreReturnManagementDetail;
   if (!detail) {
+    document.getElementById("screen-core-return-mgmt").classList.remove("show-unit");
     host.innerHTML = "<div class='core-return-mgmt-empty'><strong>返却対象を選択してください</strong><span>コア返却シートの管理番号、返却用送り状番号、受注番号、得意先、品番、製造シリアルで検索できます。</span></div>";
     return;
   }
@@ -20948,6 +21052,7 @@ function renderCoreReturnManagementDetail() {
     "</div>" +
     "<section class='core-return-mgmt-history'><div class='core-return-mgmt-section-head'><div><span>" + historyStep + "</span><h3>受付・修正履歴</h3></div><small>誰が、いつ、何を変更したかを保持します。</small></div>" + renderCoreReturnManagementHistory(detail) + "</section>";
 
+  setupCoreReturnPanels(host);
   var receiptSave = document.getElementById("core-return-receipt-save");
   if (receiptSave) receiptSave.addEventListener("click", saveCoreReturnManagementReceipt);
   var inspectionSave = document.getElementById("core-return-inspection-save");
@@ -65065,6 +65170,32 @@ document.getElementById("btn-back-sales-order-mgmt").addEventListener("click", r
 document.getElementById("sales-order-new-internal-order").addEventListener("click", enterInternalCustomerOrderEntry);
 document.getElementById("btn-back-shipping-document-mgmt").addEventListener("click", returnToMenuFresh);
 document.getElementById("btn-back-core-return-mgmt").addEventListener("click", returnToMenuFresh);
+document.getElementById("core-return-prev").addEventListener("click", function() {
+  coreReturnPageStart = coreReturnPreviousPages.pop() || 0;
+  fitCoreReturnPage();
+});
+document.getElementById("core-return-next").addEventListener("click", function() {
+  coreReturnPreviousPages.push(coreReturnPageStart);
+  coreReturnPageStart = coreReturnPageEnd;
+  fitCoreReturnPage();
+});
+document.getElementById("core-return-clear").addEventListener("click", function() {
+  document.getElementById("core-return-from").value = "";
+  document.getElementById("core-return-to").value = "";
+  refreshCoreReturnManagement();
+});
+document.querySelector(".core-return-dates").addEventListener("keydown", function(e) {
+  if (e.key === "Enter" && e.target.type === "date") refreshCoreReturnManagement();
+});
+var coreReturnListSize = "";
+new ResizeObserver(function(entries) {
+  var box = entries[0].contentRect;
+  if (!box.height) return;
+  var size = box.width + ":" + box.height;
+  if (size !== coreReturnListSize) resetCoreReturnPage();
+  coreReturnListSize = size;
+  fitCoreReturnPage();
+}).observe(document.getElementById("core-return-mgmt-list"));
 document.getElementById("core-return-mgmt-reload").addEventListener("click", function() { refreshCoreReturnManagement(); });
 document.getElementById("core-return-mgmt-search").addEventListener("keydown", function(e) {
   if (e.key === "Enter") refreshCoreReturnManagement();
