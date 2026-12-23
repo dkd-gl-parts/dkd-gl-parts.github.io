@@ -37,7 +37,7 @@ async function verifyFaxHelpWindow(browser, base) {
   await work.goto(base+"/fax-help-test");
   await work.locator("#draft").fill("unsubmitted order text");
   const [help]=await Promise.all([context.waitForEvent("page"),work.locator("#sales-order-fax-help").click()]);
-  await help.waitForURL("**/assets/help/fax-order.html?v=56#overview");
+  await help.waitForURL("**/assets/help/fax-order.html?v=57#overview");
   const windowId=async page=>{
    const session=await context.newCDPSession(page);
    try { return (await session.send("Browser.getWindowForTarget")).windowId; }
@@ -47,7 +47,7 @@ async function verifyFaxHelpWindow(browser, base) {
   assert.equal(await help.evaluate(()=>window.opener===null),true);
   await work.getByRole("button",{name:"Accounting"}).click();
   await work.locator("#sales-order-fax-help").press("Enter");
-  await help.waitForURL("**/assets/help/fax-order.html?v=56#export");
+  await help.waitForURL("**/assets/help/fax-order.html?v=57#export");
   const featureLink = work.locator("[data-feature-help]");
   const featureHelpUrl = await featureLink.evaluate(link => link.href);
   await featureLink.press("Enter");
@@ -1297,6 +1297,30 @@ async function verifyShippingDocumentCancelledOrders(browser, output) {
       assert.deepEqual(states.map(row=>row[0]),["出荷確定待ち","出荷確定待ち","返送番号待ち","shipping_ready","shipped","shipping_ready"]);
       assert(states.slice(0,5).every(row=>row[1].startsWith("D0000000003 / ")));
       assert(states[5][1].startsWith("指示書未発行 / "));
+      const batchSwitch=page.locator("#shipping-document-batch-switch");
+      assert.equal(await batchSwitch.isVisible(),width<=390);
+      if (width<=390) {
+        await page.evaluate(()=>{
+          // Reserve the installed app's internal tab strip and signed-in header.
+          document.querySelector(".screen").style.height="calc(100dvh - 35px)";
+          document.querySelector(".page-header").style.minHeight="97px";
+          document.querySelector("#shipping-document-batch-default-note").textContent="受付時自動印刷：有効 / 出荷指示書は初期選択から除外";
+          shippingDocumentRows=[{...shippingDocumentRows[0],customer_pickup:true,customer_name:"取引先テスト株式会社",dispatch:{id:3,status:"ready",dispatch_number:"D0000000003"},core_return_required:true,return_waybill_skipped:true}];
+          renderShippingDocumentList();
+        });
+        for (const [index,expanded] of [false,true,false].entries()) {
+          assert.equal(await batchSwitch.getAttribute("aria-expanded"),String(expanded));
+          assert.equal(await page.locator("#shipping-document-batch-print").isVisible(),expanded);
+          assert.equal(await page.locator("#shipping-document-search").isVisible(),!expanded);
+          const row=page.locator("#shipping-document-list .shipping-document-list-row");
+          assert.equal(await row.locator(".sales-order-status").innerText(),"出荷確定待ち");
+          assert(await row.evaluate(e=>{const r=e.getBoundingClientRect(),box=e.parentElement.getBoundingClientRect();
+            return r.top>=box.top-1 && r.bottom<=box.bottom+1 && r.right<=innerWidth+1 &&
+              e.parentElement.scrollHeight<=e.parentElement.clientHeight+1 && document.documentElement.scrollHeight<=innerHeight+1;}));
+          if (expanded) await page.screenshot({path:path.join(output,"shipping-pickup-batch-"+width+".png")});
+          if (index<2) await batchSwitch.click();
+        }
+      }
       for (const key of ["100000001","D0000000001"]) {
         await page.locator("#shipping-document-search").fill(key);
         await page.evaluate(()=>lookupShippingDocumentOrder());
