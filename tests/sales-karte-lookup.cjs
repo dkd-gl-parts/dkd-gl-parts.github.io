@@ -12,7 +12,8 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
     .replace("</body>", '<script src="/fixture.js"></script><script src="/preview.js"></script></body>');
   const app = file("app.js");
   const ast = require("acorn").parse(app, {ecmaVersion:"latest"});
-  const functions = ["hasInternalScreenTabProfile", "canViewProductSearch", "isCustomerPortalSearchMode"];
+  const functions = ["hasInternalScreenTabProfile", "canViewProductSearch", "isCustomerPortalSearchMode",
+    "normalizeAsciiWidth", "bindPartSearchWidth"];
   const checks = functions.map(name => {
     const declaration = ast.body.find(node => node.type === "FunctionDeclaration" && node.id.name === name);
     assert.ok(declaration, name);
@@ -111,11 +112,28 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
       const number = page.locator("#recycle-karte-number");
       const part = page.locator("#q");
       await part.fill("31100-PYM-004");
+      assert.equal(await number.evaluate(el => el.inputMode), "url");
+      assert.equal(await number.evaluate(el => el.enterKeyHint), "search");
+      await number.evaluate(el => { el.value = "２２"; });
+      await number.focus();
+      assert.equal(await number.inputValue(), "22");
+      await number.fill("０００００－００００００００００２２");
+      assert.equal(await number.inputValue(), "00000-000000000022");
+      const state = await number.evaluate(el => {
+        el.dispatchEvent(new CompositionEvent("compositionstart"));
+        el.value = "２３";
+        el.setSelectionRange(1, 1);
+        el.dispatchEvent(new InputEvent("input", {isComposing:true}));
+        const during = el.value;
+        el.dispatchEvent(new CompositionEvent("compositionend"));
+        return [during, el.value, el.selectionStart];
+      });
+      assert.deepEqual(state, ["２３", "23", 1]);
       await number.fill("２２");
       assert.equal(await part.inputValue(), "31100-PYM-004");
       await number.press("Enter");
       assert.equal(await part.inputValue(), "");
-      assert.equal(await number.inputValue(), "２２");
+      assert.equal(await number.inputValue(), "22");
       const modal = page.locator("dialog[open]");
       await modal.getByText("検証用部品", {exact:true}).waitFor();
       assert.ok((await modal.textContent()).includes("00000-000000000022"));
@@ -150,7 +168,7 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
         await page.locator(".recycle-karte-dialog").waitFor({state:"detached"});
       }
       await part.fill("A007TA3491");
-      assert.equal(await number.inputValue(), "２２");
+      assert.equal(await number.inputValue(), "22");
       await page.locator("#search-btn").click();
       assert.equal(await number.inputValue(), "");
       assert.equal(await part.inputValue(), "A007TA3491");
