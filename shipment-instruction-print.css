@@ -34,15 +34,16 @@ body { margin: 0; color: #111; background: #e8e8e8; font-family: "Yu Gothic", "M
 .dispatch-sheet th, .dispatch-sheet td { border: 0.25mm solid #000; padding: 1mm; vertical-align: middle; font-size: 7.2pt; line-height: 1.25; overflow-wrap: anywhere; }
 .dispatch-sheet thead th { background: #eee; font-weight: 700; text-align: center; }
 .dispatch-sheet td strong, .dispatch-sheet td small { display: block; }
-.dispatch-sheet td small { margin-top: 0.6mm; color: #333; font-size: 6.2pt; }
+.dispatch-sheet td small { margin-top: 0.6mm; color: #333; font-size: inherit; }
+.dispatch-items td small span { display: inline-block; max-width: 100%; }
 .dispatch-items { margin-top: 5mm; }
 .dispatch-items thead tr { height: 9mm; }
 .dispatch-items tbody tr { height: 20mm; }
 .dispatch-items th:nth-child(1) { width: 8mm; }
-.dispatch-items th:nth-child(2) { width: 64mm; }
-.dispatch-items th:nth-child(3) { width: 21mm; }
+.dispatch-items th:nth-child(2) { width: 75mm; }
+.dispatch-items th:nth-child(3) { width: 18mm; }
 .dispatch-items th:nth-child(4) { width: 12mm; }
-.dispatch-items th:nth-child(5) { width: 27mm; }
+.dispatch-items th:nth-child(5) { width: 23mm; }
 .dispatch-items td:nth-child(1), .dispatch-items td:nth-child(3), .dispatch-items td:nth-child(4), .dispatch-items td:nth-child(5) { text-align: center; }
 .dispatch-items td:nth-child(2) strong { font: 700 9.5pt Consolas, monospace; }
 .dispatch-shipping { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 3mm; }
@@ -51,7 +52,7 @@ body { margin: 0; color: #111; background: #e8e8e8; font-family: "Yu Gothic", "M
 .dispatch-shipping span { color: #333; font-size: 7.2pt; }
 .dispatch-shipping strong { margin-top: 1mm; font-size: 9pt; }
 .dispatch-shipping small { margin-top: 1mm; font: 6.2pt Consolas, monospace; }
-.dispatch-packing { margin-top: 1mm; font-size: 7.2pt; line-height: 1.3; }
+.dispatch-packing { display: flex; flex-wrap: wrap; column-gap: 3mm; margin-top: 0.5mm; font-size: 7.2pt; line-height: 1.3; }
 .dispatch-packing b, .dispatch-packing span { display: block; }
 .dispatch-documents { margin-top: auto; padding-top: 4mm; }
 .dispatch-documents h2 { height: 7mm; margin: 0; border: 0.25mm solid #000; padding: 1.4mm 2mm; background: #eee; font-size: 9pt; }
@@ -173,5 +174,5 @@ body { margin: 0; color: #111; background: #e8e8e8; font-family: "Yu Gothic", "M
   .dispatch-sheet, .core-return-sheet, .warranty-certificate { filter: grayscale(1); -webkit-print-color-adjust: economy; print-color-adjust: economy; }
 }
 
-.dispatch-items .sales-order-inventory-values { display: grid; gap: 0.5mm; margin-top: 1mm; font-size: 7.2pt; line-height: 1.3; overflow-wrap: anywhere; }
+.dispatch-items .sales-order-inventory-values { display: flex; flex-wrap: wrap; gap: 0.5mm 3mm; margin-top: 0.5mm; font-size: 7.2pt; line-height: 1.3; overflow-wrap: anywhere; }
 .dispatch-items .sales-order-inventory-warning { font-size: 7.2pt; }

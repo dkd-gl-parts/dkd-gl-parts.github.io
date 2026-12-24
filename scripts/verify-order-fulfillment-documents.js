@@ -1166,11 +1166,11 @@ for (const fragment of [
 ]) requireFragment(i18n, fragment, `B2 reissue translation is missing: ${fragment}`);
 
 for (const fragment of [
-  'content="v1.1.1506"',
-  'styles.css?v=1.1.1506',
-  'app.js?v=1.1.1506'
+  'content="v1.1.1507"',
+  'styles.css?v=1.1.1507',
+  'app.js?v=1.1.1507'
 ]) requireFragment(html, fragment);
-requireFragment(source, 'var APP_VERSION       = "v1.1.1506"');
+requireFragment(source, 'var APP_VERSION       = "v1.1.1507"');
 requireFragment(source, 'sales_management_registered: "売上登録済"');
 requireFragment(source, 'sales_management_unknown: "売上確認不可"');
 
@@ -1190,6 +1190,7 @@ async function verifyInternalFirstOutput() {
     currentUser:{id:'qa-user'},canManageSalesOrders:()=>true,t:k=>k,
     salesOrderDispatch:o=>o&&o.dispatch&&o.dispatch.id?o.dispatch:null,
     salesOrderWarrantyDocumentRequired:()=>true,hydrateSalesOrderWarrantyPrintData:async()=>{},
+    hydrateDispatchGenuineNumbers:async () => {},
     hydrateSalesOrderInventory:async order=>{assert(order.dispatch,"Inventory must load after dispatch issuance");},
     renderSalesOrderDetail(){},renderShippingDocumentDetail(){},buildSalesOrderDocumentHtml:()=>'<html>synthetic</html>',
     alert:s=>alerts.push(s),window:{open(){const p={closed:false,close(){this.closed=true;},document:{open(){},write(){},close(){},getElementById(){return null;}}};popups.push(p);return p;}},
@@ -1280,7 +1281,24 @@ async function verifyRevisedDispatchPreview() {
       assert.equal(name, 'get_sales_order_detail'); assert.equal(args.target_order_id, before.id);
       return {data: latest};
     }}});
-  vm.runInContext(sourceBetween("function orderPrintSkipped", "function shippingDocumentPendingCount")+sourceBetween('async function readCurrentDispatchPrintOrder', 'async function loadSalesOrderDetail'), ctx);
+  vm.runInContext(sourceBetween("function orderPrintSkipped", "function shippingDocumentPendingCount")+sourceBetween('async function hydrateDispatchGenuineNumbers', 'async function loadSalesOrderDetail'), ctx);
+  const items = [12, 23, 12, 34].map(id => ({order_item: {dkd_shohin_id: id}}));
+  items[3].order_item.genuine_part_number_2 = 'saved';
+  ctx.sb.from = table => {
+    assert.equal(table, 'core_products');
+    return {select: columns => {
+      assert.equal(columns, 'dkd_shohin_id,genuine_part_number_2');
+      return {in: async (key, ids) => {
+        assert.equal(key, 'dkd_shohin_id');
+        assert.deepEqual([...ids], ['12', '23']);
+        return {data: [{dkd_shohin_id: 12, genuine_part_number_2: 'ABC-2'}]};
+      }};
+    }};
+  };
+  await ctx.hydrateDispatchGenuineNumbers({dispatch: {items}}, 'qa');
+  assert.deepEqual(items.map(e => e.order_item.genuine_part_number_2), ['ABC-2', '', 'ABC-2', 'saved']);
+  assert.ok(source.includes('"純正２ " + (String(item.genuine_part_number_2 || "").trim() || "-")'));
+  assert.match(printCss, /\.dispatch-sheet td small\s*\{[^}]*font-size: inherit/);
   await ctx.printSalesOrderDocument('dispatch', before);
   assert.deepEqual(rendered, ['kept']);
   await click();
