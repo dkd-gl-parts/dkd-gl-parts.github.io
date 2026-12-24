@@ -253,7 +253,9 @@
   }
 
   const input = element("input", {id:"recycle-karte-number", type:"search", className:"search-input",
-    inputmode:"search", placeholder:tr("numberExample"), "aria-label":tr("search"), maxlength:"22", autocomplete:"off"});
+    inputmode:"url", enterkeyhint:"search", spellcheck:"false", autocorrect:"off", autocapitalize:"characters",
+    placeholder:tr("numberExample"), "aria-label":tr("search"), maxlength:"22", autocomplete:"off"});
+  bindPartSearchWidth(input);
   const submit = button("submit", null, {type:"submit", className:"btn-search", "aria-label":tr("searchOpen")});
   const options = button("workspaceTools", event => openTools(event.currentTarget), {
     className:"search-clear-btn recycle-karte-options", text:"…", "aria-label":tr("workspaceTools"),
