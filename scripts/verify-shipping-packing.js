@@ -27,8 +27,14 @@ eq(first.includes("dispatch-documents"),false);eq(last.includes("dispatch-docume
 eq(last.indexOf("dispatch-documents")>last.indexOf("dispatch-signoff"),true);
 const docs=last.slice(last.indexOf("<section class='dispatch-documents'"));
 eq(docs.includes("対象商品"),false);eq(docs.includes("SYNTH-"),false);eq((docs.match(/<th scope='row'>/g)||[]).length,4);
-eq(first.includes("出荷サイズ 60サイズ"),true);eq(first.includes("BOX-A / 合成小箱"),true);
-eq(first.includes("出荷サイズ 未設定"),true);eq(first.includes("対応箱 未登録"),true);eq(first.includes("候補が複数あります"),true);
+for (const page of [first,last]) {
+ const packing=page.indexOf("<table class='dispatch-packing'>");
+ eq(packing>page.lastIndexOf("sales-order-inventory-values") && packing<page.indexOf("dispatch-shipping"),true);
+ eq(page.slice(0,packing).includes("出荷サイズ"),false);
+}
+eq(first.includes("<th scope='row'>箱</th><td>1. BOX-A / 合成小箱</td><th scope='row'>出荷サイズ</th><td>60サイズ</td>"),true);
+eq(last.includes("5. C / 合成箱"),true);eq(first.includes("BOX-A / 合成小箱"),true);
+eq(first.includes("出荷サイズ</th><td>未設定"),true);eq(first.includes("対応箱 未登録"),true);eq(first.includes("候補が複数あります"),true);
 eq(first.includes("対象外"),false);eq(last.includes("対象外"),false);
 const xss=entry(1,1,true,false,60,[{box_code:"X",box_name:"<script>alert(1)</script>"}]);
 eq(context.buildSalesOrderDispatchPage({...order,core_return_required:false,dispatch:{items:[xss]}},[xss],0,1,"").includes("<script>"),false);

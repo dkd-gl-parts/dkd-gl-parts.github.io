@@ -1357,6 +1357,8 @@ async function run(){
  await require("./qa-order-freight-size").verifyOrderFreightSize(browser);
  await require("./qa-order-pickup").verifyOrderPickup(browser,output);
  const p=await browser.newPage({viewport:{width:1000,height:1200}});await p.emulateMedia({media:"print"});await p.goto(base+"/?print=1");await p.waitForSelector('html[data-ready="true"]');assert.equal(await p.locator(".dispatch-items .sales-order-inventory-values").count(),4);assert((await p.locator(".dispatch-items").innerText()).includes("GLA-41 (1)"));
+ const packingRows=await p.locator(".dispatch-items + .dispatch-packing:has(+ .dispatch-shipping) tr").allTextContents();
+ assert.deepEqual(packingRows,[1,2,3,4].map(n=>"箱"+n+". 検証用箱出荷サイズ80サイズ"));
  const reference=await p.locator(".dispatch-items tbody tr:first-child small").evaluate(el=>{
    const spans=[...el.querySelectorAll("span")];
    return {text:el.textContent,oneLine:spans.every(s=>s.offsetTop===spans[0].offsetTop && s.offsetHeight<=parseFloat(getComputedStyle(el).lineHeight)+1),size:parseFloat(getComputedStyle(el).fontSize),overflow:el.scrollWidth-el.clientWidth};
