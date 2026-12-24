@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1507";
+var APP_VERSION       = "v1.1.1508";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -25250,12 +25250,16 @@ function buildSalesOrderDispatchPage(order, pageItems, pageIndex, pageCount, bar
     : "不要";
   var itemRows = pageItems.map(function(entry, index) {
     var item = entry.order_item || {};
-    var reference = "純正 " + (item.genuine_part_number || "-") + " / メーカー " + (item.manufacturer_part_number || "-");
+    var reference = [
+      "純正 " + (item.genuine_part_number || "-"),
+      "メーカー " + (item.manufacturer_part_number || "-"),
+      "純正２ " + (String(item.genuine_part_number_2 || "").trim() || "-")
+    ].map(function(value) { return "<span>" + esc(value) + "</span>"; }).join(" / ");
     var packing = salesOrderDispatchPackingView(entry);
     var serials = (Array.isArray(entry.serials) ? entry.serials : []).map(function(row) {
       return row && row.manufacturing_serial || "";
     }).filter(Boolean).join(", ") || "照合時に記録";
-    return "<tr><td>" + esc(String(startIndex + index + 1)) + "</td><td><strong>" + esc(item.gltek_part_number || "GLTEK未発行") + "</strong><small>" + esc(reference) + "</small><div class='dispatch-packing'><b>出荷サイズ " + esc(packing.sizeText) + "</b><span>箱: " + esc(packing.boxText) + "</span></div>" + salesOrderInventoryItemHtml(order, item) + "</td><td>" + esc(customerProductKindLabel(item.product_kind)) + "</td><td>" + esc(String(entry.quantity || 0)) + "</td><td>" + esc(item.core_return_required ? "必要" : "不要") + "</td><td>" + esc(serials) + "</td></tr>";
+    return "<tr><td>" + esc(String(startIndex + index + 1)) + "</td><td><strong>" + esc(item.gltek_part_number || "GLTEK未発行") + "</strong><small>" + reference + "</small><div class='dispatch-packing'><b>出荷サイズ " + esc(packing.sizeText) + "</b><span>箱: " + esc(packing.boxText) + "</span></div>" + salesOrderInventoryItemHtml(order, item) + "</td><td>" + esc(customerProductKindLabel(item.product_kind)) + "</td><td>" + esc(String(entry.quantity || 0)) + "</td><td>" + esc(item.core_return_required ? "必要" : "不要") + "</td><td>" + esc(serials) + "</td></tr>";
   }).join("");
   var documentRows = salesOrderDispatchDocumentSet(order).map(function(row) {
     return "<tr><th scope='row'>" + esc(row.name) + "</th><td>" + esc(row.detail) + "</td><td>" + (row.required ? "<span class='dispatch-check-box'></span>確認" : "—") + "</td></tr>";
@@ -25525,6 +25529,28 @@ function buildSalesOrderDocumentHtml(order, type) {
   throw new Error("未対応の帳票です。");
 }
 
+async function hydrateDispatchGenuineNumbers(order, actorId) {
+  var items = (salesOrderDispatch(order).items || []).map(function(entry) {
+    return entry.order_item;
+  }).filter(function(item) {
+    return item && item.genuine_part_number_2 == null && /^[1-9][0-9]*$/.test(String(item.dkd_shohin_id));
+  });
+  var ids = Array.from(new Set(items.map(function(item) { return String(item.dkd_shohin_id); })));
+  var numbers = new Map();
+  for (var offset = 0; offset < ids.length; offset += 100) {
+    if (!currentUser || currentUser.id !== actorId || !canManageSalesOrders()) throw new Error(t("permission_denied"));
+    var result = await sb.from("core_products").select("dkd_shohin_id,genuine_part_number_2")
+      .in("dkd_shohin_id", ids.slice(offset, offset + 100));
+    if (result.error) throw new Error("純正品番２を読み込めません。出荷指示書を開き直してください。");
+    (result.data || []).forEach(function(row) {
+      numbers.set(String(row.dkd_shohin_id), row.genuine_part_number_2);
+    });
+  }
+  items.forEach(function(item) {
+    item.genuine_part_number_2 = numbers.get(String(item.dkd_shohin_id)) || "";
+  });
+}
+
 async function readCurrentDispatchPrintOrder(orderId, actorId) {
   var result = await sb.rpc("get_sales_order_detail", { target_order_id: orderId });
   if (!currentUser || currentUser.id !== actorId || !canManageSalesOrders()) throw new Error(t("permission_denied"));
@@ -25587,7 +25613,9 @@ async function printSalesOrderDocument(type, targetOrder) {
       await hydrateSalesOrderWarrantyPrintData(order);
     }
     popup.document.open();
-    if (type === "dispatch") await hydrateSalesOrderInventory(order);
+    if (type === "dispatch") {
+      await Promise.all([hydrateSalesOrderInventory(order), hydrateDispatchGenuineNumbers(order, printActorId)]);
+    }
     if (!currentUser || currentUser.id !== printActorId || !canManageSalesOrders()) throw new Error(t("permission_denied"));
     popup.document.write(buildSalesOrderDocumentHtml(order, type));
     popup.document.close();
