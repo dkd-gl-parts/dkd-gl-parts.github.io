@@ -96,9 +96,46 @@ async function main(){
   if(screen==='sales'){await page.locator('#qa-components').click();assert.equal(await page.locator('#qa-action-result').textContent(),'構成部品表示');}
   await page.screenshot({path:path.join(out,screen+'-'+width+'-'+category+'.png'),fullPage:true});
  }
+ await verifySearchInputs(page);
  await verifySalesNumberRows(page,'http://127.0.0.1:'+server.address().port,out);
  assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,'result.json'),JSON.stringify({scenarios:results.length,results,errors},null,2));console.log('Part-number alignment browser QA: '+results.length+' scenarios passed (sales/production, PC/mobile, AC/standard, inherited alignment, component action).');
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
+}
+async function verifySearchInputs(page) {
+ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+ const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+ const inputs = html.match(/<input [^>]*id="(?:production-)?q"[^>]*>/g);
+ assert.equal(inputs.length, 2);
+ const normalize = app.match(/function normalizeAsciiWidth\([^]*?\n}/)[0];
+ const start = app.indexOf('function bindPartSearchWidth(');
+ const end = app.indexOf('document.getElementById("q").addEventListener("input"', start);
+ assert(start >= 0 && end > start);
+ for (const width of [1366, 390]) {
+  await page.setViewportSize({width, height: 768});
+  await page.goto('about:blank');
+  await page.setContent('<meta charset="utf-8"><button>Start</button>' + inputs.join(''));
+  await page.addScriptTag({content: normalize + '\n' + app.slice(start, end)});
+  await page.locator('button').focus();
+  for (const id of ['q', 'production-q']) {
+   const field = page.locator('#' + id);
+   await field.evaluate(el => { el.value = 'Ａ１'; });
+   await page.keyboard.press('Tab');
+   assert.equal(await field.evaluate(el => document.activeElement === el && el.inputMode === 'url' && el.enterKeyHint === 'search'), true);
+   assert.equal(await field.inputValue(), 'A1');
+   await field.fill('品番Ａｂ－１２');
+   assert.equal(await field.inputValue(), '品番Ab-12');
+   const state = await field.evaluate(el => {
+    el.dispatchEvent(new CompositionEvent('compositionstart'));
+    el.value = 'Ａ３-B';
+    el.setSelectionRange(2, 2);
+    el.dispatchEvent(new InputEvent('input', {isComposing:true}));
+    const during = el.value;
+    el.dispatchEvent(new CompositionEvent('compositionend'));
+    return [during, el.value, el.selectionStart];
+   });
+   assert.deepEqual(state, ['Ａ３-B', 'A3-B', 2]);
+  }
+ }
 }
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1});
 module.exports={fixtureFiles};
