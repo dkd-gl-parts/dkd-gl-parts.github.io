@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1502";
+var APP_VERSION       = "v1.1.1503";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -66629,6 +66629,30 @@ document.getElementById("kf-existing-members").addEventListener("click", functio
   removeKikanMember(kikanFormGroupId, id, true);
 });
 document.getElementById("search-btn").addEventListener("click", function(){ searchSlOnly=false; runProductSearch({ resetLimit: true, logActivity: true, source: "button" }); });
+function bindPartSearchWidth(input) {
+  var composing = false;
+  function normalize(event) {
+    if (composing || event.isComposing) return;
+    var value = normalizeAsciiWidth(input.value);
+    if (value === input.value) return;
+    // Width conversion preserves the length, including text after the caret.
+    var start = input.selectionStart;
+    var end = input.selectionEnd;
+    var direction = input.selectionDirection;
+    input.value = value;
+    input.setSelectionRange(start, end, direction);
+  }
+  input.addEventListener("focus", normalize);
+  input.addEventListener("compositionstart", function() { composing = true; });
+  input.addEventListener("compositionend", function(event) {
+    composing = false;
+    normalize(event);
+  });
+  input.addEventListener("input", normalize);
+}
+
+bindPartSearchWidth(document.getElementById("q"));
+bindPartSearchWidth(document.getElementById("production-q"));
 document.getElementById("q").addEventListener("input", syncSearchClearButtonState);
 document.getElementById("q").addEventListener("keydown", function(e){ if(e.key==="Enter" && !e.isComposing) { searchSlOnly=false; runProductSearch({ resetLimit: true, logActivity: true, source: "enter" }); } });
 document.getElementById("clear-btn").addEventListener("click", function(){ document.getElementById("q").value=""; currentFilter="all"; searchSlOnly=false; productSearchLimit=SEARCH_INITIAL_LIMIT; syncSearchFilterControls(); runProductSearch(); });
@@ -66707,7 +66731,7 @@ document.getElementById("production-search-btn").addEventListener("click", async
   });
 });
 document.getElementById("production-q").addEventListener("keydown", async function(e){
-  if(e.key==="Enter") {
+  if(e.key==="Enter" && !e.isComposing) {
     productionSearchLimit = SEARCH_INITIAL_LIMIT;
     productionLoaded = false;
     await loadProductionProducts();
