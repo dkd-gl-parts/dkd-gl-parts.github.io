@@ -1166,11 +1166,11 @@ for (const fragment of [
 ]) requireFragment(i18n, fragment, `B2 reissue translation is missing: ${fragment}`);
 
 for (const fragment of [
-  'content="v1.1.1510"',
-  'styles.css?v=1.1.1510',
-  'app.js?v=1.1.1510'
+  'content="v1.1.1511"',
+  'styles.css?v=1.1.1511',
+  'app.js?v=1.1.1511'
 ]) requireFragment(html, fragment);
-requireFragment(source, 'var APP_VERSION       = "v1.1.1510"');
+requireFragment(source, 'var APP_VERSION       = "v1.1.1511"');
 requireFragment(source, 'sales_management_registered: "売上登録済"');
 requireFragment(source, 'sales_management_unknown: "売上確認不可"');
 
@@ -1298,6 +1298,7 @@ async function verifyRevisedDispatchPreview() {
   await ctx.hydrateDispatchGenuineNumbers({dispatch: {items}}, 'qa');
   assert.deepEqual(items.map(e => e.order_item.genuine_part_number_2), ['ABC-2', '', 'ABC-2', 'saved']);
   assert.ok(source.includes('"純正２ " + (String(item.genuine_part_number_2 || "").trim() || "-")'));
+  assert.ok(printCss.includes(".dispatch-items th:nth-child(2) { width: 96mm; }"), "Reserve the full dispatch reference width");
   assert.match(printCss, /\.dispatch-sheet td small\s*\{[^}]*font-size: inherit/);
   await ctx.printSalesOrderDocument('dispatch', before);
   assert.deepEqual(rendered, ['kept']);
