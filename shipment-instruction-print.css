@@ -35,6 +35,9 @@ body { margin: 0; color: #111; background: #e8e8e8; font-family: "Yu Gothic", "M
 .dispatch-sheet thead th { background: #eee; font-weight: 700; text-align: center; }
 .dispatch-sheet td strong, .dispatch-sheet td small { display: block; }
 .dispatch-sheet td small { margin-top: 0.6mm; color: #333; font-size: inherit; }
+.dispatch-items td small { font-family: "Yu Gothic UI", Arial, "Meiryo", sans-serif; font-size: 8.2pt; }
+.dispatch-items td small.ref-medium { font-size: 7.7pt; }
+.dispatch-items td small.ref-regular { font-size: 7.2pt; }
 .dispatch-items td small span { display: inline-block; max-width: 100%; }
 .dispatch-items { margin-top: 5mm; }
 .dispatch-items thead tr { height: 9mm; }
