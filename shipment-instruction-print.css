@@ -40,10 +40,10 @@ body { margin: 0; color: #111; background: #e8e8e8; font-family: "Yu Gothic", "M
 .dispatch-items thead tr { height: 9mm; }
 .dispatch-items tbody tr { height: 20mm; }
 .dispatch-items th:nth-child(1) { width: 8mm; }
-.dispatch-items th:nth-child(2) { width: 75mm; }
-.dispatch-items th:nth-child(3) { width: 18mm; }
-.dispatch-items th:nth-child(4) { width: 12mm; }
-.dispatch-items th:nth-child(5) { width: 23mm; }
+.dispatch-items th:nth-child(2) { width: 96mm; }
+.dispatch-items th:nth-child(3) { width: 15mm; }
+.dispatch-items th:nth-child(4) { width: 10mm; }
+.dispatch-items th:nth-child(5) { width: 19mm; }
 .dispatch-items td:nth-child(1), .dispatch-items td:nth-child(3), .dispatch-items td:nth-child(4), .dispatch-items td:nth-child(5) { text-align: center; }
 .dispatch-items td:nth-child(2) strong { font: 700 9.5pt Consolas, monospace; }
 .dispatch-shipping { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 3mm; }
