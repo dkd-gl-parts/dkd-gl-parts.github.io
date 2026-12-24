@@ -119,6 +119,11 @@ module.exports = async function verifySalesKarteLookup(browser, output) {
       assert.equal(await number.inputValue(), "22");
       await number.fill("０００００－００００００００００２２");
       assert.equal(await number.inputValue(), "00000-000000000022");
+      assert.ok(await number.evaluate(el => el.scrollWidth <= el.clientWidth + 1),
+        role + " full Karte number must fit at " + width);
+      assert.ok(await form.evaluate(el => [el, ...el.children].filter(n => !n.hidden).every(n =>
+        n.scrollWidth <= n.clientWidth + 1 && n.scrollHeight <= n.clientHeight + 1)),
+        role + " Karte search controls must fit at " + width);
       const state = await number.evaluate(el => {
         el.dispatchEvent(new CompositionEvent("compositionstart"));
         el.value = "２３";
