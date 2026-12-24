@@ -106,6 +106,11 @@ async function verifySearchInputs(page) {
  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
  const inputs = html.match(/<input [^>]*id="(?:production-)?q"[^>]*>/g);
  assert.equal(inputs.length, 2);
+ const karte = fs.readFileSync(path.join(root, 'assets/recycle-karte/preview.js'), 'utf8');
+ const element = karte.slice(karte.indexOf('function element('), karte.indexOf('function button('));
+ const createInput = karte.slice(karte.indexOf('const input = element("input", {id:"recycle-karte-number"'), karte.indexOf('const submit = button("submit"'));
+ const lookup = karte.slice(karte.indexOf('function normalizeNumber('), karte.indexOf('function selectedKarteNumbers('));
+ const fixture = [element, 'const tr = key => key;', createInput, 'document.body.append(input);', lookup].join('\n');
  const normalize = app.match(/function normalizeAsciiWidth\([^]*?\n}/)[0];
  const start = app.indexOf('function bindPartSearchWidth(');
  const end = app.indexOf('document.getElementById("q").addEventListener("input"', start);
@@ -115,8 +120,9 @@ async function verifySearchInputs(page) {
   await page.goto('about:blank');
   await page.setContent('<meta charset="utf-8"><button>Start</button>' + inputs.join(''));
   await page.addScriptTag({content: normalize + '\n' + app.slice(start, end)});
+  await page.addScriptTag({content: fixture});
   await page.locator('button').focus();
-  for (const id of ['q', 'production-q']) {
+  for (const id of ['q', 'production-q', 'recycle-karte-number']) {
    const field = page.locator('#' + id);
    await field.evaluate(el => { el.value = 'Ａ１'; });
    await page.keyboard.press('Tab');
@@ -134,6 +140,13 @@ async function verifySearchInputs(page) {
     return [during, el.value, el.selectionStart];
    });
    assert.deepEqual(state, ['Ａ３-B', 'A3-B', 2]);
+   if (id === 'recycle-karte-number') {
+    for (const [typed, shown] of [['２２', '22'], ['０００００－００００００００００２２', '00000-000000000022']]) {
+     await field.fill(typed);
+     assert.equal(await field.inputValue(), shown);
+     assert.equal(await field.evaluate(el => normalizeLookupNumber(el.value)), '00000-000000000022');
+    }
+   }
   }
  }
 }
