@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1512";
+var APP_VERSION       = "v1.1.1513";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -25255,11 +25255,16 @@ function buildSalesOrderDispatchPage(order, pageItems, pageIndex, pageCount, bar
       "メーカー " + (item.manufacturer_part_number || "-"),
       "純正２ " + (String(item.genuine_part_number_2 || "").trim() || "-")
     ].map(function(value) { return "<span>" + esc(value) + "</span>"; }).join(" / ");
-    var packing = salesOrderDispatchPackingView(entry);
     var serials = (Array.isArray(entry.serials) ? entry.serials : []).map(function(row) {
       return row && row.manufacturing_serial || "";
     }).filter(Boolean).join(", ") || "照合時に記録";
-    return "<tr><td>" + esc(String(startIndex + index + 1)) + "</td><td><strong>" + esc(item.gltek_part_number || "GLTEK未発行") + "</strong><small>" + reference + "</small><div class='dispatch-packing'><b>出荷サイズ " + esc(packing.sizeText) + "</b><span>箱: " + esc(packing.boxText) + "</span></div>" + salesOrderInventoryItemHtml(order, item) + "</td><td>" + esc(customerProductKindLabel(item.product_kind)) + "</td><td>" + esc(String(entry.quantity || 0)) + "</td><td>" + esc(item.core_return_required ? "必要" : "不要") + "</td><td>" + esc(serials) + "</td></tr>";
+    return "<tr><td>" + esc(String(startIndex + index + 1)) + "</td><td><strong>" + esc(item.gltek_part_number || "GLTEK未発行") + "</strong><small>" + reference + "</small>" + salesOrderInventoryItemHtml(order, item) + "</td><td>" + esc(customerProductKindLabel(item.product_kind)) + "</td><td>" + esc(String(entry.quantity || 0)) + "</td><td>" + esc(item.core_return_required ? "必要" : "不要") + "</td><td>" + esc(serials) + "</td></tr>";
+  }).join("");
+  var packingRows = pageItems.map(function(entry, index) {
+    var packing = salesOrderDispatchPackingView(entry);
+    var prefix = pageCount > 1 || pageItems.length > 1 ? (startIndex + index + 1) + ". " : "";
+    return "<tr><th scope='row'>箱</th><td>" + prefix + esc(packing.boxText) +
+      "</td><th scope='row'>出荷サイズ</th><td>" + esc(packing.sizeText) + "</td></tr>";
   }).join("");
   var documentRows = salesOrderDispatchDocumentSet(order).map(function(row) {
     return "<tr><th scope='row'>" + esc(row.name) + "</th><td>" + esc(row.detail) + "</td><td>" + (row.required ? "<span class='dispatch-check-box'></span>確認" : "—") + "</td></tr>";
@@ -25272,6 +25277,7 @@ function buildSalesOrderDispatchPage(order, pageItems, pageIndex, pageCount, bar
     "<header class='dispatch-header'><div><span>D-CATS / GLTEK</span><h1>出荷指示書</h1></div><div class='dispatch-code'><strong>" + esc(dispatch.dispatch_number || "-") + "</strong><img src='" + esc(barcodeDataUrl) + "' alt='" + esc(dispatch.dispatch_number || "") + "'><small>出荷指示番号バーコード</small></div><span class='dispatch-page-number'>ページ " + esc(String(pageIndex + 1)) + " / " + esc(String(pageCount)) + "</span></header>" +
     "<section class='dispatch-meta'><dl><div><dt>注文番号</dt><dd>" + esc(order.order_number || "-") + "</dd><dt>得意先</dt><dd>" + esc(order.customer_name || "-") + "</dd><dt>発行日</dt><dd>" + esc(customerOrderDateTimeText(dispatch.issued_at)) + "</dd></div><div class='shipment-document-destination " + esc(destination.type) + "'><dt>" + esc(destination.label) + " <span>" + esc(destination.badge) + "</span></dt><dd><strong>" + esc(destination.recipient) + "</strong>" + (destination.recipientDetail ? "<small>" + esc(destination.recipientDetail) + "</small>" : "") + "<small>" + esc(destination.postalAddress) + "</small><small>TEL " + esc(destination.phone) + "</small></dd></div></dl></section>" +
     "<table class='dispatch-items'><thead><tr><th>No.</th><th>GLTEK品番 / 参照品番</th><th>区分</th><th>数量</th><th>コア返却</th><th>製造シリアル・照合</th></tr></thead><tbody>" + itemRows + "</tbody></table>" +
+    "<table class='dispatch-packing'><tbody>" + packingRows + "</tbody></table>" +
     "<section class='dispatch-shipping'><div><span>商品発送時の運送便</span><strong>" + esc(outbound) + "</strong><small>送り状: " + esc(order.customer_pickup ? "不要" : order.outbound_tracking_number || "未登録") + "</small></div><div><span>コア返却時の運送便</span><strong>" + esc(returned) + "</strong><small>返送用: " + esc(order.return_waybill_skipped ? "印刷不要" : order.core_return_required ? (order.return_tracking_number || "未登録") : "不要") + "</small></div></section>" +
     "<p class='dispatch-note'>" + esc(note) + "</p><footer class='dispatch-signoff'><span>梱包担当</span><i></i><span>照合担当</span><i></i><span>出荷確定</span><i></i></footer>" + documentSet + "</main>";
 }
