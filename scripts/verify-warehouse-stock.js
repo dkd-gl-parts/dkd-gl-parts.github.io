@@ -6,6 +6,19 @@ function harness(){const nodes={};function node(id){return nodes[id]||(nodes[id]
  const storage=new Map(),calls=[],queue=[];const doc={readyState:'loading',addEventListener(){},getElementById:node,querySelectorAll:()=>[]};
  const ctx={document:doc,console,crypto:{randomUUID},currentLang:'ja',userProfile:{id:'actor-one'},canViewProductKindStockMgmt:()=>true,sessionStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},showScreen(){},sb:{rpc:async(name,args)=>{calls.push({name,args});const action=queue.shift();return action?await action(name,args):{data:fixture(),status:200,error:null};}}};ctx.window=ctx;vm.createContext(ctx);vm.runInContext(source,ctx);return {ctx,api:ctx.DcatsWarehouseStock,nodes,node,storage,calls,queue};}
 async function run(){
+ {
+   const h=harness(), state=h.api._state;
+   state.owner='actor-one';
+   state.snapshot=fixture();
+   for(const count of [1, 50, 0]){
+     state.snapshot.variants=Array(count).fill(fixture().variants[0]);
+     h.api._render();
+     const html=h.node('warehouse-content').innerHTML;
+     const list=html.indexOf('商品と保管場所'), pages=html.indexOf('data-wh-page="1"'), shelves=html.indexOf('棚の正面図');
+     ok(list>=0 && list<pages && pages<shelves,'results and pagination before racks: '+count);
+     eq((html.match(/data-wh-select=/g)||[]).length,count,'product count');
+   }
+ }
  let h=harness(),s=h.api._state;s.owner='actor-one';s.snapshot=fixture();s.selected='10';h.api._render();eq((h.node('warehouse-content').innerHTML.match(/data-wh-location="T0/g)||[]).length,18,'18 shelf buttons');
  const keys=Object.keys(h.api._words.ja).sort();for(const lang of ['en','zh'])eq(Object.keys(h.api._words[lang]).sort(),keys,'complete '+lang+' translations');
  s.snapshot.variants[0].genuine_part_number='<img src=x onerror=alert(1)>';h.api._render();ok(!h.node('warehouse-content').innerHTML.includes('<img'),'escape product data');ok(h.node('warehouse-content').innerHTML.includes('&lt;img'),'escaped markup visible');
