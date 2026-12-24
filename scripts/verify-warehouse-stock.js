@@ -14,6 +14,10 @@ async function run(){
    await h.api._load();
    ok(!content().includes('warehouse-results'),'refresh before search stays empty');
    state.showResults=true;
+   const searching=h.api._load();
+   ok(!content().includes('data-wh-select') && !content().includes('QA-STARTER-001'),'do not expose the previous snapshot during search');
+   await searching;
+   ok(content().includes('data-wh-select'),'show products only after search completes');
    for(const count of [1, 50, 0]){
      state.snapshot.variants=Array(count).fill(fixture().variants[0]);
      h.api._render();
