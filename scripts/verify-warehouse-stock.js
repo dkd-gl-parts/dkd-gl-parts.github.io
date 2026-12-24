@@ -7,6 +7,33 @@ function harness(){const nodes={};function node(id){return nodes[id]||(nodes[id]
  const ctx={document:doc,console,crypto:{randomUUID},currentLang:'ja',userProfile:{id:'actor-one'},canViewProductKindStockMgmt:()=>true,sessionStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},showScreen(){},sb:{rpc:async(name,args)=>{calls.push({name,args});const action=queue.shift();return action?await action(name,args):{data:fixture(),status:200,error:null};}}};ctx.window=ctx;vm.createContext(ctx);vm.runInContext(source,ctx);return {ctx,api:ctx.DcatsWarehouseStock,nodes,node,storage,calls,queue};}
 async function run(){
  {
+   const h=harness(),s=h.api._state;
+   s.owner='actor-one';s.selected='10';s.snapshot=fixture();
+   const v=s.snapshot.variants[0],p=s.snapshot.positions[0];
+   Object.assign(v,{stock_qty:2,allocated_qty:1,unassigned_qty:1});
+   p.quantity=1;p.location='GLS-41';s.snapshot.locations.at(-1).code=p.location;
+   h.api._render();
+   ok(h.node('warehouse-content').innerHTML.includes('data-wh-allocate="GLS-41"'),'add unassigned to occupied location');
+   h.api._openDialog('transfer',p.id);
+   ok(!h.node('warehouse-dialog').innerHTML.includes('value="GLS-41"'),'exclude transfer origin');
+   h.node('warehouse-quantity').value='1';h.node('warehouse-destination').value=p.location;
+   await h.api._submit();
+   eq(h.calls.length,0,'no RPC for transfer to origin');
+   h.api._openDialog('allocate',null,p.location);
+   ok(h.node('warehouse-dialog').innerHTML.includes('value="GLS-41" selected'),'preset existing location');
+   eq(s.dialog.max,1,'limit to remaining unassigned quantity');
+   h.queue.push(async(name,args)=>({data:{request_id:args.p_request_id},status:200}));
+   await h.api._submit();
+   const payload=h.calls[0].args.p_payload;
+   eq(payload.operation,'allocate','assign, do not transfer');
+   eq(payload.location,'GLS-41','same destination');
+   eq(payload.expected_allocated_qty,1,'protect existing assignment');
+   eq(payload.quantity,1,'one more unit');
+   ok(!payload.position_id,'no withdrawal from original position');
+   s.snapshot=fixture();s.snapshot.variants[0].unassigned_qty=0;h.api._render();
+   ok(!h.node('warehouse-content').innerHTML.includes('data-wh-allocate="'),'no quick add when fully assigned');
+ }
+ {
    const h=harness(), state=h.api._state;
    const content=()=>h.node('warehouse-content').innerHTML;
    await h.api.open();
