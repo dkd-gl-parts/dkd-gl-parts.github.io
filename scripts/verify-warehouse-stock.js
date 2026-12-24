@@ -8,8 +8,12 @@ function harness(){const nodes={};function node(id){return nodes[id]||(nodes[id]
 async function run(){
  {
    const h=harness(), state=h.api._state;
-   state.owner='actor-one';
-   state.snapshot=fixture();
+   const content=()=>h.node('warehouse-content').innerHTML;
+   await h.api.open();
+   ok(content().includes('棚の正面図') && !content().includes('data-wh-select') && !content().includes('QA-STARTER-001'),'open with racks and no products');
+   await h.api._load();
+   ok(!content().includes('warehouse-results'),'refresh before search stays empty');
+   state.showResults=true;
    for(const count of [1, 50, 0]){
      state.snapshot.variants=Array(count).fill(fixture().variants[0]);
      h.api._render();
@@ -18,6 +22,17 @@ async function run(){
      ok(list>=0 && list<pages && pages<shelves,'results and pagination before racks: '+count);
      eq((html.match(/data-wh-select=/g)||[]).length,count,'product count');
    }
+   state.snapshot=fixture();
+   state.selected='10';
+   h.api._render();
+   const detail=content();
+   ok(detail.indexOf('data-wh-all')>=0 && detail.indexOf('QA-STARTER-001')>detail.indexOf('data-wh-all') &&
+      detail.indexOf('場所の登録・移動履歴')>detail.indexOf('QA-STARTER-001') &&
+      detail.indexOf('棚の正面図')>detail.indexOf('場所の登録・移動履歴'),'product detail and history above shelves');
+   h.node('warehouse-query').value='QA-STARTER-001';
+   await h.api.open();
+   eq(h.node('warehouse-query').value,'','clear search input on reopen');
+   ok(!content().includes('warehouse-results') && !content().includes('QA-STARTER-001'),'clear results on reopen');
  }
  let h=harness(),s=h.api._state;s.owner='actor-one';s.snapshot=fixture();s.selected='10';h.api._render();eq((h.node('warehouse-content').innerHTML.match(/data-wh-location="T0/g)||[]).length,18,'18 shelf buttons');
  const keys=Object.keys(h.api._words.ja).sort();for(const lang of ['en','zh'])eq(Object.keys(h.api._words[lang]).sort(),keys,'complete '+lang+' translations');
