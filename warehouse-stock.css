@@ -22,3 +22,5 @@
   .warehouse-results td:first-child{display:block;text-align:left}
   .warehouse-results .warehouse-pages{gap:8px;flex-wrap:wrap}
 }
+
+.warehouse-detail{scroll-margin-top:96px;overflow-wrap:anywhere}
