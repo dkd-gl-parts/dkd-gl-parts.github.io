@@ -388,7 +388,7 @@ function fixtureFiles(){
  const app=fs.readFileSync(path.join(root,"app.js"),"utf8"),ast=acorn.parse(app,{ecmaVersion:"latest"});
  const fn=name=>{const n=ast.body.find(n=>n.type==="FunctionDeclaration"&&n.id.name===name);assert(n,name);return app.slice(n.start,n.end);};
  const dict=ast.body.find(n=>n.type==="VariableDeclaration"&&n.declarations.some(d=>d.id.name==="TRANSLATIONS"));
- const script=app.slice(dict.start,dict.end)+"\n"+["salesOrderInventoryItems","hydrateSalesOrderInventory","salesOrderInventoryItemHtml","salesProductShelfMatchesCurrent","renderSalesProductShelf","loadSalesProductShelfForCurrent","renderProductKindStockHtml","buildSalesOrderDispatchPage"].map(fn).join("\n")+"\n"+fs.readFileSync(path.join(root,"tests/sales-order-inventory-fixture.js"),"utf8");
+ const script=app.slice(dict.start,dict.end)+"\n"+["salesOrderInventoryItems","hydrateSalesOrderInventory","salesOrderInventoryItemHtml","salesProductShelfMatchesCurrent","renderSalesProductShelf","loadSalesProductShelfForCurrent","renderProductKindStockHtml","buildSalesOrderDispatchPage","fitDispatchReferences"].map(fn).join("\n")+"\n"+fs.readFileSync(path.join(root,"tests/sales-order-inventory-fixture.js"),"utf8");
  const permissionDialog = fs.readFileSync(path.join(root,"index.html"),"utf8").match(/<dialog id="dcats-b2-permission-dialog"[\s\S]*?<\/dialog>/)[0];
  const permissionScript = app.slice(dict.start,dict.end) + "\n" + ["guideDcatsB2ExportDirectory","prepareDcatsB2ExportDirectory"].map(fn).join("\n") + `
  var dcatsB2DirectoryCheckPending = false;
@@ -1361,7 +1361,9 @@ async function run(){
    const spans=[...el.querySelectorAll("span")];
    return {text:el.textContent,oneLine:spans.every(s=>s.offsetTop===spans[0].offsetTop && s.offsetHeight<=parseFloat(getComputedStyle(el).lineHeight)+1),size:parseFloat(getComputedStyle(el).fontSize),overflow:el.scrollWidth-el.clientWidth};
  });
- assert(reference.text.endsWith("メーカー QA-MAKER-001 / 純正２ 31400-SECOND") && reference.oneLine && reference.size>=9.6 && reference.overflow<=1,"All three references fit one line at 7.2pt");
+ assert(reference.text.endsWith("メーカー 102211-5961 / 純正２ 31400-58J10") && reference.oneLine && Math.abs(reference.size-8.2*96/72)<0.02 && reference.overflow<=1,"All three references fit one line at 8.2pt");
+ const longRef=await p.locator(".dispatch-items tbody tr:last-child small").evaluate(el=>[el.textContent,parseFloat(getComputedStyle(el).fontSize),el.scrollWidth-el.clientWidth]);
+ assert(longRef[0].endsWith("LONG-END") && Math.abs(longRef[1]-9.6)<0.02 && longRef[2]<=1,"Long references wrap without truncation at 7.2pt");
  const fit=await p.locator(".dispatch-sheet").evaluate(e=>({height:e.clientHeight,scroll:e.scrollHeight,bottom:e.getBoundingClientRect().bottom,last:e.lastElementChild.getBoundingClientRect().bottom}));assert(fit.scroll<=fit.height+1&&fit.last<=fit.bottom,"dispatch content fits A4");await p.screenshot({path:path.join(output,"sales-inventory-dispatch.png"),fullPage:true});await p.pdf({path:path.join(output,"sales-inventory-dispatch.pdf"),preferCSSPageSize:true});await p.close();
  fs.writeFileSync(path.join(output,"sales-inventory-results.json"),JSON.stringify({passed:true,synthetic:true,productionWrites:0,results,print:fit},null,2));console.log("Sales inventory browser QA passed: "+results.length+" desktop/mobile/language scenarios and A4 dispatch");
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

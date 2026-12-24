@@ -1166,11 +1166,11 @@ for (const fragment of [
 ]) requireFragment(i18n, fragment, `B2 reissue translation is missing: ${fragment}`);
 
 for (const fragment of [
-  'content="v1.1.1511"',
-  'styles.css?v=1.1.1511',
-  'app.js?v=1.1.1511'
+  'content="v1.1.1512"',
+  'styles.css?v=1.1.1512',
+  'app.js?v=1.1.1512'
 ]) requireFragment(html, fragment);
-requireFragment(source, 'var APP_VERSION       = "v1.1.1511"');
+requireFragment(source, 'var APP_VERSION       = "v1.1.1512"');
 requireFragment(source, 'sales_management_registered: "売上登録済"');
 requireFragment(source, 'sales_management_unknown: "売上確認不可"');
 
@@ -1193,7 +1193,7 @@ async function verifyInternalFirstOutput() {
     hydrateDispatchGenuineNumbers:async () => {},
     hydrateSalesOrderInventory:async order=>{assert(order.dispatch,"Inventory must load after dispatch issuance");},
     renderSalesOrderDetail(){},renderShippingDocumentDetail(){},buildSalesOrderDocumentHtml:()=>'<html>synthetic</html>',
-    alert:s=>alerts.push(s),window:{open(){const p={closed:false,close(){this.closed=true;},document:{open(){},write(){},close(){},getElementById(){return null;}}};popups.push(p);return p;}},
+    alert:s=>alerts.push(s),window:{open(){const p={closed:false,addEventListener(){},close(){this.closed=true;},document:{open(){},write(){},close(){},getElementById(){return null;}}};popups.push(p);return p;}},
     sb:{rpc:(name,args)=>{calls.push({name,args});return new Promise(resolve=>{resolveIssue=resolve;});}}
   });
   vm.runInContext(sourceBetween("function orderPrintSkipped", "function shippingDocumentPendingCount")+salesOrderDocumentPrint,ctx);
@@ -1271,7 +1271,7 @@ async function verifyRevisedDispatchPreview() {
   let latest = {...before, version: 5, dispatch: {id: 7, items: ['kept']}};
   let click, rendered, prints = 0, closed = false;
   const button = {addEventListener(event, handler) { click = handler; }};
-  const popup = {close() { closed = true; }, print() { prints++; },
+  const popup = {addEventListener(){},close() { closed = true; }, print() { prints++; },
     document: {open(){}, close(){}, write(){}, querySelectorAll: () => [], getElementById: () => button}};
   const ctx = vm.createContext({salesOrderSaving: false, shippingDocumentSaving: false,
     currentUser: {id: 'qa'}, canManageSalesOrders: () => true, salesOrderDispatch: o => o.dispatch,

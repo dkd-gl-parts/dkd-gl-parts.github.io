@@ -9583,7 +9583,7 @@ var currentImageDeleteActivityProduct = null;
 var fsIndex           = 0;
 var activeFullscreenImages = null;
 var dataLoaded        = false;
-var APP_VERSION       = "v1.1.1511";
+var APP_VERSION       = "v1.1.1512";
 var PRODUCT_3D_DEVELOPMENT_PAUSED = true;
 var userManagementRows = [];
 var internalUserAuthStatusMap = {};
@@ -25276,6 +25276,18 @@ function buildSalesOrderDispatchPage(order, pageItems, pageIndex, pageCount, bar
     "<p class='dispatch-note'>" + esc(note) + "</p><footer class='dispatch-signoff'><span>梱包担当</span><i></i><span>照合担当</span><i></i><span>出荷確定</span><i></i></footer>" + documentSet + "</main>";
 }
 
+function fitDispatchReferences(doc) {
+  var rows = Array.from(doc.querySelectorAll(".dispatch-items td small"));
+  rows.forEach(function(row) { row.classList.remove("ref-medium", "ref-regular"); });
+  ["ref-medium", "ref-regular"].forEach(function(nextSize) {
+    rows = rows.filter(function(row) {
+      var lineHeight = parseFloat(doc.defaultView.getComputedStyle(row).lineHeight);
+      return row.scrollHeight > lineHeight + 1 || row.scrollWidth > row.clientWidth + 1;
+    });
+    rows.forEach(function(row) { row.classList.add(nextSize); });
+  });
+}
+
 function buildSalesOrderDispatchDocumentHtml(order) {
   var dispatch = salesOrderDispatch(order) || {};
   var items = Array.isArray(dispatch.items) ? dispatch.items : [];
@@ -25617,6 +25629,11 @@ async function printSalesOrderDocument(type, targetOrder) {
       await Promise.all([hydrateSalesOrderInventory(order), hydrateDispatchGenuineNumbers(order, printActorId)]);
     }
     if (!currentUser || currentUser.id !== printActorId || !canManageSalesOrders()) throw new Error(t("permission_denied"));
+    if (type === "dispatch") {
+      var fitReferences = function() { fitDispatchReferences(popup.document); };
+      popup.addEventListener("load", fitReferences, { once: true });
+      popup.addEventListener("beforeprint", fitReferences);
+    }
     popup.document.write(buildSalesOrderDocumentHtml(order, type));
     popup.document.close();
     var button = popup.document.getElementById("dcats-print-shipment-document");
